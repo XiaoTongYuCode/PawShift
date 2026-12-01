@@ -110,20 +110,27 @@
       ny = dx / len
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
-      r = (width - 5.5 * reaching) * 0.78
-    let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * width} ${my + ny * width} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * width * 0.8} ${my - ny * width * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
-    if (planted > 0) {
-      const left = mix(ex + nx * r, ex - r, planted)
-      const right = mix(ex - nx * r, ex + r, planted)
-      const ly = mix(ey + ny * r, ey - 4, planted)
-      const ry = mix(ey - ny * r, ey - 4, planted)
+      shaft = width - 2.4 * reaching,
+      r = (width + 1.15 * reaching) * 0.78
+    let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
+    const rounded = 1 - (1 - planted) * (1 - reaching)
+    if (rounded > 0) {
+      // At the mouse the wrist narrows and ends in a vertical half-circle.
+      // Keep its lowest point on the shell while the elbow changes angle.
+      const depth = r * (1 + 0.12 * reaching)
+      const equator = ey - mix(4, depth - 5.6, reaching)
+      const lowerControl = mix(ey + 11, equator + (4 / 3) * depth, reaching)
+      const left = mix(ex + nx * r, ex - r, rounded)
+      const right = mix(ex - nx * r, ex + r, rounded)
+      const ly = mix(ey + ny * r, equator, rounded)
+      const ry = mix(ey - ny * r, equator, rounded)
       const cx = ex + (dx / len) * tipLength
       const cy = ey + (dy / len) * tipLength
       const cap = (from, control, flat) =>
-        mix(mix(from, control, 2 / 3), flat, planted)
-      d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * width} ${my + ny * width} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r)} ${cap(ey + ny * r, cy, ey + 11)} ${cap(ex - nx * r, cx, ex + r)} ${cap(ey - ny * r, cy, ey + 11)} ${right} ${ry}
-        Q${mx - nx * width * 0.8} ${my - ny * width * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
+        mix(mix(from, control, 2 / 3), flat, rounded)
+      d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
+        C${cap(ex + nx * r, cx, ex - r)} ${cap(ey + ny * r, cy, lowerControl)} ${cap(ex - nx * r, cx, ex + r)} ${cap(ey - ny * r, cy, lowerControl)} ${right} ${ry}
+        Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     }
     if (curl > 0) {
       // Split each quadratic at its midpoint so the extended and folded paws
@@ -147,7 +154,8 @@
        Q${point(mid(f, g), ex - k * 10, ey - 16)} ${point(mid(mid(f, g), mid(g, h)), ex + k * 5, ey - 9)}
        Q${point(mid(g, h), ex + k * 14, ey - 7)} ${point(h, sx - k * width, sy)}Z`
     }
-    const skin = blend(p.fur, p.shadow, far ? 0.3 : 0)
+    const solidReach = p.pattern === 'solid' ? reaching : 0
+    const skin = blend(p.fur, p.shadow, far ? 0.3 : 0.23 * solidReach)
     const transparent = (color) =>
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
     const fill = gradient(c, sx, sy, ex, ey, [
@@ -158,7 +166,7 @@
         p.pattern === 'solid' || (far && p.pattern === 'point')
           ? far && p.pattern === 'point'
             ? pointTone(p, 1 - stand * 0.2)
-            : p.shadow
+            : blend(p.fur, p.shadow, 1 - 0.77 * solidReach)
           : skin
       ]
     ])
@@ -166,7 +174,7 @@
     const contour = d.slice(0, -1),
       edge =
         p.pattern === 'solid'
-          ? blend(p.fur, '#eeeae2', 0.93 - stand * 0.62)
+          ? blend(p.fur, '#eeeae2', (0.93 - stand * 0.62) * (1 - solidReach))
           : blend(p.fur, p.shadow, 0.42)
     path(
       c,
@@ -228,7 +236,7 @@
           ey + 2,
           width * 1.3,
           10,
-          far ? blend(sock, p.shadow, 0.35) : sock
+          far ? blend(sock, p.shadow, 0.35) : solidReach ? skin : sock
         )
     })
     if (stand > 0.55) {
@@ -485,7 +493,7 @@
         i < 2
           ? 12
           : 15 +
-              (i === 2 ? 9 * reach : 0) +
+              (i === 2 ? 1.7 * reach : 0) +
               1.55 * (1 - stand) * (1 - typing) * (1 - reach),
         far,
         stand,

@@ -251,6 +251,26 @@ async function main() {
       const switchPreservesInput = capsScene.caps && capsScene.gaze[0] === -0.65
       extra.input({ type: 'button', button: 1, held: true }, 30200)
       for (let ms = 30200; ms < 30800; ms += 16) extra.paint(ms)
+      const mousePatch = el.getContext('2d').getImageData(135, 507, 68, 74)
+      const sections = []
+      for (let y = 0; y < mousePatch.height; y++) {
+        const row = []
+        for (let x = 0; x < mousePatch.width; x++) {
+          const i = 4 * (y * mousePatch.width + x),
+            rgba = mousePatch.data
+          if (
+            rgba[i + 3] > 180 &&
+            Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) < 58
+          )
+            row.push(x)
+        }
+        if (row.length)
+          sections.push({
+            width: row.length,
+            center: (row[0] + row.at(-1)) / 2
+          })
+      }
+      const pawTip = [1, 5, 9, 15].map((h) => sections.at(-1 - h))
       const mouseBlink = blinkSamples(30900)
       extra.input({ type: 'buttonUp', button: 1 }, 31300)
       capsScene.paint(11000)
@@ -285,6 +305,7 @@ async function main() {
         capsVisual,
         chordBlink,
         mouseBlink,
+        pawTip,
         longIdle,
         wakeAfterInput,
         heldAtContact,
@@ -319,6 +340,9 @@ async function main() {
     ]) {
       assert.ok(open > 300 && closed < open * 0.2 && reopened > open * 0.75)
     }
+    const [tip, lower, upper, wrist] = metrics.pawTip
+    assert.ok(tip.width < lower.width && lower.width < wrist.width)
+    assert.ok(Math.abs(tip.center - upper.center) <= 2)
     assert.ok(metrics.longIdle > 0.98 && metrics.wakeAfterInput < 0.01)
     assert.ok(
       metrics.heldAtContact &&
