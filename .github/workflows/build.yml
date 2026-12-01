@@ -28,9 +28,13 @@ jobs:
       - name: Archive application (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-macOS-arm64.zip
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" scripts/installer.iss'
       - uses: actions/upload-artifact@v4
         with:
           name: PawShift-${{ matrix.target }}-${{ matrix.arch }}
-          path: ${{ matrix.target == 'win32' && 'dist/PawShift-win32-x64/' || 'dist/PawShift-macOS-arm64.zip' }}
+          path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || 'dist/PawShift-macOS-arm64.zip' }}
           retention-days: 5
 

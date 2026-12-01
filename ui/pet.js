@@ -1,6 +1,6 @@
 const canvas=document.querySelector('canvas')
 let pet
-function sync(s){if(!pet){pet=new PawScene(canvas,s.prefs);pet.audio=true}else pet.configure(s.prefs)}
+function sync(s){Object.assign(PawArt.cats,s.skins);if(!pet){pet=new PawScene(canvas,{...s.prefs,framing:'desktop',platform:s.platform});pet.audio=true}else pet.configure(s.prefs)}
 desk.on('state',sync);desk.state().then(sync)
 desk.on('gesture',e=>pet?.input(e))
 desk.on('visible',value=>pet?.setVisible(value))

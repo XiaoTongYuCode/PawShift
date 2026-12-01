@@ -33,7 +33,40 @@ async function main(){
    await pet.waitForFunction(()=>pet.particles.some(p=>p.label==='P'||p.label==='A'))
    await studio.getByRole('button',{name:'试推鼠标'}).click()
    await pet.waitForFunction(()=>performance.now()-pet.mouse.t<300)
+   // The dialog is replaced only in this process. The normal import/export
+   // handlers still read, validate, save and render the real JSON file.
+   const exported=path.join(profile,'skin.json')
+   await app.evaluate(({dialog},f)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:f});dialog.showOpenDialog=async()=>({canceled:false,filePaths:[f]})},exported)
+   await studio.getByRole('button',{name:'导出皮肤'}).click()
+   await studio.waitForFunction(()=>true)
+   for(let i=0;i<30&&!fs.existsSync(exported);i++)await new Promise(r=>setTimeout(r,50))
+   const custom=JSON.parse(fs.readFileSync(exported,'utf8'));custom.id='test-lynx';custom.skin.zh='雪爪';custom.skin.tufts=true
+   fs.writeFileSync(exported,JSON.stringify(custom))
+   await studio.getByRole('button',{name:'导入皮肤'}).click()
+   await pet.waitForFunction(()=>pet.conf.cat==='skin-test-lynx'&&PawArt.cats['skin-test-lynx'].tufts)
+   await studio.getByRole('button',{name:'糖枫',exact:true}).click()
+   await studio.getByRole('button',{name:'米酥',exact:true}).click()
+   const checked=await pet.evaluate(()=>{
+     const canvas=document.createElement('canvas');canvas.width=580;canvas.height=435
+     const c=canvas.getContext('2d');let count=0,seen=true
+     for(const id of Object.keys(PawArt.cats)){
+       for(let t=0;t<12;t+=.17){const pose=PawRig.handover(t,292)
+         for(const q of Object.values(pose)){PawRig.draw(c,id,q.x,329,q);count++;if(!c.getTransform().isIdentity)seen=false}
+       }
+     }
+     return {count,balanced:seen}
+   })
+   assert.ok(checked.count>600&&checked.balanced)
    await studio.getByRole('button',{name:'键鼠',exact:true}).click()
+   if(process.platform==='win32'&&process.env.GITHUB_ACTIONS==='true'){
+     await studio.getByRole('button',{name:'连接键鼠',exact:true}).click()
+     assert.ok((await studio.evaluate(()=>desk.state())).active)
+     await app.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('settings.html'));w.show();w.focus()})
+     await pet.evaluate(()=>{const previous=pet.input.bind(pet);window.f8Seen=false;pet.input=(e,...args)=>{if(e.type==='key'&&e.code==='F8')window.f8Seen=true;return previous(e,...args)}})
+     require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command',"Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{F8}')"])
+     await pet.waitForFunction(()=>window.f8Seen,true,{timeout:7000})
+     console.log('PASS: Windows native input delivered F8 to the desktop cat.')
+   }
    await studio.getByLabel('键盘布局').selectOption('de')
    await studio.getByLabel('隐私模式').check()
    await studio.getByRole('button',{name:'试敲键盘'}).click()
@@ -44,6 +77,7 @@ async function main(){
    await studio.getByLabel('暂停同步').check()
    assert.equal((await studio.evaluate(()=>desk.state())).active,false)
    await studio.getByLabel('暂停同步').uncheck()
+   if((await studio.evaluate(()=>desk.state())).prefs.sync)await studio.getByRole('button',{name:'断开键鼠',exact:true}).click()
    await studio.getByRole('button',{name:'桌面',exact:true}).click()
    await studio.getByRole('button',{name:'隐藏桌宠',exact:true}).click()
    assert.equal((await studio.evaluate(()=>desk.state())).hidden,true)
@@ -55,11 +89,11 @@ async function main(){
    await studio.getByLabel('桌宠大小').fill('120')
    await pet.waitForFunction(()=>pet.conf.scale===120)
    const data=await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().endsWith('pet.html')).getBounds())
-   assert.equal(data.width,492)
+   assert.equal(data.width,677)
    await app.close();app=await launch()
    const resumed=await windowBy(app,'pet')
    const s=await resumed.evaluate(()=>desk.state())
-   assert.equal(s.prefs.cat,'miso');assert.equal(s.prefs.scale,120);assert.equal(s.prefs.layout,'de')
+   assert.equal(s.prefs.cat,'miso');assert.equal(s.prefs.scale,120);assert.ok(s.skins['skin-test-lynx'].tufts);assert.equal(s.prefs.layout,'de')
    assert.deepEqual(errors,[])
    console.log('PASS: native windows, cat exchange, keyboard/mouse demo, privacy, layouts, pause, visibility, click-through, scaling and persistence.')
  }finally{if(app)await app.close();fs.rmSync(profile,{recursive:true,force:true})}

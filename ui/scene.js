@@ -1,47 +1,50 @@
 (() => {
-const {path,ellipse,round,seated,walking,ink}=PawArt
-const W=580,H=385, CX=257, CY=279
+const {path,ellipse,round,ink}=PawArt
+const CX=292, CY=329
 const clamp=(v,lo=0,hi=1)=>Math.min(hi,Math.max(lo,v))
 const smooth=n=>(n=clamp(n),n*n*(3-2*n))
 const lerp=(a,b,t)=>a+(b-a)*t
 class Scene {
  constructor(canvas,options={}) {
    this.canvas=canvas;this.ctx=canvas.getContext('2d');this.conf={cat:'cinder',layout:'us',labels:true,exchange:true,...options}
-   this.cat=this.conf.cat;this.particles=[];this.paws=[null,null];this.turn=0;this.mouse={x:0,y:0,t:-1e4,button:0,click:-1e4}
-   this.caps=false;this.shift=null;this.frame=0;this.sleep=0;this.visible=true;this.audio=false
+   this.cat=this.conf.cat;this.queued=null;this.reach=0;this.lastPaint=0;this.aim=[0,0];this.pointer=[0,0];this.particles=[];this.paws=[null,null];this.turn=0;this.mouse={x:0,y:0,t:-1e4,button:0,click:-1e4}
+   this.caps=false;this.shift=null;this.frame=0;this.sleep=0;this.visible=true;this.gaze=[0,0];this.audio=false
    this.observer=new ResizeObserver(()=>this.wake());this.observer.observe(canvas)
    this.wake()
  }
  configure(next,now=performance.now()) {
    const prev=this.conf;this.conf={...prev,...next}
-   if(next.cat && next.cat!==this.cat)this.change(next.cat,now)
-   if(!this.conf.exchange)this.shift=null
+   if(next.cat)this.change(next.cat,now)
    if(this.conf.privacy || this.conf.paused || !this.conf.sync && prev.sync)this.clear()
    this.wake()
  }
- clear(){this.particles=[];this.paws=[null,null];this.mouse.t=this.mouse.click=-1e4;this.caps=false}
+ clear(){this.reach=0;this.pointer=[0,0];this.aim=[0,0];this.gaze=[0,0];this.particles=[];this.paws=[null,null];this.mouse.t=this.mouse.click=-1e4;this.caps=false}
  change(cat,now=performance.now()) {
-   if(!PawArt.cats[cat]||cat===this.cat)return
-   const previous=this.shift&&now-this.shift.at<5700?this.shift.from:this.cat
+   if(!PawArt.cats[cat])return
+   if(!this.conf.exchange||this.conf.reducedMotion){this.cat=cat;this.shift=null;this.queued=null;this.wake();return}
+   if(this.shift){this.queued=cat===this.cat?null:cat;return}
+   if(cat===this.cat)return
+   const previous=this.cat
    this.shift=this.conf.exchange&&previous!==cat?{from:previous,to:cat,at:now,voiced:false}:null
    this.cat=cat;this.clear();this.wake()
  }
  input(e,t=performance.now(),demo=false) {
    if(this.conf.paused && !demo)return
+   if(e.type==='gaze'){this.gaze=[e.x,e.y];this.wake();return}
    if(e.type==='caps'){this.caps=!this.conf.privacy&&e.caps;this.wake();return}
-   const keys=PawKeys.layout(this.conf.layout)
+   const keys=PawKeys.layout(this.conf.layout,this.conf.platform)
    if(e.type==='tap'||e.type==='key'){
      const key=!this.conf.privacy&&e.type==='key'?keys.find(k=>k.code===e.code):null
      this.caps=!this.conf.privacy&&Boolean(e.caps)
      const index=this.turn++%2
-     const x=key?key.x+key.w/2:CX+(index?31:-31), y=key?key.y+4:CY+12
+     const x=key?key.x+key.w/2:CX+(index?31:-31), y=key?key.y+key.h/2:CY+12
      this.paws[index]={x,y,t,code:key?.code};this.mouse.t=-1e4
      if(this.conf.labels&&e.code&&!this.conf.privacy)this.particles.push({x,y,t,label:key?.label||e.code.replace('Numpad','Num ')})
      if(this.audio&&!this.conf.privacy)PawSound.play(this.conf.keySound,this.conf.keyVolume,key?Math.floor(key.x):0)
    } else if(!this.conf.privacy) {
-     if(e.type==='move'){const m=this.mouse;const fade=t-m.t>500?0:.65;m.x=clamp(m.x*fade-e.x*.55,-17,17);m.y=clamp(m.y*fade-e.y*.35,-10,10);m.t=t}
+     if(e.type==='move'){if(Number.isFinite(e.gx))this.gaze=[e.gx,e.gy];const m=this.mouse;const fade=t-m.t>500?0:.65;m.x=clamp(m.x*fade-e.x*.55,-17,17);m.y=clamp(m.y*fade-e.y*.35,-10,10);m.t=t}
      if(e.type==='button'){const m=this.mouse;m.t=m.click=t;m.button=e.button
-       if(this.conf.labels)this.particles.push({x:470,y:306,t,label:(['','L','R','M','‹','›','↑','↓'][e.button]||'•')})
+       if(this.conf.labels)this.particles.push({x:89,y:356,t,label:(['','L','R','M','‹','›','↑','↓'][e.button]||'•')})
        if(this.audio&&e.button<=5)PawSound.play(this.conf.mouseSound,this.conf.mouseVolume,e.button)
      }
    }
@@ -57,15 +60,26 @@ class Scene {
    const width=Math.round(rect.width*d),height=Math.round(rect.height*d);if(!width||!height)return
    if(el.width!==width||el.height!==height){el.width=width;el.height=height}
    c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,width,height)
+   const floating=this.conf.framing==='desktop',W=floating?888:650,H=floating?756:495
    const s=Math.min(width/W,height/H);c.setTransform(s,0,0,s,(width-W*s)/2,(height-H*s)/2)
-   const secs=t/1000,keys=PawKeys.layout(this.conf.layout),m=this.mouse,reach=1-smooth((t-m.t-230)/390)
-   const mx=474+m.x*reach,my=317+m.y*reach
-   ellipse(c,273,342,216,14,'rgba(47,51,47,.12)')
-   path(c,'M96 283 Q98 278 106 278 L417 278 Q425 278 428 284 L445 342 Q448 352 437 354 L83 354 Q73 352 77 343Z','#58736e',ink,2.7)
-   path(c,'M98 282 Q101 280 106 280 L416 280 Q422 280 423 284 L438 340 Q440 346 432 346 L88 346 Q81 346 83 341Z','#aec3b4',ink,1.7)
+   c.translate(floating?88:35,floating?210:50)
+   const secs=t/1000,keys=PawKeys.layout(this.conf.layout,this.conf.platform),m=this.mouse,dt=Math.min(64,Math.max(0,t-this.lastPaint))
+   this.lastPaint=t
+   const follow=1-Math.exp(-dt/66),target=1-smooth((t-m.t-220)/320)
+   this.reach=lerp(this.reach,target,follow)
+   for(let i=0;i<2;i++){this.pointer[i]=lerp(this.pointer[i],i?m.y:m.x,follow);this.aim[i]=lerp(this.aim[i],this.gaze[i],follow)}
+   const reach=this.reach,mx=89+this.pointer[0]*reach,my=367+this.pointer[1]*reach
+   ellipse(c,290,395,198,8,'rgba(47,51,47,.12)')
+   c.save();c.translate(42,50)
+   path(c,'M96 283 Q98 278 106 278 L417 278 Q425 278 428 284 L445 342 Q448 352 437 354 L83 354 Q73 352 77 343Z','#48474a',ink,1.8)
+   path(c,'M98 282 Q101 280 106 280 L416 280 Q422 280 423 284 L438 340 Q440 346 432 346 L88 346 Q81 346 83 341Z','#a39c91',ink,1.1)
+   c.restore()
    for(const k of keys){const hit=this.paws.some(p=>p?.code===k.code&&t-p.t<190)
-     const fill=hit?'#ffbb6e':k.code==='Escape'?'#df9477':/^(Shift|Control|Alt|Meta|Enter|Backspace|Tab|Caps|Arrow|Delete)/.test(k.code)?'#d2d9c7':'#faf1d9'
-     round(c,k.x,k.y+(hit?1:0),k.w,k.h,2,fill,'#66786b',.9);c.fillStyle=ink;c.font='600 6px sans-serif';c.textAlign='center';c.fillText(k.label,k.x+k.w/2,k.y+6.3,k.w-1)}
+     const fill=hit?'#ffd081':k.code==='Escape'||k.code==='Enter'?'#dfad65':/^(Shift|Control|Alt|Meta|Backspace|Tab|Caps|Arrow)/.test(k.code)?'#e4dfd3':'#faf5e9'
+     const sections=k.arm?[k.arm,k]:[k]
+     for(const cap of sections){round(c,cap.x,cap.y+(hit?1:0),cap.w,cap.h,1.6,fill,'#a49b8c',.65)}
+     if(k.arm){const a=k.arm,l=Math.max(a.x,k.x),r=Math.min(a.x+a.w,k.x+k.w);c.fillStyle=fill;c.fillRect(l+.6,k.y+k.h-1,r-l-1.2,a.y-k.y-k.h+2)}
+     c.fillStyle=ink;c.font='600 '+(k.h<6?'4':'6')+'px sans-serif';c.textAlign='center';c.save();c.translate(k.x+k.w/2,k.y+k.h/2);c.rotate(Math.PI);if(this.conf.keyLegends!==false)c.fillText(k.label,0,k.h<6?1.5:2.2,k.w-1);c.restore()}
    ellipse(c,mx,my+16,19,5,'rgba(47,51,47,.12)')
    c.save();c.translate(mx,my);c.rotate(-.12)
    const click=t-m.click<190,btn=m.button
@@ -75,28 +89,25 @@ class Scene {
    round(c,1,-17,4,9,2,click&&btn===3?'#ef9974':'#738f82')
    for(let i=0;i<2;i++)round(c,-16,1+i*6,3,4,1,click&&btn===4+i?'#e98e5d':'#8b9b8c')
    c.restore()
-   const blinkPhase=(secs+1.7)%4.3,blink=1-.94*Math.max(0,1-Math.abs(blinkPhase-.11)/.11)
-   const stand=(cat,x,y,opacity=1)=>{
-     c.save();c.globalAlpha=opacity
-     const paws=this.paws.map((p,i)=>{const base=[i?40:-40,-3];if(!p)return base
-       const a=t-p.t,u=a<85?smooth(a/85):1-smooth((a-85)/220)
-       return [lerp(base[0],p.x-CX,u),lerp(base[1],p.y-CY,u)-Math.sin(u*Math.PI)*11]})
-     paws[1]=[lerp(paws[1][0],mx-CX-2,reach),lerp(paws[1][1],my-CY-7,reach)]
-     seated(c,cat,x,y,{t:secs,look:[reach*(.65-m.x/65),reach*.4],paws,blink,caps:this.caps});c.restore()
-   }
-   if(this.shift){const h=this.shift,u=(t-h.at)/1000
-     if(u>=11.8){this.shift=null;stand(this.cat,CX,CY)}
-     else {
-       const rise=smooth((u-.35)/.65),meet=smooth((u-.4)/2.5),out=smooth((u-6.0)/2.1),arrive=smooth((u-8.15)/2.6),sit=smooth((u-10.5)/1.05)
-       if(rise<1)stand(h.from,CX,CY,1-rise)
-       if(rise>0&&out<1){c.save();c.globalAlpha=rise
-         const turn=smooth((u-5.90)/.4);c.translate(lerp(lerp(CX,365,meet),735,out),CY+2);c.scale(Math.cos(turn*Math.PI),1)
-         walking(c,h.from,0,0,-1,(meet+out)*15,(u>=2.9&&u<6)?1:0);c.restore()}
-       if(sit<1){c.save();c.globalAlpha=1-sit;walking(c,h.to,lerp(lerp(-130,162,meet),CX,arrive),CY+2,1,(meet+arrive)*19,(u>=2.9&&u<6)?1:0);c.restore()}
-       if(sit>0)stand(h.to,CX,CY,sit)
+   const blinkPhase=(secs+1.7)%4.3,blink=this.conf.reducedMotion?1:1-.97*Math.max(0,1-Math.abs(blinkPhase-.11)/.11)
+   const paws=this.paws.map((p,i)=>{const base=[i?30:-30,-3];if(!p)return base
+     const a=t-p.t,u=a<72?smooth(a/72):1-smooth((a-72)/215)
+     return [lerp(base[0],p.x-CX,u),lerp(base[1],p.y-CY,u)-Math.sin(u*Math.PI)*(a<72?21:45)]})
+   paws[0]=[lerp(paws[0][0],mx-CX,reach),lerp(paws[0][1],my-CY-6,reach)]
+   const rest={t:this.conf.reducedMotion?0:secs,reach,yaw:-.34*reach,look:this.aim,paws,blink,caps:this.caps}
+   if(this.shift){
+     const h=this.shift,u=(t-h.at)/1000
+     if(u>=11.8){this.shift=null;PawRig.draw(c,this.cat,CX,CY,rest)
+       const next=this.queued;this.queued=null;if(next)this.change(next,t)
+     }
+     else{
+       const poses=PawRig.handover(u,CX)
+       for(const [id,q] of [[h.from,poses.outgoing],[h.to,poses.incoming]]){
+         PawRig.draw(c,id,q.x,CY,{...q,t:secs,blink,look:[q.yaw*.75,0]})
+       }
        if(u>=3&&!h.voiced){h.voiced=true;if(this.audio&&this.conf.exchangeSound&&!this.conf.privacy&&!this.conf.paused)PawSound.play('exchange',48)}
      }
-   }else stand(this.cat,CX,CY)
+   }else PawRig.draw(c,this.cat,CX,CY,rest)
    if(this.caps&&!this.conf.privacy&&!this.shift){round(c,CX+60,28,32,25,10,'#f5c17b',ink);c.fillStyle=ink;c.font='bold 16px sans-serif';c.textAlign='center';c.fillText('⇪',CX+76,46)}
    this.particles=this.particles.filter(v=>t-v.t<760)
    if(!this.shift)for(const p of this.particles){const a=clamp((t-p.t)/760),x=clamp(p.x,45,535),y=p.y-28-45*smooth(a)

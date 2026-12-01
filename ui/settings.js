@@ -26,26 +26,27 @@ function drawRoster(){
  $('panel').append(wrap)
 }
 function render(s){
- state=s;lang=s.lang;document.documentElement.lang=lang
- if(!scene)scene=new PawScene($('preview'),s.prefs);else scene.configure(s.prefs)
- const key=JSON.stringify([s.prefs,s.active,s.allowed,s.hidden,tab,lang]);if(key===rendered)return;rendered=key
+ Object.assign(PawArt.cats,s.skins); state=s;lang=s.lang;document.documentElement.lang=lang
+ if(!scene)scene=new PawScene($('preview'),{...s.prefs,platform:s.platform});else scene.configure(s.prefs)
+ const key=JSON.stringify([s.prefs,s.active,s.allowed,s.hidden,s.quiet,s.skins,tab,lang]);if(key===rendered)return;rendered=key
  const cat=PawArt.cats[s.prefs.cat];$('catname').textContent=cat[lang];$('breed').textContent=cat.breed[lang==='zh'?1:0]
  $('typeDemo').textContent=tx('试敲键盘','Try typing');$('mouseDemo').textContent=tx('试推鼠标','Try mouse')
- const status=s.hidden?tx('桌宠已隐藏','Cat hidden'):s.prefs.paused?tx('同步已暂停','Sync paused'):s.active?tx('键鼠已连接','Input connected'):tx('启用键鼠同步','Connect input')
+ const status=s.quiet?tx('全屏时已收起','Hidden for fullscreen'):s.hidden?tx('桌宠已隐藏','Cat hidden'):s.prefs.paused?tx('同步已暂停','Sync paused'):s.active?tx('键鼠已连接','Input connected'):tx('启用键鼠同步','Connect input')
  $('status').textContent=status;$('status').className=s.active?'live':''
  $('status').onclick=()=>{if(s.hidden)desk.act('show');else if(s.prefs.paused)desk.set('paused',false);else if(!s.active)desk.act('connect');else{tab='input';render(s)}}
  $('tabs').replaceChildren();$('panel').replaceChildren()
  for(const [id,z,e] of [['cat','伙伴','Companion'],['input','键鼠','Input'],['desk','桌面','Desktop']]){
    const b=node('button',{className:tab===id?'active':'',textContent:tx(z,e),onclick:()=>{tab=id;render(state)}});b.setAttribute('aria-pressed',String(tab===id));$('tabs').append(b)}
  if(tab==='cat'){
-   title('选择当班猫咪','On the desk');drawRoster();title('换班','Shift change')
-   row('播放换班动画','Animate the handover','exchange');row('换班叫声','Handover chirp','exchangeSound')
+   title('选择当班猫咪','On the desk');drawRoster()
+   action('导入皮肤','Import skin',()=>desk.act('importSkin'));action('导出皮肤','Export skin',()=>desk.act('exportSkin'));title('换班','Shift change')
+   row('减少动态效果','Reduce motion','reducedMotion');row('播放换班动画','Animate the handover','exchange');row('换班叫声','Handover chirp','exchangeSound')
    row('桌宠大小','Cat size','scale')
  }else if(tab==='input'){
    title('键鼠同步','Input sync')
    if(!s.active&&!s.prefs.paused){action('连接键鼠','Connect input',()=>desk.act('connect'),true);note('连接后，桌宠会跟随其他应用里的键鼠动作。','Connect to follow keyboard and mouse activity in other apps.')}
    if(s.prefs.sync&&!s.allowed)action('打开系统输入监控设置','Open Input Monitoring settings',()=>desk.act('permission'))
-   row('隐私模式','Privacy mode','privacy');row('暂停同步','Pause sync','paused');row('显示键名','Key bubbles','labels')
+   row('隐私模式','Privacy mode','privacy');row('暂停同步','Pause sync','paused');row('显示键帽字符','Keycap legends','keyLegends');row('显示键名气泡','Key bubbles','labels')
    row('键盘布局','Key layout','layout',[['us','美式 QWERTY','US · QWERTY'],['de','德式 QWERTZ','DE · QWERTZ']])
    title('声音','Sound')
    row('键盘音色','Key sound','keySound',[['off','静音','Off'],['felt','毛毡','Felt'],['switch','段落轴','Tactile'],['ceramic','陶瓷','Ceramic']])
@@ -58,6 +59,10 @@ function render(s){
    row('鼠标穿透','Click through','passThrough');row('登录时启动','Launch at login','launchAtLogin')
    row('语言','Language','language',[['auto','跟随系统','System'],['zh','简体中文','简体中文'],['en','English','English']])
    action('移回屏幕角落','Reset position',()=>desk.act('reset'));action(s.hidden?'显示桌宠':'隐藏桌宠',s.hidden?'Show cat':'Hide cat',()=>desk.act(s.hidden?'show':'hide'))
+   title('全屏时收起','Hide during fullscreen')
+   for(const target of s.prefs.quietApps){const item=node('div',{className:'row'});item.append(node('span',{textContent:target.split(/[/\\]/).pop()}),node('button',{textContent:tx('移除','Remove'),onclick:()=>desk.set('quietApps',state.prefs.quietApps.filter(p=>p!==target))}));$('panel').append(item)}
+   action('选择应用','Choose application',()=>desk.act('addQuietApp'))
+   action('版本与下载','Releases',()=>desk.act('releases'))
    note('拖动猫咪可以移动位置。右键猫咪或点击菜单栏图标可打开菜单。','Drag the cat to move it. Right-click it or open its tray icon for more controls.')
  }
 }

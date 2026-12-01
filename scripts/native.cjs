@@ -3,11 +3,13 @@ const path = require('node:path')
 const fs = require('node:fs')
 if (process.platform === 'darwin') {
   const output = path.resolve('native/pawinput.node')
-  const source = path.resolve('native/input.c')
+  const source = path.resolve('native/input.m')
   const headers = require('node-api-headers').include_dir
   fs.mkdirSync(path.dirname(output), {recursive:true})
   execFileSync('xcrun',['clang','-O2','-arch','arm64','-arch','x86_64','-mmacosx-version-min=12.0',
-    '-bundle','-undefined','dynamic_lookup','-framework','ApplicationServices','-I',headers,source,'-o',output],{stdio:'inherit'})
+    '-fobjc-arc','-framework','AppKit','-bundle','-undefined','dynamic_lookup','-framework','ApplicationServices','-I',headers,source,'-o',output],{stdio:'inherit'})
   execFileSync('codesign',['--force','--sign','-',output],{stdio:'inherit'})
 }
 
+
+if(process.platform==='win32')require('./windows.cjs')

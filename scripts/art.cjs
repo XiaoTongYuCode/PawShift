@@ -4,7 +4,7 @@ async function main(){
  const browser=await chromium.launch({channel:'chrome',headless:true})
  try{
   const page=await browser.newPage()
-  for(const name of ['illustration','keyboard','scene'])await page.addScriptTag({path:path.resolve('ui',name+'.js')})
+  for(const name of ['skins','illustration','rig','keyboard','scene'])await page.addScriptTag({path:path.resolve('ui',name+'.js')})
   fs.mkdirSync('assets',{recursive:true})
   for(const name of ['icon','trayTemplate']){
     const url=await page.evaluate(name=>{
@@ -14,7 +14,6 @@ async function main(){
         PawArt.round(c,8,8,240,240,55,'#31564d')
         PawArt.ellipse(c,125,130,92,92,'#e2dcb5')
         c.translate(128,131);c.scale(1.19,1.19);PawArt.head(c,'maple',-.1,0,1,-.055)
-        PawArt.path(c,'M-44 44 Q0 65 44 42 L37 54 L16 61 L8 78 L-5 60 Q-35 57 -44 44Z','#e3a572','#41423f',2.6)
       }else{
         c.translate(130,139);c.scale(1.53,1.53)
         PawArt.path(c,'M-61 -25 L-58 -74 L-25 -55 Q0 -64 24 -54 L56 -76 L61 -28 Q84 11 55 39 Q13 69 -37 48 Q-79 35 -69 0Z','#000',null)

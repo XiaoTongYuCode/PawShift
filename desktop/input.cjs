@@ -28,6 +28,7 @@ function createInput(emit, current) {
       })
     } else {
       const {uIOhook,UiohookKey}=require('uiohook-napi')
+      try{caps=require('node:child_process').execFileSync(require('./fullscreen.cjs').helper(),['--caps'],{encoding:'utf8',windowsHide:true,timeout:1800}).trim()==='1'}catch{caps=false}
       hook=uIOhook
       const codes=new Map(Object.entries(UiohookKey).map(([name,index])=>[index,windowsCode(name)]))
       codes.set(86,'IntlBackslash')
@@ -35,7 +36,7 @@ function createInput(emit, current) {
       hook.on('keydown',e=>{if(held.has(e.keycode))return;held.add(e.keycode);const c=codes.get(e.keycode);if(c==='CapsLock')caps=!caps;key(c)})
       hook.on('keyup',e=>held.delete(e.keycode))
       hook.on('mousemove',e=>{if(prev)move(e.x-prev.x,e.y-prev.y);prev={x:e.x,y:e.y}})
-      hook.on('mousedown',e=>mouse(e.button===2?2:e.button===3?3:Number(e.button)))
+      hook.on('mousedown',e=>mouse(Number(e.button)))
       hook.on('wheel',e=>mouse(e.rotation<0?6:7))
       hook.start(); running=true
     }

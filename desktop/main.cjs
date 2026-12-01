@@ -1,7 +1,8 @@
-const {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,screen,shell,powerMonitor,session}=require('electron')
+const {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,screen,shell,dialog,powerMonitor,session}=require('electron')
 const fs=require('node:fs'),path=require('node:path')
 const {normalize,preferences,place}=require('./model.cjs')
 const {createInput}=require('./input.cjs')
+const skins=require('../ui/skins.js')
 const base=path.join(__dirname,'..')
 app.setName('PawShift')
 app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
@@ -9,11 +10,13 @@ if(process.env.PAWSHIFT_TEST_PROFILE)app.setPath('userData',path.resolve(process
 if(!app.requestSingleInstanceLock()){app.quit()}else{run()}
 function run(){
  let pet,panel,tray,input,config,filename,location,hidden=false,locked=false,closing=false,drag,persistTimer,menu,ready=false
- const pending=new Set()
+ const pending=new Set(),extras=Object.create(null)
+ let stopWatching=()=>{},quiet=false
+ function watchApps(){stopWatching();quiet=false;stopWatching=require('./fullscreen.cjs').watch(config.quietApps,value=>{if(value===quiet)return;quiet=value;visibility()});visibility()}
  const isMac=process.platform==='darwin'
  const language=()=>config.language==='auto'?(app.getLocale().toLowerCase().startsWith('zh')?'zh':'en'):config.language
  const tr=(zh,en)=>language()==='zh'?zh:en
- const state=()=>({prefs:config,lang:language(),active:!!input?.active,allowed:input?.allowed()??false,platform:process.platform,hidden})
+ const state=()=>({prefs:config,lang:language(),active:!!input?.active,allowed:input?.allowed()??false,platform:process.platform,hidden,quiet,skins:extras})
  function send(win,topic,value){if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send(topic,value)}
  function broadcast(){if(closing)return;const s=state();send(pet,'state',s);send(panel,'state',s);buildMenu()}
  function save(){clearTimeout(persistTimer);persistTimer=setTimeout(flush,130)}
@@ -21,25 +24,27 @@ function run(){
    if(!filename)return
    const temp=filename+'.tmp'
    fs.mkdirSync(path.dirname(filename),{recursive:true})
-   fs.writeFileSync(temp,JSON.stringify({prefs:config,location}));fs.renameSync(temp,filename)
+   fs.writeFileSync(temp,JSON.stringify({prefs:config,location,skins:extras}));fs.renameSync(temp,filename)
  }
  function reconcile(){
    if(!input)return
-   const enabled=config.sync&&!config.paused&&!hidden&&!locked&&!closing
+   const enabled=config.sync&&!config.paused&&!hidden&&!quiet&&!locked&&!closing
    if(!enabled&&input.active)input.stop()
    if(enabled&&!input.active&&input.allowed())input.start()
  }
  function layout(reset=false){
-   const size={width:Math.round(410*config.scale/100),height:Math.round(410*385/580*config.scale/100)}
+   const size={width:Math.round(564*config.scale/100),height:Math.round(480*config.scale/100)}
    const area=(!reset&&location?screen.getDisplayMatching({...size,...location}):screen.getPrimaryDisplay()).workArea
    const pos=(!reset&&location)||{x:area.x+area.width-size.width-20,y:area.y+area.height-size.height-22}
    const bounds=place({...pos,...size},area);pet.setBounds(bounds);location={x:bounds.x,y:bounds.y}
  }
  function setPref(key,incoming){
    const value=normalize(key,incoming);if(value===undefined||config[key]===value)return
+   if(key==='cat'&&!Object.hasOwn(skins.cats,value)&&!Object.hasOwn(extras,value))return
    if(key==='launchAtLogin')app.setLoginItemSettings({openAtLogin:value})
    config[key]=value
    if(key==='scale')layout()
+   if(key==='quietApps')watchApps()
    if(key==='top')pet.setAlwaysOnTop(value,'floating')
    if(key==='spaces'&&isMac)pet.setVisibleOnAllWorkspaces(value,{visibleOnFullScreen:value,skipTransformProcessType:true})
    if(key==='passThrough'){endDrag();pet.setIgnoreMouseEvents(value)}
@@ -56,10 +61,12 @@ function run(){
  }
  function securePrefs(){return {preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false}}
  function guard(win){win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('will-attach-webview',e=>e.preventDefault())}
- function setHidden(h){hidden=h;if(h){endDrag();cancelDemo();pet.hide()}else pet.showInactive();send(pet,'visible',!h);reconcile();broadcast()}
+ function setHidden(h){hidden=h;visibility()}
+ function visibility(){const h=hidden||quiet;if(h){endDrag();cancelDemo();pet.hide()}else pet.showInactive();send(pet,'visible',!h);reconcile();broadcast()}
  function buildMenu(){
    if(!tray)return
    const names=language()==='zh'?{cinder:'墨团',miso:'米酥',maple:'糖枫',atlas:'云杉'}:{cinder:'Cinder',miso:'Miso',maple:'Maple',atlas:'Atlas'}
+   for(const [id,p] of Object.entries(extras))names[id]=p[language()]
    menu=Menu.buildFromTemplate([
      {label:tr('打开工作台','Open studio'),click:showSettings},
      {label:tr('换班','Change cat'),submenu:Object.entries(names).map(([id,label])=>({label,type:'radio',checked:config.cat===id,click:()=>setPref('cat',id)}))},
@@ -90,12 +97,32 @@ function run(){
  function authorize(event){return [pet,panel].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender&&event.senderFrame===w.webContents.mainFrame)}
  ipcMain.handle('state',e=>authorize(e)?state():null)
  ipcMain.handle('set',(e,key,v)=>{if(authorize(e)&&e.sender===panel?.webContents)setPref(key,v)})
- ipcMain.handle('act',(e,act)=>{
+ ipcMain.handle('act',async(e,act)=>{
    if(!authorize(e))return
    if(e.sender===pet.webContents){if(act==='menu')menu.popup({window:pet});if(act==='settings')showSettings();if(act==='dragStart')startDrag();if(act==='dragStop')endDrag();return}
    switch(act){
     case 'connect':if(!input.allowed())input.request();config.sync=true;config.paused=false;reconcile();broadcast();save();break
     case 'permission':if(isMac)shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent');break
+    case 'addQuietApp':{
+      const file=await dialog.showOpenDialog(panel,{properties:['openFile'],filters:[{name:tr('应用程序','Application'),extensions:[isMac?'app':'exe']}]})
+      if(!file.canceled)setPref('quietApps',[...config.quietApps,file.filePaths[0]])
+      break
+    }
+    case 'importSkin':{
+      const chosen=await dialog.showOpenDialog(panel,{properties:['openFile'],filters:[{name:'PawShift skin',extensions:['json']}]})
+      if(chosen.canceled)break
+      try{
+       const file=chosen.filePaths[0];if(fs.statSync(file).size>32768)throw Error('size')
+       const pack=skins.validate(JSON.parse(await fs.promises.readFile(file,'utf8'))),id='skin-'+pack.id
+       extras[id]=pack.skin;config.cat=id;save();broadcast()
+      }catch{dialog.showMessageBox(panel,{type:'warning',message:tr('皮肤文件格式有误。请先导出当前皮肤作为模板。','Invalid skin file. Export the current skin for a template.')})}
+      break
+    }
+    case 'exportSkin':{
+      const id=config.cat.replace(/^skin-/,''),picked=await dialog.showSaveDialog(panel,{defaultPath:id+'.pawshift.json',filters:[{name:'PawShift skin',extensions:['json']}]})
+      if(!picked.canceled&&picked.filePath){try{await fs.promises.writeFile(picked.filePath,JSON.stringify({version:1,id,skin:extras[config.cat]||skins.cats[config.cat]},null,2)+'\n')}catch{dialog.showErrorBox('PawShift',tr('写入皮肤文件失败','Could not save the skin file'))}}break
+    }
+    case 'releases':await shell.openExternal('https://github.com/XiaoTongYuCode/PawShift/releases');break
     case 'reset':layout(true);save();break
     case 'hide':setHidden(true);break
     case 'show':setHidden(false);break
@@ -106,27 +133,38 @@ function run(){
  app.on('second-instance',()=>{if(ready){setHidden(false);showSettings()}})
  app.on('activate',()=>{if(ready){setHidden(false);showSettings()}})
  app.on('window-all-closed',()=>{})
- app.on('before-quit',()=>{closing=true;endDrag();cancelDemo();input?.stop();clearTimeout(persistTimer);flush()})
+ app.on('before-quit',()=>{closing=true;stopWatching();endDrag();cancelDemo();input?.stop();clearTimeout(persistTimer);flush()})
  app.whenReady().then(()=>{
    filename=path.join(app.getPath('userData'),'preferences.json')
    let stored={};try{stored=JSON.parse(fs.readFileSync(filename,'utf8'))}catch{}
+   for(const [id,skin] of Object.entries(stored?.skins||{})){try{if(!id.startsWith('skin-'))continue;const p=skins.validate({version:1,id:id.slice(5),skin});extras[id]=p.skin}catch{}}
    config=preferences(stored?.prefs)
+   if(!Object.hasOwn(extras,config.cat)&&!Object.hasOwn(skins.cats,config.cat))config.cat='cinder'
    if(Number.isFinite(stored?.location?.x)&&Number.isFinite(stored?.location?.y))location=stored.location
    if(isMac)app.dock.hide()
    Menu.setApplicationMenu(null)
    session.defaultSession.setPermissionRequestHandler((_wc,_perm,cb)=>cb(false))
    pet=new BrowserWindow({width:370,height:246,frame:false,transparent:true,hasShadow:false,resizable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:config.top,...(isMac?{type:'panel'}:{}),webPreferences:securePrefs()})
    guard(pet);pet.setIgnoreMouseEvents(config.passThrough);if(isMac)pet.setVisibleOnAllWorkspaces(config.spaces,{visibleOnFullScreen:config.spaces,skipTransformProcessType:true})
-   layout();pet.loadFile(path.join(base,'ui/pet.html'));pet.once('ready-to-show',()=>pet.showInactive())
+   layout();pet.loadFile(path.join(base,'ui/pet.html'));pet.once('ready-to-show',()=>{if(!hidden&&!quiet)pet.showInactive()})
    screen.on('display-removed',()=>{layout();save()});screen.on('display-metrics-changed',()=>{layout();save()})
    powerMonitor.on('lock-screen',()=>{locked=true;reconcile();broadcast()});powerMonitor.on('unlock-screen',()=>{locked=false;reconcile();broadcast()})
    powerMonitor.on('suspend',()=>{locked=true;reconcile()});powerMonitor.on('resume',()=>{locked=false;reconcile();broadcast()})
+   // Gaze is relative to the cat's eyes; moving the pet also changes its gaze
+   // while the desktop pointer remains still. The renderer receives direction only.
+   let prevGaze=''
+   setInterval(()=>{if(closing||locked||hidden||quiet||config.paused||config.privacy)return
+     const p=screen.getCursorScreenPoint(),b=pet.getBounds(),factor=b.width/888
+     const dx=p.x-b.x-(88+292)*factor,dy=p.y-b.y-(210+329-250)*factor
+     const x=Math.round(Math.tanh(dx/(165*factor))*100)/100,y=Math.round(Math.tanh(dy/(155*factor))*100)/100,id=x+','+y
+     if(prevGaze===id)return;prevGaze=id;const e={type:'gaze',x,y};send(pet,'gesture',e);if(panel?.isVisible())send(panel,'gesture',e)
+   },75).unref()
    input=createInput(e=>{send(pet,'gesture',e);if(panel?.isVisible())send(panel,'gesture',e)},()=>config)
    const icon=nativeImage.createFromPath(path.join(base,'assets',isMac?'trayTemplate.png':'icon.png')).resize({width:isMac?18:32})
    if(isMac)icon.setTemplateImage(true)
    tray=new Tray(icon);tray.setToolTip('PawShift')
    if(!isMac)tray.on('click',showSettings)
-   ready=true;reconcile();broadcast()
+   ready=true;if(config.quietApps.length)watchApps();reconcile();broadcast()
    if(!stored?.prefs)showSettings()
    let last=state().allowed
    setInterval(()=>{if(!config.sync||closing)return;const allowed=input.allowed()

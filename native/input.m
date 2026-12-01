@@ -1,5 +1,6 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include <node_api.h>
+#import <AppKit/AppKit.h>
 
 /* The listen-only tap lives on Electron's main run loop. Only physical key
    positions, pointer deltas, button numbers and the Caps Lock flag cross it. */
@@ -67,11 +68,31 @@ static napi_value start(napi_env e,napi_callback_info i) {
     CFRunLoopAddSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes); CGEventTapEnable(tap,true);
     return boolean(e,true);
 }
+static napi_value fullscreen_app(napi_env e,napi_callback_info i) {
+    @autoreleasepool {
+        NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
+        NSString *result=@"";
+        if(front) {
+            NSArray *windows=CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly|kCGWindowListExcludeDesktopElements,kCGNullWindowID));
+            for(NSDictionary *w in windows) {
+                if([w[(id)kCGWindowOwnerPID] intValue]!=front.processIdentifier || [w[(id)kCGWindowLayer] intValue]!=0)continue;
+                CGRect frame;
+                if(!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)w[(id)kCGWindowBounds],&frame))continue;
+                for(NSScreen *s in NSScreen.screens) {
+                    CGRect display=CGDisplayBounds((CGDirectDisplayID)[s.deviceDescription[@"NSScreenNumber"] unsignedIntValue]);
+                    if(CGRectContainsRect(CGRectInset(frame,-1,-1),display)){result=front.bundleURL.path?:@"";break;}
+                }
+                break;
+            }
+        }
+        napi_value output;napi_create_string_utf8(e,result.UTF8String,NAPI_AUTO_LENGTH,&output);return output;
+    }
+}
 static napi_value init(napi_env e,napi_value exports) {
     napi_property_descriptor props[]={
         {"allowed",0,allowed,0,0,0,napi_default,0},{"request",0,request,0,0,0,napi_default,0},
         {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
-        {"caps",0,caps_state,0,0,0,napi_default,0}};
+        {"fullscreenApp",0,fullscreen_app,0,0,0,napi_default,0},{"caps",0,caps_state,0,0,0,napi_default,0}};
     napi_define_properties(e,exports,sizeof(props)/sizeof(*props),props); return exports;
 }
 NAPI_MODULE(NODE_GYP_MODULE_NAME,init)
