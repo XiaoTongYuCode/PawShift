@@ -653,7 +653,7 @@
                 lerp(-3, y, atRest)
               ]),
               sleeping: rest.sleeping * atRest,
-              blink: lerp(q.arch > 0.4 ? 1 : blink, rest.blink, atRest),
+              blink: lerp(1, rest.blink, atRest),
               look: [
                 lerp(q.yaw * 0.75, rest.look[0], atRest),
                 rest.look[1] * atRest

@@ -169,9 +169,17 @@ async function main() {
         s.particles.length === 0 && s.paws.every((p) => p && !p.code)
       let maxStep = 0,
         maxYaw = 0,
-        last
+        last,
+        headLeadsTurn = false
       for (let i = 0; i <= 625; i++) {
         const q = PawRig.handover(i / 60, center)
+        if (
+          q.outgoing.stand === 1 &&
+          q.outgoing.turnHead > 0.65 &&
+          q.outgoing.yaw < 0
+        ) {
+          headLeadsTurn = true
+        }
         if (last)
           for (const name of ['incoming', 'outgoing']) {
             maxStep = Math.max(maxStep, Math.abs(q[name].x - last[name].x))
@@ -179,6 +187,24 @@ async function main() {
           }
         last = q
       }
+      function blinkFrame(nextBlink, exchange) {
+        const cat = new PawScene(el, {
+          cat: 'cinder',
+          sync: true,
+          framing: 'desktop',
+          exchange: true
+        })
+        cat.setVisible(false)
+        cat.started = 0
+        cat.nextBlink = nextBlink
+        if (exchange) cat.change('maple', 50)
+        cat.paint(1350)
+        cat.observer.disconnect()
+        return el.toDataURL()
+      }
+      const independentBlink =
+        blinkFrame(1.21, false) !== blinkFrame(4.2, false)
+      const scriptedEyes = blinkFrame(1.21, true) === blinkFrame(4.2, true)
       const sample = PawRig.handover(4, center)
       s.configure({ privacy: false, cat: 'cinder' }, t)
       s.change('atlas', t + 400)
@@ -264,8 +290,6 @@ async function main() {
       for (const code of codes) extra.input({ type: 'keyUp', code }, 29600)
       const keysReleased = extra.heldKeys.size === 0
       extra.observer.disconnect()
-      const pivot = PawRig.handover(6.12, center).outgoing
-      const headLeadsTurn = pivot.turnHead > 0.65 && pivot.yaw < 0
       capsScene.input({ type: 'gaze', x: -0.65, y: 0.42 }, 500)
       capsScene.change('cinder', 600)
       capsScene.paint(600)
@@ -334,6 +358,8 @@ async function main() {
         physicalHoldSurvives,
         keysReleased,
         headLeadsTurn,
+        independentBlink,
+        scriptedEyes,
         switchPreservesInput,
         badgePositions,
         buttonFeedback,
@@ -379,6 +405,7 @@ async function main() {
         metrics.keysReleased
     )
     assert.ok(metrics.headLeadsTurn && metrics.switchPreservesInput)
+    assert.ok(metrics.independentBlink && metrics.scriptedEyes)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)
     assert.ok(cv.off === 0 && cv.private === 0 && cv.onMid > 0)

@@ -117,9 +117,9 @@
             [-19, -75 - tuft],
             [1, -70],
             [20, -51],
-            [-9, -62],
-            [-22, -43],
-            [-24, -34],
+            [6, -39],
+            [-9, -31],
+            [-19, -24],
             [-23, -22]
           ]
         : [
@@ -174,12 +174,13 @@
         const tip = point([skew - 4, -41], nearSide ? [-23, -79] : [21, -87])
         path(c, `M${tip} l3 -12 2 9 4 -8 -4 13Z`, p.shadow)
       }
+      return new Path2D(earShape)
     }
-    ear(far, false)
+    const farEarShape = ear(far, false)
     ear(near, true)
     const interp = (a, b) => a + (b - a) * s
     const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
-    const face = `M${pt(-64, -9, -23, -24)} C${pt(-60, -34 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)} C${pt(29, -53 + crownDrop, 36 - brace * 4, -59 + brace)} ${pt(56, -35 + crownDrop * 0.64, 53 - brace * 8, -50 + brace * 3)} ${pt(62, -14, 59 - brace * 9, -36 + brace * 4)} Q${pt(66, -3, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 44, 44 - brace * 10)} ${pt(14, 60, 26 - brace * 4, 52 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-69, 30, -26, 34)} ${pt(-64, -9, -23, -24)}Z`
+    const face = `M${pt(-64, -9, -23, -24)} C${pt(-60, -34 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)} C${pt(29, -53 + crownDrop, 36 - brace * 4, -59 + brace)} ${pt(56, -35 + crownDrop * 0.64, 53 - brace * 8, -50 + brace * 3)} ${pt(62, -14, 59 - brace * 9, -36 + brace * 4)} Q${pt(66, -3, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 41, 47 - brace * 16)} ${pt(14, 60, 23 - brace * 4, 51 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-69, 30, -26, 34)} ${pt(-64, -9, -23, -24)}Z`
     const faceColor =
       p.pattern !== 'tuxedo'
         ? p.fur
@@ -213,6 +214,12 @@
       exposed.lineTo(6 + offset, -68 + brace * 5)
       exposed.closePath()
       c.clip(exposed, 'evenodd')
+    }
+    if (sideEar > 0.01 && p.pattern !== 'point') {
+      const outside = new Path2D()
+      outside.rect(-900, -900, 1800, 1800)
+      outside.addPath(farEarShape)
+      c.clip(outside, 'evenodd')
     }
     path(c, face, null, edge, 1.3)
     c.restore()
@@ -282,7 +289,10 @@
       path(
         c,
         p.pattern === 'tabby'
-          ? `M${pt(-72, 42, -13, 35)} Q${pt(-47, 30, 10, 34)} ${pt(-22, 28, 32, 29)} Q${pt(-8, 28, 45, 35)} ${pt(3, 25, 54, 23)} Q${pt(24, 33, 64, 27)} ${pt(77, 37, 76, 18)} L${pt(86, 85, 70, 68)} L${pt(-83, 85, 24, 65)} Q${pt(-83, 59, 14, 44)} ${pt(-72, 43, 10, 42)} L${pt(-72, 43, -3, 40)}Z`
+          ? `M${pt(-72, 42, 2 - 11 * brace, 35 + brace)} Q${pt(-47, 30, 17, 32 - brace)} ${pt(-22, 28, 33, 29 - brace)} Q${pt(-8, 28, 42, 28 - brace)} ${pt(3, 25, 52, 23 - brace)} Q${pt(24, 33, 64, 22)} ${pt(77, 37, 76, 18)}
+            L${pt(86, 85, 69, 65)} L${pt(-83, 85, 23, 53 - 15 * brace)}
+            Q${pt(-83, 59, 20, 47 - 11 * brace)} ${pt(-78, 49, 13, 44 - 9 * brace)}
+            L${pt(-75, 46, 13, 39 - 5 * brace)} L${pt(-72, 43, 2 - 11 * brace, 39 - 2 * brace)}Z`
           : `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
         p.bib
       )
@@ -297,15 +307,15 @@
     const eyeY = -2 - s * 3 + brace * 10,
       eyeX = [
         -27.4 * (1 - s) + (34 - brace * 8.5) * s,
-        27.4 * (1 - s) + (54 - brace * 1.8) * s
+        27.4 * (1 - s) + (58 - brace * 9) * s
       ]
     for (const [i, x] of eyeX.entries()) {
       const farEye = i === 1,
         f = farEye
-          ? Math.max(0.24, 1 - s * 0.76)
+          ? Math.max(0.29, 1 - s * 0.71)
           : 1 - 0.25 * s + 0.13 * sideEar + 0.12 * brace
       if (f < 0.015) continue
-      const ry = 17 * (farEye ? 1 - s * 0.1 : 1),
+      const ry = 17 * (farEye ? 1 - s * 0.1 : 1) * (1 - brace * 0.06),
         rx = 19.8 * f
       c.save()
       c.translate(x, eyeY - (farEye ? s * 3 : 0))
@@ -313,11 +323,14 @@
       if (blink < 0.065) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
       else {
         c.scale(1, blink)
+        const lidLeft = -ry - 2 + brace * ry * (farEye ? 1.77 : 0.08),
+          lidRight = farEye
+            ? -ry - 2 + brace * ry * 0.22
+            : lidLeft + brace * rx * 1.22
         if (brace > 0.005) {
-          const top = -ry + brace * ry * 0.52
           c.beginPath()
-          c.moveTo(-rx - 2, -ry - 3)
-          c.lineTo(rx + 2, top + brace * ry * 0.91)
+          c.moveTo(-rx - 2, lidLeft)
+          c.lineTo(rx + 2, lidRight)
           c.lineTo(rx + 2, ry + 2)
           c.lineTo(-rx - 2, ry + 2)
           c.closePath()
@@ -336,20 +349,32 @@
           12.1 - brace * 1.2,
           '#1d1c1e'
         )
+        if (brace > 0.005)
+          path(
+            c,
+            `M${-rx - 2} ${lidLeft} L${rx + 2} ${lidRight}`,
+            null,
+            '#242123',
+            2.1 * brace
+          )
         c.restore()
       }
       c.restore()
     }
     const tabbySide = p.pattern === 'tabby' ? s : 0
-    const noseX = 1 + (51 - 6 * brace) * s - 6 * tabbySide,
-      noseY = 15 + s * (5 + brace * 2) - 6 * tabbySide
+    const noseX = 1 + (51 - 6 * brace) * s - 4 * tabbySide,
+      noseY = 15 + s * (5 + brace * 2) - (9 - 6 * brace) * tabbySide
     if (brace > 0 && s > 0.3) {
       c.save()
       c.globalAlpha *= brace * s
       path(
         c,
         `M${noseX - 23} ${noseY + 4} Q${noseX - 24} ${noseY + 16} ${noseX - 14} ${noseY + 17} Q${noseX - 5} ${noseY + 19} ${noseX - 3} ${noseY + 11} Q${noseX + 4} ${noseY + 15} ${noseX + 5} ${noseY + 8} Q${noseX + 5} ${noseY} ${noseX} ${noseY - 1} Q${noseX - 15} ${noseY - 4} ${noseX - 23} ${noseY + 4}Z`,
-        p.pattern === 'solid' ? '#ded3c0' : p.fur,
+        p.pattern === 'tabby'
+          ? blend(p.bib, '#7c746f', 0.25)
+          : p.pattern === 'solid'
+            ? '#ded3c0'
+            : p.fur,
         edge,
         1.5
       )
