@@ -57,7 +57,8 @@
     tilt = 0,
     yaw = 0,
     brace = 0,
-    torso = null
+    torso = null,
+    crownDrop = 0
   ) {
     const p = cats[id],
       s = Math.abs(yaw),
@@ -83,38 +84,37 @@
       const tuft = p.tufts ? 9 : 0
       const skew = s * (nearSide ? -6 : -2)
       const w = 18 + s * (nearSide ? 9 : 4)
-      const base = w - s * (nearSide ? 18 : 5)
       const angle =
         (nearSide ? -0.12 : 0.15) + s * (nearSide ? 0.02 : -0.28) + 0.14 * brace
       const sin = Math.sin(angle),
         cos = Math.cos(angle)
       const y = -34 + s * (nearSide ? 3 : -7)
-      const back = [-base, 6 + s * 14],
-        outer = [w + 3, 1 + s * 7],
-        curve = [w * 0.15, 5 - s * 10]
-      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-      const left = mid(outer, curve),
-        right = mid(curve, back)
+      // The outside edge enters the cheek below the temple. The inner
+      // base stays inside the skull and is covered by its round crown.
+      const k = nearSide ? -1 : 1
       const front = [
-        back,
-        [-base - 2 * s + 1, -18],
-        [skew - 4, -35 - tuft],
-        [skew, -43 - tuft],
-        [skew + 4, -34 - tuft],
-        [w, -12],
-        outer,
-        left,
-        mid(left, right),
-        right,
-        back
-      ]
+        [62, -10],
+        [57, -38],
+        [53, -73 - tuft],
+        [51, -86 - tuft],
+        [43, -78 - tuft],
+        [33, -66],
+        [15, -43],
+        [20, -32],
+        [31, -22],
+        [49, -13],
+        [62, -10]
+      ].map(([xx, yy]) => [
+        k * xx + (nearSide ? 3 : -1),
+        yy + crownDrop * Math.min(1.35, -yy / 49)
+      ])
       const profile = nearSide
         ? [
             [-23, -22],
             [-28, -51],
             [-25, -69 - tuft],
-            [-25, -80 - tuft],
-            [-19, -77 - tuft],
+            [-25, -77 - tuft],
+            [-19, -75 - tuft],
             [1, -70],
             [20, -51],
             [-9, -62],
@@ -125,19 +125,21 @@
         : [
             [8, -56],
             [16, -84 - tuft],
-            [20, -85 - tuft],
-            [23, -89 - tuft],
-            [27, -84 - tuft],
+            [20, -82 - tuft],
+            [23, -86 - tuft],
+            [27, -81 - tuft],
             [36, -79],
-            [51, -53],
-            [34, -57],
-            [22, -57],
+            [48, -46],
+            [34, -50],
+            [22, -53],
             [15, -57],
             [8, -56]
           ]
-      function point([u, v], [px, py]) {
-        const fx = x + u * cos - v * sin,
-          fy = y + u * sin + v * cos
+      function point([u, v], [px, py], crown = false) {
+        const fx = crown
+            ? u + x - (nearSide ? -42 : 43)
+            : x + u * cos - v * sin,
+          fy = crown ? v : y + u * sin + v * cos
         return (
           fx +
           (px - brace * 8 - fx) * sideEar +
@@ -145,7 +147,7 @@
           (fy + (py + brace * (nearSide ? 5 : 3) - fy) * sideEar)
         )
       }
-      const pts = front.map((v, i) => point(v, profile[i]))
+      const pts = front.map((v, i) => point(v, profile[i], true))
       path(
         c,
         `M${pts[0]} Q${pts[1]} ${pts[2]} Q${pts[3]} ${pts[4]} Q${pts[5]} ${pts[6]} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}Z`,
@@ -180,7 +182,7 @@
     ear(near, true)
     const interp = (a, b) => a + (b - a) * s
     const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
-    const face = `M${pt(-61, -29, -23, -24)} C${pt(-54, -42, -26, -48)} ${pt(-29, -48, -6, -66)} ${pt(0, -44, 13, -61)} Q${pt(47, -47, 48 - brace * 7, -57 + brace * 2)} ${pt(58, -29, 59 - brace * 9, -36 + brace * 4)} Q${pt(65, -8, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 44, 44 - brace * 10)} ${pt(14, 60, 26 - brace * 4, 52 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-75, 32, -26, 34)} ${pt(-61, -29, -23, -24)}Z`
+    const face = `M${pt(-64, -9, -23, -24)} C${pt(-60, -34 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)} C${pt(29, -53 + crownDrop, 36 - brace * 4, -59 + brace)} ${pt(56, -35 + crownDrop * 0.64, 53 - brace * 8, -50 + brace * 3)} ${pt(62, -14, 59 - brace * 9, -36 + brace * 4)} Q${pt(66, -3, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 44, 44 - brace * 10)} ${pt(14, 60, 26 - brace * 4, 52 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-69, 30, -26, 34)} ${pt(-64, -9, -23, -24)}Z`
     const faceColor =
       p.pattern === 'point' || p.pattern === 'solid'
         ? p.fur
@@ -229,15 +231,24 @@
         )
         c.clip(boundary)
       }
-      const mask = c.createRadialGradient(center, -1, 9, center, -1, 60)
-      mask.addColorStop(0, p.shadow)
-      mask.addColorStop(0.42, blend(p.shadow, p.fur, 0.1))
-      mask.addColorStop(0.77, blend(p.shadow, p.fur, 0.62))
-      mask.addColorStop(1, p.fur)
       c.save()
-      c.translate(0, 4 + sideEar * (2 - brace))
-      c.scale(1, 0.79 - sideEar * 0.11)
-      ellipse(c, center, 0, 65, 54, mask)
+      c.translate(center, 6 + sideEar * (3 - brace))
+      c.scale(1, 0.78 - sideEar * 0.09)
+      const mask = c.createRadialGradient(0, 0, 0, 0, 0, 62)
+      for (const [at, light] of [
+        [0, 0],
+        [0.38, 0.012],
+        [0.48, 0.04],
+        [0.62, 0.24],
+        [0.75, 0.48],
+        [0.86, 0.78],
+        [0.96, 0.98],
+        [1, 1]
+      ]) {
+        mask.addColorStop(at, blend(p.shadow, p.fur, light))
+      }
+      c.fillStyle = mask
+      c.fillRect(-70, -70, 140, 140)
       c.restore()
       c.restore()
     } else if (p.pattern === 'tabby') {

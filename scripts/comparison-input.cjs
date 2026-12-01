@@ -19,6 +19,9 @@ function createReplay(
   name,
   keys = globalThis.PawTypingEvents || typingEvents
 ) {
+  // Replay the eye event visible in each reference recording. Interactive
+  // desktop sessions schedule their own blinks independently of these clips.
+  scene.nextBlink = name === 'mouse' ? 2.38 : Infinity
   // Centers of the visible mouse wheel at direction changes, in the GIF's pixels.
   const wheel = [
     [0.45, 76, 334],

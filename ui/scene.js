@@ -5,11 +5,10 @@
   const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
   const smooth = (n) => ((n = clamp(n)), n * n * (3 - 2 * n))
   const lerp = (a, b, t) => a + (b - a) * t
-  // Resting blinks have an asymmetric lid motion and varying intervals.
-  function eyelids(seconds) {
-    if (seconds < 2.38) return 1
-    const cycle = (seconds - 2.38) % 13.1
-    const t = cycle >= 9.8 ? cycle - 9.8 : cycle >= 4.1 ? cycle - 4.1 : cycle
+  // The lid has its own clock. A tap, a held chord or a mouse gesture
+  // changes the gaze direction without resetting the next blink.
+  function eyelids(t) {
+    if (t < 0 || t > 0.353) return 1
     if (t < 0.135) return lerp(1, 0.075, smooth(t / 0.135))
     return lerp(0.075, 1, smooth((t - 0.145) / 0.208))
   }
@@ -48,6 +47,7 @@
       this.capsChanged = -Infinity
       this.shift = null
       this.started = performance.now()
+      this.nextBlink = 2.1 + Math.random() * 2.4
       this.frame = 0
       this.sleep = 0
       this.visible = true
@@ -296,7 +296,7 @@
     }
     pawAt(i, t) {
       const lift = this.conf.privacy ? 0 : this.dip
-      const base = [(i ? 1 : -1) * (30 - lift * 6), -3 - lift * 87],
+      const base = [lerp(i ? 24 : -29, i ? 24 : -24, lift), -3 - lift * 87],
         p = this.paws[i]
       if (!p) return base
       const age = Math.max(0, t - p.t)
@@ -329,6 +329,14 @@
       this.frame = 0
       if (value) this.wake()
     }
+    blinkAt(elapsed) {
+      if (elapsed > this.nextBlink + 0.353) {
+        const delay = 3.3 + Math.random() * 2.4
+        this.nextBlink += delay
+        if (this.nextBlink < elapsed) this.nextBlink = elapsed + delay
+      }
+      return eyelids(elapsed - this.nextBlink)
+    }
     wake() {
       if (!this.visible || this.frame) return
       clearTimeout(this.sleep)
@@ -336,9 +344,8 @@
         this.frame = 0
         this.paint(t)
         if (!this.visible) return
-        const blinkSoon =
-          eyelids((t - this.started) / 1000 + 0.05) < 1 ||
-          eyelids((t - this.started) / 1000) < 1
+        const untilBlink = this.nextBlink - (t - this.started) / 1000
+        const blinkSoon = untilBlink <= 0.05 && untilBlink >= -0.353
         const following =
           Math.abs(this.gaze[0] - this.aim[0]) +
             Math.abs(this.gaze[1] - this.aim[1]) >
@@ -471,58 +478,71 @@
       }
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
       c.save()
-      c.translate(mx, my)
-      c.rotate(0.4)
-      c.scale(1.22, 1.05)
+      c.translate(mx - 7, my + 4.5)
       const btn = m.button,
         pressed = (code) =>
           this.buttons.has(code) || (t - m.click < 155 && btn === code)
+      // Ground-plane projection of the mouse. The button split bends towards
+      // the wheel and the near rim remains visible beneath the finger buttons.
       const shell =
-        'M-17 14 Q-22 -2 -15 -16 Q-7 -29 9 -24 Q21 -20 20 1 Q21 18 11 23 Q-8 31 -17 14Z'
+        'M-22 7 C-22 -5 -20 -17 -11 -25 C-2 -34 9 -36 21 -35 C31 -34 35 -29 33 -16 C32 -5 25 5 18 11 C9 18 -5 20 -15 16 Q-22 14 -22 7Z'
       c.save()
-      c.translate(0, 3)
-      path(c, shell, '#b3aa9e', '#776b5d', 1.25)
+      c.translate(0, 3.8)
+      path(c, shell, '#b2a79c', '#766d64', 1.5)
       c.restore()
-      path(c, shell, '#f6f2e9', '#796954', 1.15)
+      path(
+        c,
+        shell,
+        PawArt.gradient(c, 0, -30, 9, 19, [
+          [0, '#fcfaf1'],
+          [0.67, '#f8f6ed'],
+          [1, '#ebe7df']
+        ]),
+        '#8b8174',
+        1.25
+      )
       if (pressed(1))
-        path(c, 'M1 -3 Q10 -6 19 -3 Q21 15 10 22 Q5 25 1 24Z', '#ead4ba')
+        path(c, 'M5 -15 Q16 -12 29 -8 Q21 10 11 14 Q4 18 -5 18Z', '#ead4ba')
       if (pressed(2))
-        path(c, 'M-17 0 Q-7 -4 1 -3 L1 24 Q-11 25 -16 15Z', '#ead4ba')
-      path(c, 'M-17 0 Q-2 -6 19 -3 M1 -3 L1 23', null, '#9e968c', 1)
+        path(c, 'M-20 -8 Q-8 -11 5 -15 L-5 18 Q-21 19 -22 9Z', '#ead4ba')
+      path(
+        c,
+        'M-20 -8 C-10 -10 0 -15 5 -15 Q13 -14 29 -8 M5 -15 L-5 17',
+        null,
+        '#b5aa98',
+        1.15
+      )
+      c.save()
+      c.rotate(0.31)
       round(
         c,
-        -2,
-        2,
-        6,
-        11,
-        2.8,
-        pressed(3) ? '#a98a59' : '#cfad6d',
-        '#8c7b60',
-        0.8
+        -3.55,
+        -5.6,
+        7.1,
+        11.2,
+        3.45,
+        pressed(3) ? '#a98a59' : '#c9a25e',
+        '#81715e',
+        1.05
       )
       if ((btn === 6 || btn === 7) && t - m.click < 220) {
         const spin = ((t - m.click) / 48) % 3
         for (let k = 0; k < 3; k++)
           round(
             c,
-            -1,
-            3 + ((k * 3 + (btn === 6 ? spin : 3 - spin)) % 8),
+            -2,
+            -4 + ((k * 3 + (btn === 6 ? spin : 3 - spin)) % 8),
             4,
             0.9,
             0.4,
             '#805e35'
           )
       }
-      for (let i = 0; i < 2; i++)
-        round(
-          c,
-          17,
-          -8 + i * 6,
-          2.4,
-          4,
-          1,
-          pressed(4 + i) ? '#e59460' : '#b8b0a6'
-        )
+      c.restore()
+      for (let i = 0; i < 2; i++) {
+        if (pressed(4 + i))
+          path(c, i ? 'M23 6 l-4 5' : 'M28 -2 l-3 5', null, '#cb8b57', 2.4)
+      }
       c.restore()
       const quietFor = t - Math.max(this.started, this.lastActivity)
       const sleeping =
@@ -535,9 +555,7 @@
         Number(sleeping),
         1 - Math.exp(-dt / (sleeping ? 10 : 42))
       )
-      const blink = this.conf.reducedMotion
-        ? 1
-        : eyelids((t - this.started) / 1000)
+      const blink = this.conf.reducedMotion ? 1 : this.blinkAt(elapsed)
       const strikeAge = t - this.lastTap
       const ready = this.heldKeys.size ? 1 : 1 - smooth((strikeAge - 450) / 565)
       this.dip = lerp(
@@ -572,7 +590,7 @@
           lerp(this.aim[1], 0.82, this.dip)
         ],
         paws,
-        blink: lerp(lerp(blink, 1, this.dip), 0, this.sleepiness),
+        blink: lerp(blink, 0, this.sleepiness),
         sleeping: this.sleepiness,
         capsAlpha: this.capsOpacity(t),
         capsLift: this.conf.reducedMotion
@@ -612,7 +630,7 @@
               reach: rest.reach * atRest,
               propOffset: rest.propOffset,
               paws: paws.map(([x, y], i) => [
-                lerp(i ? 30 : -30, x, atRest),
+                lerp(i ? 24 : -29, x, atRest),
                 lerp(-3, y, atRest)
               ]),
               sleeping: rest.sleeping * atRest,

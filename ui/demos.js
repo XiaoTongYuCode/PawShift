@@ -12,17 +12,22 @@ function demoSequence(kind) {
     let prevX = 0,
       prevY = 0
     for (let i = 0; i < 90; i++) {
-      const t = i * 33
-      const x = 47 * Math.sin(t / 84),
-        y = 10 * Math.cos(t / 111)
+      const t = i * 0.034
+      const ramp = Math.min(1, t / 0.42)
+      // The hand strokes across the crown several times while moving slowly
+      // to one side. The prop follows the deltas, the eyes follow the cursor.
+      const x = (21 * t - 30 * Math.sin(12.05 * (t + 0.145) - 3.07)) * ramp
+      const y = (7 * Math.sin(8.8 * t + 2.3) - 8 * Math.sin(3 * t + 0.5)) * ramp
+      const gazeX = 47 * Math.sin(t / 0.0865)
+      const gazeY = 10 * Math.cos(t / 0.1143)
       events.push([
         145 + i * 34,
         {
           type: 'move',
           x: x - prevX,
           y: y - prevY,
-          gx: Math.tanh((x - 1) / 106),
-          gy: Math.tanh((y - 15) / 98)
+          gx: Math.tanh((gazeX - 1) / 106),
+          gy: Math.tanh((gazeY - 15) / 98)
         }
       ])
       prevX = x

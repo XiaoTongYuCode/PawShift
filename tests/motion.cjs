@@ -52,6 +52,7 @@ async function main() {
       }
       const eyeL = gaze(-1, -1),
         eyeR = gaze(1, 1)
+      s.nextBlink = 16
       const open = [],
         tails = []
       for (let i = 0; i < 110; i++) {
@@ -205,6 +206,26 @@ async function main() {
       for (const code of codes)
         extra.input({ type: 'key', code, held: true }, 25600)
       for (let ms = 25600; ms < 29500; ms += 16) extra.paint(ms)
+      // Count the actual iris pixels through a complete blink while both
+      // front paws stay down, then repeat with a mouse button held.
+      function iris(at) {
+        extra.paint(at)
+        const pix = el.getContext('2d').getImageData(88, 200, 450, 250).data
+        let n = 0
+        for (let j = 0; j < pix.length; j += 4)
+          if (
+            pix[j + 3] > 150 &&
+            pix[j] - pix[j + 2] > 65 &&
+            pix[j + 1] - pix[j + 2] > 65
+          )
+            n++
+        return n
+      }
+      function blinkSamples(start) {
+        extra.nextBlink = start / 1000
+        return [iris(start - 15), iris(start + 140), iris(start + 360)]
+      }
+      const chordBlink = blinkSamples(29030)
       const wakeAfterInput = extra.sleepiness
       const heldAtContact = [0, 1].every(
         (i) =>
@@ -228,6 +249,10 @@ async function main() {
       capsScene.change('cinder', 600)
       capsScene.paint(600)
       const switchPreservesInput = capsScene.caps && capsScene.gaze[0] === -0.65
+      extra.input({ type: 'button', button: 1, held: true }, 30200)
+      for (let ms = 30200; ms < 30800; ms += 16) extra.paint(ms)
+      const mouseBlink = blinkSamples(30900)
+      extra.input({ type: 'buttonUp', button: 1 }, 31300)
       capsScene.paint(11000)
       capsScene.configure({ exchange: false, cat: 'miso' }, 11100)
       capsScene.clear()
@@ -258,6 +283,8 @@ async function main() {
       capsScene.observer.disconnect()
       return {
         capsVisual,
+        chordBlink,
+        mouseBlink,
         longIdle,
         wakeAfterInput,
         heldAtContact,
@@ -286,6 +313,12 @@ async function main() {
       }
     })
     console.log(JSON.stringify(metrics, null, 2))
+    for (const [open, closed, reopened] of [
+      metrics.chordBlink,
+      metrics.mouseBlink
+    ]) {
+      assert.ok(open > 300 && closed < open * 0.2 && reopened > open * 0.75)
+    }
     assert.ok(metrics.longIdle > 0.98 && metrics.wakeAfterInput < 0.01)
     assert.ok(
       metrics.heldAtContact &&
