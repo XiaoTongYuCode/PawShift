@@ -56,12 +56,14 @@
     blink = 1,
     tilt = 0,
     yaw = 0,
-    brace = 0
+    brace = 0,
+    torso = null
   ) {
     const p = cats[id],
       s = Math.abs(yaw),
       dir = yaw < 0 ? -1 : 1,
       edge = blend(p.fur, '#302820', 0.28)
+    const baseTransform = c.getTransform()
     c.save()
     c.rotate(tilt)
     c.scale(dir, 1)
@@ -91,17 +93,29 @@
     const interp = (a, b) => a + (b - a) * s
     const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
     const face = `M${pt(-61, -29, -48, -27)} C${pt(-54, -49, -37, -53)} ${pt(-29, -54, -11, -59)} ${pt(0, -54, 11, -48)} Q${pt(47, -55, 35, -40)} ${pt(58, -29, 44, -20)} Q${pt(65, -8, 48, -7)} ${pt(66, 6, 57, 2)} Q${pt(69, 31, 74, 10)} ${pt(56, 45, 66, 23)} Q${pt(45, 58, 61, 32)} ${pt(14, 60, 44, 35)} Q${pt(-31, 64, 29, 53)} ${pt(-53, 49, 11, 50)} Q${pt(-75, 32, -59, 51)} ${pt(-61, -29, -48, -27)}Z`
-    path(
-      c,
-      face,
-      gradient(c, -60, -38, 61, 48, [
-        [0, p.light],
-        [0.38, p.fur],
-        [1, blend(p.fur, p.shadow, 0.09)]
-      ]),
-      edge,
-      1.1
-    )
+    const faceColor =
+      p.pattern === 'point' || p.pattern === 'solid'
+        ? p.fur
+        : gradient(c, -60, -38, 61, 48, [
+            [0, p.light],
+            [0.38, p.fur],
+            [1, blend(p.fur, p.shadow, 0.09)]
+          ])
+    path(c, face, faceColor)
+    c.save()
+    if (torso) {
+      const exposed = new Path2D()
+      exposed.rect(-900, -900, 1800, 1800)
+      const relative = c
+        .getTransform()
+        .inverse()
+        .multiply(baseTransform)
+        .multiply(torso.fromHead)
+      exposed.addPath(torso.path, relative)
+      c.clip(exposed, 'evenodd')
+    }
+    path(c, face, null, edge, 1.3)
+    c.restore()
     c.save()
     c.clip(new Path2D(face))
     const center = s * 46
@@ -154,7 +168,7 @@
       eyeX = [-24.3 * (1 - s) + 34 * s, 24.3 * (1 - s) + 54 * s]
     for (const [i, x] of eyeX.entries()) {
       const farEye = i === 1,
-        f = farEye ? Math.max(0, 1 - s * 1.18) : 1 - 0.3 * s
+        f = farEye ? Math.max(0.16, 1 - s * 0.84) : 1 - 0.3 * s
       if (f < 0.015) continue
       const big = p.pattern === 'point' || p.pattern === 'solid' ? 1.13 : 1
       const ry = 17 * big * (farEye ? 1 - s * 0.1 : 1),
@@ -166,10 +180,10 @@
       else {
         c.scale(1, blink)
         if (brace > 0.005) {
-          const top = -ry + brace * ry * 0.86
+          const top = -ry + brace * ry * 0.56
           c.beginPath()
           c.moveTo(-rx - 2, -ry - 3)
-          c.lineTo(rx + 2, top + brace * ry * 0.32)
+          c.lineTo(rx + 2, top + brace * ry * 1.33)
           c.lineTo(rx + 2, ry + 2)
           c.lineTo(-rx - 2, ry + 2)
           c.closePath()
@@ -194,6 +208,18 @@
     }
     const noseX = 1 + 60 * s,
       noseY = 20 + s * 2
+    if (brace > 0 && s > 0.3) {
+      c.save()
+      c.globalAlpha *= brace * s
+      path(
+        c,
+        `M${noseX - 23} ${noseY + 4} Q${noseX - 24} ${noseY + 16} ${noseX - 14} ${noseY + 17} Q${noseX - 5} ${noseY + 19} ${noseX - 3} ${noseY + 11} Q${noseX + 4} ${noseY + 15} ${noseX + 5} ${noseY + 8} Q${noseX + 5} ${noseY} ${noseX} ${noseY - 1} Q${noseX - 15} ${noseY - 4} ${noseX - 23} ${noseY + 4}Z`,
+        p.pattern === 'solid' ? '#ded3c0' : p.fur,
+        edge,
+        1.5
+      )
+      c.restore()
+    }
     path(
       c,
       `M${noseX - 4.8} ${noseY} Q${noseX} ${noseY - 2} ${noseX + 4.5} ${noseY} Q${noseX + 3} ${noseY + 4} ${noseX} ${noseY + 4.8}Z`,
@@ -203,21 +229,21 @@
       p.pattern === 'solid'
         ? '#938c7c'
         : p.pattern === 'point'
-          ? '#94867b'
+          ? '#645144'
           : '#f5ead4'
     for (const k of [-1, 1]) {
       const opacity = k === 1 ? (1 - s) * (1 - s) : 1
       c.save()
       c.globalAlpha = opacity
-      const start = noseX + k * (29 - 20 * s),
-        end = noseX + k * (66 - 8 * s)
+      const start = noseX + k * (34 - 11 * s),
+        end = noseX + k * (58 - 8 * s)
       for (let j = 0; j < 3; j++)
         path(
           c,
-          `M${start} ${29 + j * 4 - 9 * s} Q${(start + end) / 2} ${26 + 6 * j - 9 * s} ${end} ${23 + 9 * j - 9 * s}`,
+          `M${start} ${29 + j * 4 - 9 * s} Q${(start + end) / 2} ${26 + 6 * j - 9 * s} ${end} ${28 + 10 * j - 8 * s}`,
           null,
           whisker,
-          1.2
+          2.0
         )
       c.restore()
     }

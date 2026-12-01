@@ -43,6 +43,7 @@
     c.restore()
   }
   function coat(c, p, top, bottom) {
+    if (p.pattern === 'point' || p.pattern === 'solid') return p.fur
     const g = c.createLinearGradient(-45, top, 43, bottom)
     g.addColorStop(0, p.light)
     g.addColorStop(0.38, p.fur)
@@ -67,7 +68,12 @@
     const fill = gradient(c, sx, sy, ex, ey, [
       [0, stand > 0.85 ? skin : transparent(skin)],
       [0.15, skin],
-      [1, p.pattern === 'solid' ? p.shadow : skin]
+      [
+        1,
+        p.pattern === 'solid' || (far && p.pattern === 'point')
+          ? p.shadow
+          : skin
+      ]
     ])
     path(c, d, fill)
     const contour = d.slice(0, -1),
@@ -184,11 +190,11 @@
         neckY +
         mix(-60.8, -24, stand) +
         arch * 19 +
-        typing * 11 -
+        typing * 16 -
         (q.caps ? 7 : 0)
-    const breadth = build * (mix(69, 48, stand) + side * 6)
+    const breadth = build * (mix(83, 48, stand) + side * 6)
     c.save()
-    c.translate(x, ground)
+    c.translate(x, ground - stand * 18)
     const magnify = mix(1.18, 1.46, stand)
     c.scale(magnify, magnify)
     // Tail originates at the rump in every pose; its raised tip leads the arch.
@@ -206,13 +212,13 @@
     const t2x = mix(endX - 43, endX + tailDir * 48, stand),
       t2y = mix(endY - 2, endY + 12, stand)
     const tail = `M${tx} ${ty} C${t1x} ${t1y} ${t2x} ${t2y} ${endX} ${endY}`
-    path(c, tail, null, blend(p.fur, p.shadow, 0.58), p.tufts ? 24 : 16)
+    path(c, tail, null, blend(p.fur, p.shadow, 0.58), p.tufts ? 25 : 20)
     path(
       c,
       tail,
       null,
       p.pattern === 'point' ? p.shadow : p.fur,
-      p.tufts ? 22 : 14
+      p.tufts ? 23 : 18
     )
     if (p.pattern === 'tabby') {
       c.save()
@@ -231,7 +237,7 @@
       const fore = i >= 2,
         k = i % 2 ? 1 : -1,
         depth = fore ? 1 : -1,
-        z = k * (fore ? 30 : 56) * build
+        z = k * (fore ? 39 : 54) * build
       const a = stride + (i === 1 || i === 2 ? Math.PI : 0)
       const behind = yaw >= 0 ? k === 1 : k === -1,
         long = fore ? (behind ? 55 : 38) : behind ? -39 : -67
@@ -280,8 +286,11 @@
     leg(farIndex, true)
     leg(2 + farIndex, side > 0.6)
     if (stand > 0.12) {
+      c.save()
+      c.globalAlpha *= 1 - ease((side * stand - 0.55) / 0.4)
       leg(nearIndex, false)
       leg(2 + nearIndex, false)
+      c.restore()
     }
     const left = Math.min(hipX - breadth, neckX - breadth * 0.62),
       right = Math.max(hipX + breadth, neckX + breadth * 0.62)
@@ -294,15 +303,39 @@
     // Preserve the order of the front, belly, rump and back landmarks throughout the turn.
     const rightX = faceDir > 0 ? right : left,
       leftX = faceDir > 0 ? left : right
-    const d = `M${P(neckX, neckY - 13, 45, -106)}
- C${P(neckX + faceDir * 37, neckY - 12, 68, -110)} ${P(rightX - 3 * faceDir, hipY - 58, 69, -75)} ${P(rightX, hipY - 8, 56, -55)}
- C${P(rightX + 2 * faceDir, bottom - 1, 48, -40)} ${P(hipX + faceDir * 48, bottom + 6, 31, -49)} ${P(hipX + faceDir * 25, bottom + 5, 13, -52)}
- Q${P(hipX, bottom + 7, -6, -61)} ${P(hipX - 35 * faceDir, bottom + 4, -32, -50)}
- C${P(leftX, bottom + 4, -52, -46)} ${P(leftX - 2 * faceDir, hipY + 4, -75, -48)} ${P(leftX, hipY - 15, -75, -76)}
- C${P(leftX + 7 * faceDir, hipY - 55, -74, -112 - arch * 41)} ${P(neckX - 44 * faceDir, neckY + 12, -45, -117 - arch * 54)} ${P(neckX - 34 * faceDir, neckY - 3, -12, -118 - arch * 37)}
- Q${P(neckX - 24 * faceDir, neckY - 17, 18, -119 - arch * 20)} ${P(neckX, neckY - 13, 45, -106)}Z`
-    shape(c, d, coat(c, p, top, bottom), blend(p.fur, p.shadow, 0.5))
+    const [frontX, frontY] = feet[2 + nearIndex],
+      [rearX, rearY] = feet[nearIndex]
+    const fore = frontX * faceDir,
+      rear = rearX * faceDir
+    const d = `M${P(neckX, neckY - 40, 45, -106)}
+ C${P(neckX + faceDir * 49, neckY - 40, 71, -108)} ${P(neckX + faceDir * 47, neckY - 5, 72, -70)} ${P(rightX - 3 * faceDir, hipY - 43, 51, -70)}
+ Q${P(rightX + faceDir * 5, hipY - 5, 48, -45)} ${P(rightX - 4 * faceDir, hipY + 5, fore + 12, frontY - 7)}
+ Q${P(rightX - 8 * faceDir, bottom - 1, fore + 16, frontY + 8)} ${P(hipX + faceDir * 50, bottom + 4, fore, frontY + 8)}
+ Q${P(hipX + faceDir * 39, bottom + 6, fore - 14, frontY + 8)} ${P(hipX + faceDir * 25, bottom + 5, fore - 12, frontY - 5)}
+ Q${P(hipX + faceDir * 8, bottom + 7, 19, -31)} ${P(hipX, bottom + 6, 11, -50)}
+ Q${P(hipX - 22 * faceDir, bottom + 4, -15, -65)} ${P(hipX - 35 * faceDir, bottom + 4, -33, -61)}
+ Q${P(hipX - 40 * faceDir, bottom + 4, -54, -45)} ${P(hipX - 45 * faceDir, bottom + 3, rear + 11, rearY - 7)}
+ Q${P(hipX - 49 * faceDir, bottom + 2, rear + 17, rearY + 8)} ${P(leftX + 12 * faceDir, bottom + 1, rear, rearY + 8)}
+ Q${P(leftX + 9 * faceDir, bottom, rear - 17, rearY + 8)} ${P(leftX + 7 * faceDir, bottom - 5, rear - 12, rearY - 6)}
+ Q${P(leftX - 3 * faceDir, hipY + 4, -74, -46)} ${P(leftX, hipY - 24, -75, -76)}
+ C${P(leftX + 2 * faceDir, hipY - 55, -74, -117 - arch * 48)} ${P(neckX - 49 * faceDir, neckY - 6, -45, -120 - arch * 61)} ${P(neckX - 46 * faceDir, neckY - 32, -12, -118 - arch * 42)}
+ Q${P(neckX - 24 * faceDir, neckY - 42, 18, -119 - arch * 20)} ${P(neckX, neckY - 40, 45, -106)}Z`
+    shape(c, d, coat(c, p, top, bottom), blend(p.fur, p.shadow, 0.61))
     clipped(c, d, () => {
+      if (blendPose && p.pattern !== 'solid') {
+        c.save()
+        c.globalAlpha *= blendPose
+        const color = p.pattern === 'point' ? p.shadow : p.bib
+        c.fillStyle = gradient(c, 0, -58, 0, 5, [
+          [
+            0,
+            blend(p.fur, p.fur, 0).replace('rgb(', 'rgba(').replace(')', ',0)')
+          ],
+          [1, color]
+        ])
+        c.fillRect(-140, -58, 280, 73)
+        c.restore()
+      }
       const bx = neckX + yaw * 18
       if (p.pattern !== 'solid' && p.pattern !== 'point') {
         const end = hipX + yaw * 15,
@@ -329,10 +362,33 @@
     })
     c.save()
     c.globalAlpha *= 1 - ease((stand - 0.15) / 0.75)
-    leg(nearIndex, false)
+    // Only the rounded toes of the rear paws project beyond the seated haunches.
+    c.save()
+    c.beginPath()
+    c.rect(-160, -21, 320, 50)
+    c.clip()
+    for (const i of [nearIndex, farIndex]) {
+      const [fx, fy] = feet[i]
+      const color =
+        p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
+      ellipse(
+        c,
+        fx,
+        fy,
+        11.4,
+        8.5,
+        gradient(c, fx, fy - 8, fx, fy + 5, [
+          [0, blend(p.fur, p.shadow, 0.22)],
+          [1, color]
+        ]),
+        blend(p.fur, p.shadow, 0.45),
+        0.65
+      )
+    }
+    c.restore()
     if (side < 0.7) {
       c.save()
-      c.globalAlpha = 1 - ease((side - 0.4) / 0.3)
+      c.globalAlpha *= 1 - ease((side - 0.4) / 0.3)
       leg(2 + farIndex, false)
       c.restore()
     }
@@ -351,7 +407,11 @@
       q.blink ?? 1,
       reach * -0.085 + yaw * arch * 0.24,
       yaw,
-      arch
+      arch,
+      {
+        path: new Path2D(d),
+        fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
+      }
     )
     c.restore()
     c.restore()

@@ -276,14 +276,14 @@
       path(
         c,
         'M96 283 Q98 278 106 278 L417 278 Q425 278 428 284 L445 342 Q448 352 437 354 L83 354 Q73 352 77 343Z',
-        '#48474a',
+        '#29292c',
         ink,
         1.8
       )
       path(
         c,
         'M98 282 Q101 280 106 280 L416 280 Q422 280 423 284 L438 340 Q440 346 432 346 L88 346 Q81 346 83 341Z',
-        '#a39c91',
+        '#b6aea4',
         ink,
         1.1
       )
@@ -299,6 +299,8 @@
               : '#faf5e9'
         const sections = k.arm ? [k.arm, k] : [k]
         for (const cap of sections) {
+          if (cap.h > 6)
+            round(c, cap.x, cap.y + 0.8, cap.w, cap.h + 0.35, 1.8, '#bbaf9e')
           round(
             c,
             cap.x,
@@ -331,15 +333,15 @@
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(mx, my)
-      c.rotate(-0.12)
+      c.rotate(0.48)
       const click = t - m.click < 190,
         btn = m.button
       path(
         c,
         'M-14 12 Q-21 -6 -11 -20 Q-1 -30 11 -21 Q23 -10 20 9 Q18 22 5 24 Q-10 26 -14 12Z',
-        '#f0ddba',
-        ink,
-        2.3
+        '#f6f2e9',
+        '#796954',
+        1.35
       )
       if (click && btn <= 2)
         path(
@@ -351,7 +353,7 @@
           null
         )
       path(c, 'M2 -21 L5 -6 M-15 0 Q1 -7 18 -7', null, '#8c8e7d', 1.4)
-      round(c, 1, -17, 4, 9, 2, click && btn === 3 ? '#ef9974' : '#738f82')
+      round(c, 1, -17, 4, 9, 2, click && btn === 3 ? '#ef9974' : '#c5a362')
       for (let i = 0; i < 2; i++)
         round(
           c,
@@ -373,7 +375,7 @@
       ]
       this.dip = lerp(
         this.dip,
-        1 - smooth((t - this.lastTap - 90) / 430),
+        1 - smooth((t - this.lastTap - 100) / 445),
         follow
       )
       const rest = {
