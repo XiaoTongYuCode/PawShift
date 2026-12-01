@@ -1,97 +1,235 @@
-(() => {
-const {cats}=PawSkins
-const ink='#413b37'
-function path(c,d,fill,stroke=null,width=1) {
- const p=new Path2D(d)
- if(fill){c.fillStyle=fill;c.fill(p)}
- if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.lineCap='round';c.lineJoin='round';c.stroke(p)}
-}
-function ellipse(c,x,y,rx,ry,fill,stroke=null,width=1) {
- c.beginPath();c.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),0,0,2*Math.PI);c.fillStyle=fill;c.fill()
- if(stroke){c.lineWidth=width;c.strokeStyle=stroke;c.stroke()}
-}
-function round(c,x,y,w,h,r,fill,stroke=null,sw=1.4) {
- c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill()
- if(stroke){c.lineWidth=sw;c.strokeStyle=stroke;c.stroke()}
-}
-function blend(a,b,t){
- const one=n=>parseInt(n,16)
- const chan=i=>Math.round(one(a.slice(i,i+2))*(1-t)+one(b.slice(i,i+2))*t)
- return 'rgb('+[1,3,5].map(chan).join(',')+')'
-}
-function gradient(c,x1,y1,x2,y2,stops){
- const g=c.createLinearGradient(x1,y1,x2,y2)
- for(const [f,color] of stops)g.addColorStop(f,color)
- return g
-}
-function head(c,id,lookX=0,lookY=0,blink=1,tilt=0,yaw=0,brace=0){
- const p=cats[id],s=Math.abs(yaw),dir=yaw<0?-1:1,edge=blend(p.fur,'#302820',.28)
- c.save();c.rotate(tilt);c.scale(dir,1)
- const localLook=lookX*dir,wide=p.tufts?1.065:1
- c.scale(wide,1)
- const near=-42+s*16,far=43-s*38
- function ear(x,nearSide){
-   const h=p.tufts?9:0,skew=s*(nearSide?-8:12),w=nearSide?18:18*(1-.33*s)
-   c.save();c.translate(x,-34+s*(nearSide?0:2));c.rotate((nearSide?-.12:.15)+s*(nearSide?-.16:.10))
-   const d=`M${-w} 6 Q${-w+1} -18 ${skew-4} ${-47-h} Q${skew} ${-55-h} ${skew+4} ${-46-h} L${w+3} 1Z`
-   path(c,d,p.pattern==='point'?p.shadow:p.fur,edge,1)
-   path(c,`M${-w+5} -1 L${skew} ${-42-h} L${w-1} -1Z`,p.ear)
-   if(p.tufts)path(c,`M${skew-4} -53 l3 -12 2 9 4 -8 -4 13Z`,p.shadow)
-   c.restore()
- }
- ear(far,false);ear(near,true)
- const interp=(a,b)=>a+(b-a)*s
- const pt=(ax,ay,bx,by)=>interp(ax,bx)+' '+interp(ay,by)
- const face=`M${pt(-61,-29,-48,-27)} C${pt(-54,-49,-37,-53)} ${pt(-29,-54,-11,-59)} ${pt(0,-54,11,-48)} Q${pt(47,-55,35,-40)} ${pt(58,-29,44,-20)} Q${pt(65,-8,48,-7)} ${pt(66,6,57,2)} Q${pt(69,31,74,10)} ${pt(56,45,66,23)} Q${pt(45,58,61,32)} ${pt(14,60,44,35)} Q${pt(-31,64,29,53)} ${pt(-53,49,11,50)} Q${pt(-75,32,-59,51)} ${pt(-61,-29,-48,-27)}Z`
- path(c,face,gradient(c,-60,-38,61,48,[[0,p.light],[.38,p.fur],[1,blend(p.fur,p.shadow,.09)]]),edge,1.1)
- c.save();c.clip(new Path2D(face));const center=s*46
- if(p.pattern==='point'){
-   const mask=c.createRadialGradient(center,17,4,center,11,69);mask.addColorStop(0,p.shadow);mask.addColorStop(.51,blend(p.shadow,p.fur,.19));mask.addColorStop(.80,blend(p.shadow,p.fur,.62));mask.addColorStop(1,p.fur)
-   ellipse(c,center,12,67,49,mask)
- }else if(p.pattern==='tabby'){
-   for(const [offset,len,bend] of [[-20,27,5],[-6,36,3],[9,32,-2],[23,22,-4]]){
-     const x=center*.7+offset*(1-.35*s)
-     path(c,`M${x-4} -58 Q${x-6} -43 ${x+bend} ${-54+len} Q${x+bend+5} ${-51+len} ${x+6} -56Z`,p.shadow)
-   }
-   for(const k of [-1,1]){c.save();c.scale(k,1)
-     path(c,'M70 -6 Q57 6 40 14 Q58 13 70 5Z M70 10 Q57 20 43 22 Q55 25 68 19Z',p.shadow);c.restore()}
- }
- if(p.pattern==='tabby'||p.pattern==='tuxedo'){
-   const cx=center*.9
-   path(c,`M-81 52 Q-53 43 ${cx-21} 42 Q${cx-4} 40 ${cx+4} 35 Q${cx+25} 44 82 40 L84 77 L-85 76Z`,p.bib)
- }
- c.restore()
- const eyeY=-2-s*3,eyeX=[-28*(1-s)+34*s,28*(1-s)+54*s]
- for(const [i,x] of eyeX.entries()){
-   const farEye=i===1,f=farEye?Math.max(0,1-s*1.18):1-.30*s
-   if(f<.015)continue
-   const ry=17*(farEye?1-s*.1:1),rx=20*f
-   c.save();c.translate(x,eyeY-(farEye?s*3:0));c.rotate((farEye?1:-1)*(.095-.05*s))
-   if(blink<.15)path(c,`M${-rx} 1 Q0 5 ${rx} 0`,null,p.shadow,1.4)
-   else{
-     c.scale(1,blink)
-     if(brace>.005){
-       const top=-ry+brace*ry*.86
-       c.beginPath();c.moveTo(-rx-2,-ry-3);c.lineTo(rx+2,top+brace*ry*.32);c.lineTo(rx+2,ry+2);c.lineTo(-rx-2,ry+2);c.closePath();c.clip()
-     }
-     ellipse(c,0,0,rx,ry,p.eye)
-     c.save();c.beginPath();c.ellipse(0,0,rx,ry,0,0,Math.PI*2);c.clip()
-     ellipse(c,(localLook*4.9+2*s)*f,lookY*2,Math.max(1.5,6.1*f),12.7,'#1d1c1e');c.restore()
-   }
-   c.restore()
- }
- const noseX=1+60*s,noseY=20+s*2
- path(c,`M${noseX-4.8} ${noseY} Q${noseX} ${noseY-2} ${noseX+4.5} ${noseY} Q${noseX+3} ${noseY+4} ${noseX} ${noseY+4.8}Z`,p.nose)
- const whisker=p.pattern==='solid'?'#938c7c':p.pattern==='point'?'#94867b':'#f5ead4'
- for(const k of [-1,1]){
-   const opacity=k===1?1-s*.8:1;c.save();c.globalAlpha=opacity
-   const start=noseX+k*(29-6*s),end=noseX+k*(66-8*s)
-   for(let j=0;j<3;j++)path(c,`M${start} ${29+j*4} Q${(start+end)/2} ${26+6*j} ${end} ${23+9*j}`,null,whisker,1.2)
-   c.restore()
- }
- if(p.tufts){for(const k of [-1,1]){c.save();c.scale(k,1);path(c,'M57 15 l11 7 -6 0 8 8 -12 -2 -5 7Z',p.fur);c.restore()}}
- c.restore()
-}
-globalThis.PawArt={cats,ink,path,ellipse,round,head,blend,gradient}
+;(() => {
+  const { cats } = PawSkins
+  const ink = '#413b37'
+  function path(c, d, fill, stroke = null, width = 1) {
+    const p = new Path2D(d)
+    if (fill) {
+      c.fillStyle = fill
+      c.fill(p)
+    }
+    if (stroke) {
+      c.strokeStyle = stroke
+      c.lineWidth = width
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      c.stroke(p)
+    }
+  }
+  function ellipse(c, x, y, rx, ry, fill, stroke = null, width = 1) {
+    c.beginPath()
+    c.ellipse(x, y, Math.max(0.01, rx), Math.max(0.01, ry), 0, 0, 2 * Math.PI)
+    c.fillStyle = fill
+    c.fill()
+    if (stroke) {
+      c.lineWidth = width
+      c.strokeStyle = stroke
+      c.stroke()
+    }
+  }
+  function round(c, x, y, w, h, r, fill, stroke = null, sw = 1.4) {
+    c.beginPath()
+    c.roundRect(x, y, w, h, r)
+    c.fillStyle = fill
+    c.fill()
+    if (stroke) {
+      c.lineWidth = sw
+      c.strokeStyle = stroke
+      c.stroke()
+    }
+  }
+  function blend(a, b, t) {
+    const one = (n) => parseInt(n, 16)
+    const chan = (i) =>
+      Math.round(one(a.slice(i, i + 2)) * (1 - t) + one(b.slice(i, i + 2)) * t)
+    return 'rgb(' + [1, 3, 5].map(chan).join(',') + ')'
+  }
+  function gradient(c, x1, y1, x2, y2, stops) {
+    const g = c.createLinearGradient(x1, y1, x2, y2)
+    for (const [f, color] of stops) g.addColorStop(f, color)
+    return g
+  }
+  function head(
+    c,
+    id,
+    lookX = 0,
+    lookY = 0,
+    blink = 1,
+    tilt = 0,
+    yaw = 0,
+    brace = 0
+  ) {
+    const p = cats[id],
+      s = Math.abs(yaw),
+      dir = yaw < 0 ? -1 : 1,
+      edge = blend(p.fur, '#302820', 0.28)
+    c.save()
+    c.rotate(tilt)
+    c.scale(dir, 1)
+    const localLook = lookX * dir,
+      wide = p.tufts ? 1.065 : 1
+    c.scale(wide, 1)
+    const near = -42 + s * 16,
+      far = 43 - s * 38
+    function ear(x, nearSide) {
+      const h = p.tufts ? 9 : 0,
+        skew = s * (nearSide ? -8 : 12),
+        w = nearSide ? 18 : 18 * (1 - 0.33 * s)
+      c.save()
+      c.translate(x, -34 + s * (nearSide ? 0 : 2))
+      c.rotate(
+        (nearSide ? -0.12 : 0.15) + s * (nearSide ? -0.16 : 0.1) - 0.32 * brace
+      )
+      const d = `M${-w} 6 Q${-w + 1} -18 ${skew - 4} ${-35 - h} Q${skew} ${-43 - h} ${skew + 4} ${-34 - h} L${w + 3} 1Z`
+      path(c, d, p.pattern === 'point' ? p.shadow : p.fur, edge, 1)
+      if (p.pattern !== 'point' && p.pattern !== 'solid')
+        path(c, `M${-w + 5} -1 L${skew} ${-30 - h} L${w - 1} -1Z`, p.ear)
+      if (p.tufts) path(c, `M${skew - 4} -41 l3 -12 2 9 4 -8 -4 13Z`, p.shadow)
+      c.restore()
+    }
+    ear(far, false)
+    ear(near, true)
+    const interp = (a, b) => a + (b - a) * s
+    const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
+    const face = `M${pt(-61, -29, -48, -27)} C${pt(-54, -49, -37, -53)} ${pt(-29, -54, -11, -59)} ${pt(0, -54, 11, -48)} Q${pt(47, -55, 35, -40)} ${pt(58, -29, 44, -20)} Q${pt(65, -8, 48, -7)} ${pt(66, 6, 57, 2)} Q${pt(69, 31, 74, 10)} ${pt(56, 45, 66, 23)} Q${pt(45, 58, 61, 32)} ${pt(14, 60, 44, 35)} Q${pt(-31, 64, 29, 53)} ${pt(-53, 49, 11, 50)} Q${pt(-75, 32, -59, 51)} ${pt(-61, -29, -48, -27)}Z`
+    path(
+      c,
+      face,
+      gradient(c, -60, -38, 61, 48, [
+        [0, p.light],
+        [0.38, p.fur],
+        [1, blend(p.fur, p.shadow, 0.09)]
+      ]),
+      edge,
+      1.1
+    )
+    c.save()
+    c.clip(new Path2D(face))
+    const center = s * 46
+    if (p.pattern === 'point') {
+      const mask = c.createRadialGradient(center, -1, 9, center, -1, 60)
+      mask.addColorStop(0, p.shadow)
+      mask.addColorStop(0.53, blend(p.shadow, p.fur, 0.1))
+      mask.addColorStop(0.8, blend(p.shadow, p.fur, 0.62))
+      mask.addColorStop(1, p.fur)
+      c.save()
+      c.translate(0, -1)
+      c.scale(1, 0.85)
+      ellipse(c, center, 0, 65, 54, mask)
+      c.restore()
+    } else if (p.pattern === 'tabby') {
+      for (const [offset, len, bend] of [
+        [-20, 27, 5],
+        [-6, 36, 3],
+        [9, 32, -2],
+        [23, 22, -4]
+      ]) {
+        const x = center * 0.7 + offset * (1 - 0.35 * s)
+        path(
+          c,
+          `M${x - 4} -58 Q${x - 6} -43 ${x + bend} ${-54 + len} Q${x + bend + 5} ${-51 + len} ${x + 6} -56Z`,
+          p.shadow
+        )
+      }
+      for (const k of [-1, 1]) {
+        c.save()
+        c.scale(k, 1)
+        path(
+          c,
+          'M70 -6 Q57 6 40 14 Q58 13 70 5Z M70 10 Q57 20 43 22 Q55 25 68 19Z',
+          p.shadow
+        )
+        c.restore()
+      }
+    }
+    if (p.pattern === 'tabby' || p.pattern === 'tuxedo') {
+      const cx = center * 0.9
+      path(
+        c,
+        `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
+        p.bib
+      )
+    }
+    c.restore()
+    const eyeY = -2 - s * 3,
+      eyeX = [-24.3 * (1 - s) + 34 * s, 24.3 * (1 - s) + 54 * s]
+    for (const [i, x] of eyeX.entries()) {
+      const farEye = i === 1,
+        f = farEye ? Math.max(0, 1 - s * 1.18) : 1 - 0.3 * s
+      if (f < 0.015) continue
+      const big = p.pattern === 'point' || p.pattern === 'solid' ? 1.13 : 1
+      const ry = 17 * big * (farEye ? 1 - s * 0.1 : 1),
+        rx = 20 * big * f
+      c.save()
+      c.translate(x, eyeY - (farEye ? s * 3 : 0))
+      c.rotate((farEye ? 1 : -1) * (0.095 - 0.05 * s))
+      if (blink < 0.15) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.shadow, 1.4)
+      else {
+        c.scale(1, blink)
+        if (brace > 0.005) {
+          const top = -ry + brace * ry * 0.86
+          c.beginPath()
+          c.moveTo(-rx - 2, -ry - 3)
+          c.lineTo(rx + 2, top + brace * ry * 0.32)
+          c.lineTo(rx + 2, ry + 2)
+          c.lineTo(-rx - 2, ry + 2)
+          c.closePath()
+          c.clip()
+        }
+        ellipse(c, 0, 0, rx, ry, p.eye)
+        c.save()
+        c.beginPath()
+        c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2)
+        c.clip()
+        ellipse(
+          c,
+          (localLook * 4.9 + 2 * s) * f,
+          lookY * 2,
+          Math.max(1.5, 6.1 * f),
+          12.7,
+          '#1d1c1e'
+        )
+        c.restore()
+      }
+      c.restore()
+    }
+    const noseX = 1 + 60 * s,
+      noseY = 20 + s * 2
+    path(
+      c,
+      `M${noseX - 4.8} ${noseY} Q${noseX} ${noseY - 2} ${noseX + 4.5} ${noseY} Q${noseX + 3} ${noseY + 4} ${noseX} ${noseY + 4.8}Z`,
+      p.nose
+    )
+    const whisker =
+      p.pattern === 'solid'
+        ? '#938c7c'
+        : p.pattern === 'point'
+          ? '#94867b'
+          : '#f5ead4'
+    for (const k of [-1, 1]) {
+      const opacity = k === 1 ? (1 - s) * (1 - s) : 1
+      c.save()
+      c.globalAlpha = opacity
+      const start = noseX + k * (29 - 20 * s),
+        end = noseX + k * (66 - 8 * s)
+      for (let j = 0; j < 3; j++)
+        path(
+          c,
+          `M${start} ${29 + j * 4 - 9 * s} Q${(start + end) / 2} ${26 + 6 * j - 9 * s} ${end} ${23 + 9 * j - 9 * s}`,
+          null,
+          whisker,
+          1.2
+        )
+      c.restore()
+    }
+    if (p.tufts) {
+      for (const k of [-1, 1]) {
+        c.save()
+        c.scale(k, 1)
+        path(c, 'M57 15 l11 7 -6 0 8 8 -12 -2 -5 7Z', p.fur)
+        c.restore()
+      }
+    }
+    c.restore()
+  }
+  globalThis.PawArt = { cats, ink, path, ellipse, round, head, blend, gradient }
 })()
-
