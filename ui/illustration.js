@@ -70,18 +70,19 @@
     const localLook = lookX * dir,
       wide = p.tufts ? 1.065 : 1
     c.scale(wide, 1)
-    const near = -42 + s * 16,
-      far = 43 - s * 38
+    const near = -42 + s * 18,
+      far = 43 - s * 26
     function ear(x, nearSide) {
       const h = p.tufts ? 9 : 0,
-        skew = s * (nearSide ? -8 : 12),
-        w = nearSide ? 18 : 18 * (1 - 0.33 * s)
+        skew = s * (nearSide ? -6 : -2),
+        w = 18 + s * (nearSide ? 9 : 4)
       c.save()
-      c.translate(x, -34 + s * (nearSide ? 0 : 2))
+      c.translate(x, -34 + s * (nearSide ? 3 : -7))
       c.rotate(
-        (nearSide ? -0.12 : 0.15) + s * (nearSide ? -0.16 : 0.1) - 0.32 * brace
+        (nearSide ? -0.12 : 0.15) + s * (nearSide ? 0.02 : -0.28) + 0.14 * brace
       )
-      const d = `M${-w} 6 Q${-w + 1} -18 ${skew - 4} ${-35 - h} Q${skew} ${-43 - h} ${skew + 4} ${-34 - h} L${w + 3} 1Z`
+      const baseWidth = w - s * (nearSide ? 18 : 5)
+      const d = `M${-baseWidth} ${6 + s * 14} Q${-baseWidth - 2 * s + 1} -18 ${skew - 4} ${-35 - h} Q${skew} ${-43 - h} ${skew + 4} ${-34 - h} Q${w} -12 ${w + 3} ${1 + s * 7} Q${w * 0.15} ${5 - s * 10} ${-baseWidth} ${6 + s * 14}Z`
       path(c, d, p.pattern === 'point' ? p.shadow : p.fur, edge, 1)
       if (p.pattern !== 'point' && p.pattern !== 'solid')
         path(c, `M${-w + 5} -1 L${skew} ${-30 - h} L${w - 1} -1Z`, p.ear)
@@ -92,7 +93,7 @@
     ear(near, true)
     const interp = (a, b) => a + (b - a) * s
     const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
-    const face = `M${pt(-61, -29, -48, -27)} C${pt(-54, -49, -37, -53)} ${pt(-29, -54, -11, -59)} ${pt(0, -54, 11, -48)} Q${pt(47, -55, 35, -40)} ${pt(58, -29, 44, -20)} Q${pt(65, -8, 48, -7)} ${pt(66, 6, 57, 2)} Q${pt(69, 31, 74, 10)} ${pt(56, 45, 66, 23)} Q${pt(45, 58, 61, 32)} ${pt(14, 60, 44, 35)} Q${pt(-31, 64, 29, 53)} ${pt(-53, 49, 11, 50)} Q${pt(-75, 32, -59, 51)} ${pt(-61, -29, -48, -27)}Z`
+    const face = `M${pt(-61, -29, -48, -27)} C${pt(-54, -49, -37, -53)} ${pt(-29, -54, -11, -59)} ${pt(0, -54, 11, -48)} Q${pt(47, -55, 35, -40)} ${pt(58, -29, 53, -23)} Q${pt(65, -8, 59, -9)} ${pt(66, 6, 61, 0)} Q${pt(69, 31, 58, 13)} ${pt(56, 45, 53, 24)} Q${pt(45, 58, 61, 32)} ${pt(14, 60, 44, 35)} Q${pt(-31, 64, 29, 53)} ${pt(-53, 49, 11, 50)} Q${pt(-75, 32, -59, 51)} ${pt(-61, -29, -48, -27)}Z`
     const faceColor =
       p.pattern === 'point' || p.pattern === 'solid'
         ? p.fur
@@ -118,7 +119,7 @@
     c.restore()
     c.save()
     c.clip(new Path2D(face))
-    const center = s * 46
+    const center = s * 50
     if (p.pattern === 'point') {
       const mask = c.createRadialGradient(center, -1, 9, center, -1, 60)
       mask.addColorStop(0, p.shadow)
@@ -164,11 +165,14 @@
       )
     }
     c.restore()
-    const eyeY = -2 - s * 3,
-      eyeX = [-24.3 * (1 - s) + 34 * s, 24.3 * (1 - s) + 54 * s]
+    const eyeY = -2 - s * 3 + brace * 13,
+      eyeX = [
+        -24.3 * (1 - s) + (34 - brace * 11) * s,
+        24.3 * (1 - s) + (54 - brace * 5) * s
+      ]
     for (const [i, x] of eyeX.entries()) {
       const farEye = i === 1,
-        f = farEye ? Math.max(0.16, 1 - s * 0.84) : 1 - 0.3 * s
+        f = farEye ? Math.max(0.24, 1 - s * 0.76) : 1 - 0.25 * s + 0.17 * brace
       if (f < 0.015) continue
       const big = p.pattern === 'point' || p.pattern === 'solid' ? 1.13 : 1
       const ry = 17 * big * (farEye ? 1 - s * 0.1 : 1),
@@ -180,10 +184,10 @@
       else {
         c.scale(1, blink)
         if (brace > 0.005) {
-          const top = -ry + brace * ry * 0.56
+          const top = -ry + brace * ry * 0.52
           c.beginPath()
           c.moveTo(-rx - 2, -ry - 3)
-          c.lineTo(rx + 2, top + brace * ry * 1.33)
+          c.lineTo(rx + 2, top + brace * ry * 1.24)
           c.lineTo(rx + 2, ry + 2)
           c.lineTo(-rx - 2, ry + 2)
           c.closePath()
@@ -206,7 +210,7 @@
       }
       c.restore()
     }
-    const noseX = 1 + 60 * s,
+    const noseX = 1 + (51 - 3 * brace) * s,
       noseY = 20 + s * 2
     if (brace > 0 && s > 0.3) {
       c.save()
@@ -217,6 +221,13 @@
         p.pattern === 'solid' ? '#ded3c0' : p.fur,
         edge,
         1.5
+      )
+      path(
+        c,
+        `M${noseX - 21} ${noseY + 8} l7 2 M${noseX - 20} ${noseY + 12} l6 -1`,
+        null,
+        edge,
+        1.05
       )
       c.restore()
     }

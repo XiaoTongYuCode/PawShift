@@ -28,14 +28,18 @@
       this.cat = this.conf.cat
       this.queued = null
       this.reach = 0
+      this.lean = 0
       this.lastPaint = 0
       this.aim = [0, 0]
       this.pointer = [0, 0]
       this.particles = []
       this.paws = [null, null]
-      this.turn = 0
+      this.lastPaw = 0
+      this.keyAim = 0
+      this.keyDirection = 0
       this.lastTap = -1e4
       this.dip = 0
+      this.buttons = new Set()
       this.mouse = { x: 0, y: 0, t: -1e4, button: 0, click: -1e4 }
       this.caps = false
       this.shift = null
@@ -65,11 +69,15 @@
       this.lastTap = -1e4
       this.dip = 0
       this.reach = 0
+      this.lean = 0
+      this.keyDirection = this.keyAim = 0
+      this.mouse.x = this.mouse.y = 0
       this.pointer = [0, 0]
       this.aim = [0, 0]
       this.gaze = [0, 0]
       this.particles = []
       this.paws = [null, null]
+      this.buttons.clear()
       this.mouse.t = this.mouse.click = -1e4
       this.caps = false
     }
@@ -99,6 +107,7 @@
     input(e, t = performance.now(), demo = false) {
       if (this.conf.paused && !demo) return
       if (e.type === 'gaze') {
+        if (this.conf.privacy) return
         this.gaze = [e.x, e.y]
         this.wake()
         return
@@ -116,8 +125,15 @@
             : null
         this.caps = !this.conf.privacy && Boolean(e.caps)
         this.lastTap = t
-        const index = this.turn++ % 2
-        const x = key ? key.x + key.w / 2 : CX + (index ? 31 : -31),
+        const center = key ? key.x + key.w / 2 : CX
+        const index = key
+          ? key.code === 'Space' || center >= 303.5
+            ? 1
+            : 0
+          : 1 - this.lastPaw
+        this.lastPaw = index
+        this.keyDirection = key ? clamp((center - CX) / 143, -1, 1) : 0
+        const x = key ? center : CX + (index ? 31 : -31),
           y = key ? key.y + key.h / 2 : CY + 12
         const from = this.pawAt(index, t)
         this.paws[index] = { x, y, t, from, code: key?.code }
@@ -150,12 +166,16 @@
         if (e.type === 'move') {
           if (Number.isFinite(e.gx)) this.gaze = [e.gx, e.gy]
           const m = this.mouse
-          const fade = t - m.t > 500 ? 0 : 0.65
-          m.x = clamp(m.x * fade - e.x * 0.55, -17, 17)
-          m.y = clamp(m.y * fade - e.y * 0.35, -10, 10)
+          m.x = clamp(m.x - e.x * 0.27, -43, 24)
+          m.y = clamp(m.y - e.y * 0.27, -31, 34)
           m.t = t
         }
+        if (e.type === 'buttonUp') {
+          this.buttons.delete(e.button)
+          this.mouse.t = t
+        }
         if (e.type === 'button') {
+          if (e.held && e.button <= 5) this.buttons.add(e.button)
           const m = this.mouse
           m.t = m.click = t
           m.button = e.button
@@ -186,23 +206,25 @@
       this.wake()
     }
     pawAt(i, t) {
-      const base = [i ? 30 : -30, -3 - (this.conf.privacy ? 0 : this.dip * 32)],
+      const lift = this.conf.privacy ? 0 : this.dip
+      const base = [(i ? 1 : -1) * (30 - lift * 6), -3 - lift * 87],
         p = this.paws[i]
       if (!p) return base
-      const age = t - p.t,
-        down = age < 72,
-        u = down ? smooth(age / 72) : smooth((age - 72) / 220),
-        key = [p.x - CX, p.y - CY]
-      const from = down ? p.from || base : key,
-        to = down ? key : base,
-        bend = Math.sin(Math.PI * u)
+      const age = Math.max(0, t - p.t)
+      const key = [p.x - CX, p.y - CY]
+      const landing = age <= 68
+      const u = landing ? smooth(age / 68) : smooth((age - 111) / 112)
+      const from = landing ? p.from || base : key
+      const to = landing ? key : base
+      const bend = Math.sin(Math.PI * u)
       return [
-        lerp(from[0], to[0], u) + (down ? 0 : (i ? 1 : -1) * bend * 6),
+        lerp(from[0], to[0], u) - (i ? 1 : -1) * bend * (landing ? 2 : 6),
         lerp(from[1], to[1], u) -
-          bend * (this.conf.privacy ? 5 : down ? 12 : 24)
+          bend * (this.conf.privacy ? 4 : landing ? 8 : 11)
       ]
     }
     setVisible(value) {
+      if (!value) this.buttons.clear()
       this.visible = value
       clearTimeout(this.sleep)
       cancelAnimationFrame(this.frame)
@@ -226,7 +248,7 @@
         const active =
           this.shift ||
           this.particles.length ||
-          this.paws.some((a) => a && t - a.t < 360) ||
+          t - this.lastTap < 1550 ||
           t - this.mouse.t < 700 ||
           following ||
           blinkSoon
@@ -261,15 +283,16 @@
         dt = Math.min(64, Math.max(0, t - this.lastPaint))
       this.lastPaint = t
       const follow = 1 - Math.exp(-dt / 66),
-        target = 1 - smooth((t - m.t - 220) / 320)
+        target = this.buttons.size ? 1 : 1 - smooth((t - m.t - 175) / 195)
       this.reach = lerp(this.reach, target, follow)
+      this.lean = lerp(this.lean, this.reach, 1 - Math.exp(-dt / 142))
       for (let i = 0; i < 2; i++) {
         this.pointer[i] = lerp(this.pointer[i], i ? m.y : m.x, follow)
         this.aim[i] = lerp(this.aim[i], this.gaze[i], follow)
       }
       const reach = this.reach,
-        mx = 89 + this.pointer[0] * reach,
-        my = 353 + this.pointer[1] * reach
+        mx = 89 + this.pointer[0],
+        my = 353 + this.pointer[1]
       ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(42, 50)
@@ -289,7 +312,7 @@
       )
       c.restore()
       for (const k of keys) {
-        const hit = this.paws.some((p) => p?.code === k.code && t - p.t < 190)
+        const hit = this.paws.some((p) => p?.code === k.code && t - p.t < 132)
         const fill = hit
           ? '#ffd081'
           : k.code === 'Escape' || k.code === 'Enter'
@@ -333,65 +356,95 @@
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(mx, my)
-      c.rotate(0.48)
-      const click = t - m.click < 190,
-        btn = m.button
-      path(
+      c.rotate(0.4)
+      c.scale(1.22, 1.05)
+      const btn = m.button,
+        pressed = (code) =>
+          this.buttons.has(code) || (t - m.click < 155 && btn === code)
+      const shell =
+        'M-17 14 Q-22 -2 -15 -16 Q-7 -29 9 -24 Q21 -20 20 1 Q21 18 11 23 Q-8 31 -17 14Z'
+      c.save()
+      c.translate(0, 3)
+      path(c, shell, '#b3aa9e', '#776b5d', 1.25)
+      c.restore()
+      path(c, shell, '#f6f2e9', '#796954', 1.15)
+      if (pressed(1))
+        path(c, 'M1 -3 Q10 -6 19 -3 Q21 15 10 22 Q5 25 1 24Z', '#ead4ba')
+      if (pressed(2))
+        path(c, 'M-17 0 Q-7 -4 1 -3 L1 24 Q-11 25 -16 15Z', '#ead4ba')
+      path(c, 'M-17 0 Q-2 -6 19 -3 M1 -3 L1 23', null, '#9e968c', 1)
+      round(
         c,
-        'M-14 12 Q-21 -6 -11 -20 Q-1 -30 11 -21 Q23 -10 20 9 Q18 22 5 24 Q-10 26 -14 12Z',
-        '#f6f2e9',
-        '#796954',
-        1.35
+        -2,
+        2,
+        6,
+        11,
+        2.8,
+        pressed(3) ? '#a98a59' : '#cfad6d',
+        '#8c7b60',
+        0.8
       )
-      if (click && btn <= 2)
-        path(
-          c,
-          btn === 1
-            ? 'M-11 -17 Q-7 -24 1 -22 L3 -4 L-15 0Z'
-            : 'M3 -22 Q14 -22 17 -7 L5 -4Z',
-          '#ed9c6d',
-          null
-        )
-      path(c, 'M2 -21 L5 -6 M-15 0 Q1 -7 18 -7', null, '#8c8e7d', 1.4)
-      round(c, 1, -17, 4, 9, 2, click && btn === 3 ? '#ef9974' : '#c5a362')
+      if ((btn === 6 || btn === 7) && t - m.click < 220) {
+        const spin = ((t - m.click) / 48) % 3
+        for (let k = 0; k < 3; k++)
+          round(
+            c,
+            -1,
+            3 + ((k * 3 + (btn === 6 ? spin : 3 - spin)) % 8),
+            4,
+            0.9,
+            0.4,
+            '#805e35'
+          )
+      }
       for (let i = 0; i < 2; i++)
         round(
           c,
-          -16,
-          1 + i * 6,
-          3,
+          17,
+          -8 + i * 6,
+          2.4,
           4,
           1,
-          click && btn === 4 + i ? '#e98e5d' : '#8b9b8c'
+          pressed(4 + i) ? '#e59460' : '#b8b0a6'
         )
       c.restore()
       const blink = this.conf.reducedMotion
         ? 1
         : eyelids((t - this.started) / 1000)
+      const strikeAge = t - this.lastTap
+      const ready = 1 - smooth((strikeAge - 450) / 565)
+      this.dip = lerp(
+        this.dip,
+        ready,
+        1 - Math.exp(-dt / (ready > this.dip ? 112 : 105))
+      )
+      this.keyAim = lerp(
+        this.keyAim,
+        this.keyDirection * (1 - smooth((strikeAge - 95) / 320)),
+        1 - Math.exp(-dt / 94)
+      )
       const paws = [this.pawAt(0, t), this.pawAt(1, t)]
       paws[0] = [
         lerp(paws[0][0], mx - CX, reach),
         lerp(paws[0][1], my - CY - 6, reach)
       ]
-      this.dip = lerp(
-        this.dip,
-        1 - smooth((t - this.lastTap - 100) / 445),
-        follow
-      )
       const rest = {
         typing: this.dip,
         t: this.conf.reducedMotion ? 0 : secs,
-        reach,
-        yaw: -0.34 * reach,
+        reach: this.lean,
+        yaw: -0.16 * this.lean,
+        headYaw: this.aim[0] * 0.37 * (1 - this.dip),
+        keyAim: this.keyAim,
+        propOffset: this.pointer,
         look: this.aim,
         paws,
-        blink,
+        blink: lerp(blink, 1, this.dip),
         caps: this.caps
       }
       if (this.shift) {
         const h = this.shift,
           u = (t - h.at) / 1000
-        if (u >= 10.1) {
+        if (u >= 10.32) {
           this.shift = null
           PawRig.draw(c, this.cat, CX, CY, rest)
           const next = this.queued
@@ -429,14 +482,14 @@
         c.textAlign = 'center'
         c.fillText('⇪', CX + 76, 46)
       }
-      this.particles = this.particles.filter((v) => t - v.t < 760)
+      this.particles = this.particles.filter((v) => t - v.t < 1130)
       if (!this.shift)
         for (const p of this.particles) {
-          const a = clamp((t - p.t) / 760),
-            x = clamp(p.x, 45, 535),
-            y = p.y - 34 - 78 * smooth(a)
+          const a = clamp((t - p.t) / 1130),
+            x = clamp(p.x + (p.x - CX) * 0.11 * a, 45, 535),
+            y = p.y - 23 - 142 * a
           c.save()
-          c.globalAlpha = 1 - smooth((a - 0.53) / 0.47)
+          c.globalAlpha = smooth(a / 0.055) * (1 - smooth((a - 0.64) / 0.36))
           c.font = 'bold 19px sans-serif'
           const w = Math.max(34, c.measureText(p.label).width + 16)
           round(c, x - w / 2, y - 16, w, 28, 9, '#fff9e9', ink, 1.8)

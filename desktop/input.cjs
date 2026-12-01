@@ -76,7 +76,14 @@ function createInput(emit, current) {
     )
   }
   function mouse(button) {
-    emit(current().privacy ? { type: 'tap' } : { type: 'button', button })
+    emit(
+      current().privacy
+        ? { type: 'tap' }
+        : { type: 'button', button, held: button <= 5 }
+    )
+  }
+  function release(button) {
+    if (!current().privacy) emit({ type: 'buttonUp', button })
   }
   function move(x, y) {
     dx += x
@@ -93,6 +100,7 @@ function createInput(emit, current) {
         if (kind === 1) key(macKeys[a])
         if (kind === 2) move(a, b)
         if (kind === 3) mouse(a)
+        if (kind === 5) release(a)
         if (kind === 4 && a) mouse(a > 0 ? 6 : 7)
       })
     } else {
@@ -131,6 +139,7 @@ function createInput(emit, current) {
         prev = { x: e.x, y: e.y }
       })
       hook.on('mousedown', (e) => mouse(Number(e.button)))
+      hook.on('mouseup', (e) => release(Number(e.button)))
       hook.on('wheel', (e) => mouse(e.rotation < 0 ? 6 : 7))
       hook.start()
       running = true

@@ -1,17 +1,4 @@
-// Runs inside Chromium on a recorded frame. All lengths are normalized to the
-// detected keyboard width so the recording crop and desktop scale cancel out.
-async function measure(encoded) {
-  const image = new Image()
-  image.src = 'data:image/png;base64,' + encoded
-  await image.decode()
-  const c = document.createElement('canvas')
-  c.width = image.width
-  c.height = image.height
-  const ctx = c.getContext('2d')
-  ctx.drawImage(image, 0, 0)
-  const { data } = ctx.getImageData(0, 0, c.width, c.height),
-    w = c.width,
-    h = c.height
+function keyboardBounds({ data, width: w, height: h }) {
   const mask = new Uint8Array(w * h),
     queue = new Int32Array(w * h),
     threshold = Math.floor(h * 0.58) * w
@@ -49,6 +36,36 @@ async function measure(encoded) {
   const { left, right, lo, hi } = best,
     k = right - left + 1,
     topKey = hi.findIndex((v, y) => v - lo[y] > 0.75 * k)
+  return {
+    left,
+    right,
+    width: k,
+    center: (left + right) / 2,
+    top: topKey,
+    bottom: hi.findLastIndex((v) => v >= 0)
+  }
+}
+
+// Runs inside Chromium on a recorded frame. All lengths are normalized to the
+// detected keyboard width so the recording crop and desktop scale cancel out.
+async function measure(encoded) {
+  const image = new Image()
+  image.src = 'data:image/png;base64,' + encoded
+  await image.decode()
+  const c = document.createElement('canvas')
+  c.width = image.width
+  c.height = image.height
+  const ctx = c.getContext('2d')
+  ctx.drawImage(image, 0, 0)
+  const { data } = ctx.getImageData(0, 0, c.width, c.height),
+    w = c.width,
+    h = c.height
+  const {
+    left,
+    right,
+    width: k,
+    top: topKey
+  } = PawKeyboardBounds({ data, width: w, height: h })
   let top = h,
     eyeLeft = w,
     eyeRight = -1,
@@ -80,4 +97,4 @@ async function measure(encoded) {
     eyeHeight: ratio(topKey - irisY / irisN)
   }
 }
-module.exports = { measure }
+module.exports = { measure, keyboardBounds }

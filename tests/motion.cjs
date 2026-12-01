@@ -64,7 +64,15 @@ async function main() {
         let right = -1
         for (let k = 0; k < w * h; k++)
           if (p[k * 4 + 3] > 180) right = Math.max(right, k % w)
-        tails.push(right)
+        let ySum = 0,
+          count = 0
+        for (let y = 0; y < h; y++)
+          for (let x = Math.max(0, right - 3); x <= right; x++)
+            if (p[(y * w + x) * 4 + 3] > 180) {
+              ySum += y
+              count++
+            }
+        if (count) tails.push(ySum / count)
         open.push(pupils().n)
       }
       let targets = 0,
@@ -74,7 +82,7 @@ async function main() {
         for (const k of PawKeys.layout(layout)) {
           for (let i = 0; i < 2; i++) {
             s.input({ type: 'key', code: k.code }, t)
-            const contact = s.pawAt((s.turn - 1) % 2, t + 72)
+            const contact = s.pawAt(s.lastPaw, t + 72)
             maxError = Math.max(
               maxError,
               Math.hypot(
@@ -82,11 +90,47 @@ async function main() {
                 base + contact[1] - (k.y + k.h / 2)
               )
             )
+            if (
+              s.lastPaw !==
+              (k.code === 'Space' || k.x + k.w / 2 >= 303.5 ? 1 : 0)
+            )
+              throw Error('Wrong physical side for ' + k.code)
             targets++
             t += 150
           }
         }
       }
+      s.input({ type: 'button', button: 1, held: true }, t)
+      for (let i = 0; i < 40; i++) s.paint(t + i * 30)
+      const heldDrag = s.buttons.has(1) && s.reach > 0.95
+      s.input({ type: 'buttonUp', button: 1 }, t + 1250)
+      for (let i = 0; i < 40; i++) s.paint(t + 1250 + i * 30)
+      const released = !s.buttons.size && s.reach < 0.02
+      t += 2500
+      s.input({ type: 'key', code: 'KeyC' }, t)
+      const cPaw = s.lastPaw
+      s.input({ type: 'key', code: 'KeyA' }, t + 135)
+      const aPaw = s.lastPaw
+      s.input({ type: 'key', code: 'KeyL' }, t + 275)
+      const lPaw = s.lastPaw
+      const regionalKeys = cPaw === 1 && aPaw === 1 && lPaw === 0
+      t += 500
+      s.conf.labels = true
+      const buttonFeedback = []
+      for (let button = 1; button <= 7; button++) {
+        s.input({ type: 'button', button, held: button <= 5 }, t)
+        const valid =
+          s.mouse.button === button &&
+          s.particles.at(-1)?.label &&
+          (button > 5 || s.buttons.has(button))
+        if (valid) buttonFeedback.push(button)
+        if (button <= 5) s.input({ type: 'buttonUp', button }, t + 25)
+        t += 45
+      }
+      s.input({ type: 'caps', caps: true }, t)
+      const capsOn = s.caps
+      s.input({ type: 'caps', caps: false }, t + 20)
+      const capsOff = !s.caps
       s.configure({ privacy: true }, t)
       s.input({ type: 'tap' }, t)
       const privacy =
@@ -94,7 +138,7 @@ async function main() {
       let maxStep = 0,
         maxYaw = 0,
         last
-      for (let i = 0; i <= 612; i++) {
+      for (let i = 0; i <= 625; i++) {
         const q = PawRig.handover(i / 60, center)
         if (last)
           for (const name of ['incoming', 'outgoing']) {
@@ -107,10 +151,16 @@ async function main() {
       s.configure({ privacy: false, cat: 'cinder' }, t)
       s.change('atlas', t + 400)
       s.change('miso', t + 700)
-      s.paint(t + 10150)
-      s.paint(t + 20300)
+      s.paint(t + 10400)
+      s.paint(t + 20900)
       const queued = s.cat === 'miso' && !s.shift
       return {
+        buttonFeedback,
+        capsOn,
+        capsOff,
+        heldDrag,
+        released,
+        regionalKeys,
         testedContacts: targets,
         maxContactError: maxError,
         gazeX: eyeR.x - eyeL.x,
@@ -125,6 +175,8 @@ async function main() {
       }
     })
     console.log(JSON.stringify(metrics, null, 2))
+    assert.deepEqual(metrics.buttonFeedback, [1, 2, 3, 4, 5, 6, 7])
+    assert.ok(metrics.capsOn && metrics.capsOff)
     assert.ok(metrics.testedContacts >= 240 && metrics.maxContactError < 0.01)
     assert.ok(metrics.gazeX > 5 && metrics.gazeY > 1)
     assert.ok(
@@ -137,7 +189,13 @@ async function main() {
         metrics.maxYawStep < 0.13 &&
         metrics.fullBrace
     )
-    assert.ok(metrics.privacy && metrics.queued)
+    assert.ok(
+      metrics.privacy &&
+        metrics.queued &&
+        metrics.heldDrag &&
+        metrics.released &&
+        metrics.regionalKeys
+    )
   } finally {
     await browser.close()
   }

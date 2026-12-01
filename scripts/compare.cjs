@@ -7,7 +7,10 @@ const fs = require('node:fs'),
 const { execFileSync } = require('node:child_process')
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawshift-compare-'))
 const root = path.resolve(__dirname, '..')
-const { measure } = require('./silhouette.cjs')
+const { measure, keyboardBounds } = require('./silhouette.cjs')
+const { compareMotion } = require('./motion-study.cjs')
+const { createReplay } = require('./comparison-input.cjs')
+const { pathToFileURL } = require('node:url')
 const clips = [
   { name: 'typing', times: [0, 0.8, 1.4, 2.5, 3.15, 4.4], frames: 88 },
   { name: 'mouse', times: [0, 0.8, 1.65, 2.85, 3.6, 4.85], frames: 94 },
@@ -26,7 +29,18 @@ async function main() {
     const page = await browser.newPage({
       viewport: { width: 700, height: 460 }
     })
-    await page.setContent('<canvas style="width:700px;height:460px"></canvas>')
+    const fixture = path.join(dir, 'canvas.html')
+    fs.writeFileSync(
+      fixture,
+      '<canvas style="width:700px;height:460px"></canvas>'
+    )
+    await page.goto(pathToFileURL(fixture).href)
+    await page.addScriptTag({
+      content: 'globalThis.PawKeyboardBounds=' + keyboardBounds.toString()
+    })
+    await page.addScriptTag({
+      content: 'globalThis.PawCreateReplay=' + createReplay.toString()
+    })
     for (const name of ['skins', 'illustration', 'rig', 'keyboard', 'scene'])
       await page.addScriptTag({ path: path.join(root, 'ui', name + '.js') })
     const report = {}
@@ -80,33 +94,17 @@ async function main() {
           cat: name === 'handover' ? 'cinder' : 'miso',
           exchange: true,
           labels: true,
+          lang: 'zh',
           sync: true
         })
         s.setVisible(false)
+        s.started = 1000
         if (name === 'handover') s.change('miso', 1000)
-        const typing = ['KeyA', 'KeyC', 'KeyL', 'KeyM', 'KeyR', 'KeyG']
+        const advance = PawCreateReplay(s, name)
         let j = 0
         for (let tick = 0; j < times.length; tick++) {
-          const at = tick / 60,
-            t = 1000 + at * 1000
-          if (name === 'typing' && at > 0.5 && at < 3.35 && tick % 9 === 0)
-            s.input(
-              { type: 'key', code: typing[((tick / 9) | 0) % typing.length] },
-              t
-            )
-          if (name === 'mouse' && at > 0.45 && at < 4.12 && tick % 3 === 0) {
-            s.input(
-              {
-                type: 'move',
-                x: Math.sin(at * 3.5) * 8,
-                y: Math.cos(at * 4) * 5,
-                gx: -0.83,
-                gy: 0.25
-              },
-              t
-            )
-          }
-          s.paint(t)
+          const at = tick / 60
+          advance(at)
           if (at + 1e-6 >= times[j]) {
             const snap = document.createElement('canvas')
             snap.width = 700
@@ -166,6 +164,16 @@ async function main() {
         path.join(dir, clip.name + '-comparison.jpg')
       ])
       report[clip.name] = { source, seconds: clip.times }
+      const study = await page.evaluate(compareMotion, {
+        name: clip.name,
+        encoded: fs.readFileSync(ref).toString('base64'),
+        times: frames
+      })
+      report[clip.name].fullClip = study.summary
+      fs.writeFileSync(
+        path.join(dir, clip.name + '-motion.json'),
+        JSON.stringify(study, null, 2)
+      )
       if (clip.name === 'typing') {
         report.idleSiamese = {}
         for (const kind of ['ref', 'own'])

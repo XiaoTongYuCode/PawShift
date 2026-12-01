@@ -28,6 +28,8 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
             b=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaY); break;
         case kCGEventLeftMouseDown: case kCGEventRightMouseDown: case kCGEventOtherMouseDown:
             kind=3; a=1+(int)CGEventGetIntegerValueField(event,kCGMouseEventButtonNumber); break;
+        case kCGEventLeftMouseUp: case kCGEventRightMouseUp: case kCGEventOtherMouseUp:
+            kind=5; a=1+(int)CGEventGetIntegerValueField(event,kCGMouseEventButtonNumber); break;
         case kCGEventScrollWheel:
             kind=4; a=(int)CGEventGetIntegerValueField(event,kCGScrollWheelEventDeltaAxis1); break;
         default: return event;
@@ -59,7 +61,7 @@ static napi_value start(napi_env e,napi_callback_info i) {
     napi_value fn; size_t argc=1; napi_get_cb_info(e,i,&argc,&fn,NULL,NULL);
     napi_valuetype t; if (argc!=1 || napi_typeof(e,fn,&t)!=napi_ok || t!=napi_function) return boolean(e,false);
     tear_down();
-    CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventScrollWheel};
+    CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventLeftMouseUp,kCGEventRightMouseUp,kCGEventOtherMouseUp,kCGEventScrollWheel};
     for (size_t j=0;j<sizeof(events)/sizeof(*events);j++) mask|=CGEventMaskBit(events[j]);
     tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,mask,on_event,NULL);
     if (!tap) return boolean(e,false);
