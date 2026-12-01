@@ -27,6 +27,7 @@
       this.queued = null
       this.reach = 0
       this.lean = 0
+      this.shoulderX = 0
       this.lastPaint = 0
       this.aim = [0, 0]
       this.pointer = [0, 0]
@@ -76,6 +77,7 @@
       this.dip = 0
       this.reach = 0
       this.lean = 0
+      this.shoulderX = 0
       this.keyDirection = this.keyAim = 0
       this.mouse.x = this.mouse.y = 0
       this.pointer = [0, 0]
@@ -403,11 +405,19 @@
       const follow = 1 - Math.exp(-dt / 66),
         target = this.buttons.size ? 1 : 1 - smooth((t - m.t - 445) / 220)
       this.reach = lerp(this.reach, target, follow)
-      this.lean = lerp(this.lean, this.reach, 1 - Math.exp(-dt / 142))
+      // The paw meets the mouse first. The chest follows the load more
+      // slowly on the way out, then straightens as the wrist releases it.
+      const leanTime = this.reach > this.lean ? 196 : 103
+      this.lean = lerp(this.lean, this.reach, 1 - Math.exp(-dt / leanTime))
       for (let i = 0; i < 2; i++) {
         this.pointer[i] = lerp(this.pointer[i], i ? m.y : m.x, follow)
         this.aim[i] = lerp(this.aim[i], this.gaze[i], follow)
       }
+      this.shoulderX = lerp(
+        this.shoulderX,
+        this.pointer[0],
+        1 - Math.exp(-dt / 133)
+      )
       const reach = this.reach,
         mx = 88.2 + this.pointer[0],
         my = 352.9 + this.pointer[1]
@@ -607,7 +617,7 @@
         yaw: -0.16 * this.lean,
         headYaw: this.aim[0] * 0.37 * (1 - this.dip),
         keyAim: this.keyAim,
-        propOffset: this.pointer,
+        propOffset: [this.shoulderX, this.pointer[1]],
         look: this.aim,
         eyeTarget: [
           lerp(this.aim[0], this.keyAim, this.dip),

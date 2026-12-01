@@ -58,7 +58,8 @@
     yaw = 0,
     brace = 0,
     torso = null,
-    crownDrop = 0
+    crownDrop = 0,
+    view = null
   ) {
     const p = cats[id],
       s = Math.abs(yaw),
@@ -71,13 +72,14 @@
           : blend(p.fur, '#302820', 0.28 + sideEar * 0.42)
     const baseTransform = c.getTransform()
     c.save()
+    if (view) c.transform(1, view.roll, view.skew, 1 + view.depth, 0, 0)
     c.rotate(tilt)
     c.scale(dir, 1)
     const localLook = lookX * dir,
       wide = p.tufts ? 1.065 : 1
     c.scale(wide, 1)
-    const near = -42 + s * 18,
-      far = 43 - s * 26
+    const near = -42.5 + s * 18.5,
+      far = 42.5 - s * 25.5
     // Each ear has one contour. Project its landmarks from the front onto the
     // profile, then expose the near ear over the cheek as the skull turns.
     function ear(x, nearSide) {
@@ -85,7 +87,9 @@
       const skew = s * (nearSide ? -6 : -2)
       const w = 18 + s * (nearSide ? 9 : 4)
       const angle =
-        (nearSide ? -0.12 : 0.15) + s * (nearSide ? 0.02 : -0.28) + 0.14 * brace
+        (nearSide ? -0.135 : 0.135) +
+        s * (nearSide ? 0.02 : -0.28) +
+        0.14 * brace
       const sin = Math.sin(angle),
         cos = Math.cos(angle)
       const y = -34 + s * (nearSide ? 3 : -7)
@@ -105,7 +109,7 @@
         [49, -13],
         [62, -10]
       ].map(([xx, yy]) => [
-        k * xx + (nearSide ? 3 : -1),
+        k * (xx + (view?.ears || 0) * Math.max(0, -yy / 80)) - 2 * k,
         yy + crownDrop * Math.min(1.35, -yy / 49)
       ])
       const profile = nearSide
@@ -137,7 +141,7 @@
           ]
       function point([u, v], [px, py], crown = false) {
         const fx = crown
-            ? u + x - (nearSide ? -42 : 43)
+            ? u + x - (nearSide ? -42.5 : 42.5)
             : x + u * cos - v * sin,
           fy = crown ? v : y + u * sin + v * cos
         return (
@@ -151,7 +155,19 @@
       const outside = `M${pts[0]} Q${pts[1]} ${pts[2]} Q${pts[3]} ${pts[4]} Q${pts[5]} ${pts[6]}`
       const earShape = `${outside} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}Z`
       path(c, earShape, p.pattern === 'point' ? p.shadow : p.fur)
-      path(c, nearSide ? outside : earShape, null, edge, 1 + sideEar * 0.4)
+      path(c, outside, null, edge, 1 + sideEar * 0.4)
+      if (!nearSide && sideEar) {
+        c.save()
+        c.globalAlpha *= sideEar
+        path(
+          c,
+          `M${pts[6]} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}`,
+          null,
+          edge,
+          1 + sideEar * 0.4
+        )
+        c.restore()
+      }
       if (p.pattern !== 'point' && p.pattern !== 'solid') {
         const inner = nearSide
           ? [
@@ -166,25 +182,54 @@
             ]
         path(
           c,
-          `M${point([-w + 5, -1], inner[0])} L${point([skew, -30 - tuft], inner[1])} L${point([w - 1, -1], inner[2])}Z`,
+          `M${point([k * (w - 4), -1], inner[0])} L${point([skew, -30 - tuft], inner[1])} L${point([-k * (w - 4), -1], inner[2])}Z`,
           p.ear
         )
       }
       if (p.tufts) {
-        const tip = point([skew - 4, -41], nearSide ? [-23, -79] : [21, -87])
-        path(c, `M${tip} l3 -12 2 9 4 -8 -4 13Z`, p.shadow)
+        const tip = point(
+          [skew + k * 4, -41],
+          nearSide ? [-23, -79] : [21, -87]
+        )
+        path(
+          c,
+          `M${tip} l${3 * k} -12 ${2 * k} 9 ${4 * k} -8 ${-4 * k} 13Z`,
+          p.shadow
+        )
       }
       return new Path2D(earShape)
     }
     const farEarShape = ear(far, false)
     ear(near, true)
     const interp = (a, b) => a + (b - a) * s
-    const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
-    const face = `M${pt(-64, -9, -23, -24)} C${pt(-60, -34 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)} C${pt(29, -53 + crownDrop, 36 - brace * 4, -59 + brace)} ${pt(56, -35 + crownDrop * 0.64, 53 - brace * 8, -50 + brace * 3)} ${pt(62, -14, 59 - brace * 9, -36 + brace * 4)} Q${pt(66, -3, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 41, 47 - brace * 16)} ${pt(14, 60, 23 - brace * 4, 51 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-69, 30, -26, 34)} ${pt(-64, -9, -23, -24)}Z`
+    // The lower cheek follows the leaning neck. The crown stays over
+    // the eye sockets while the jaw overlaps the shoulder below it.
+    const jaw = view?.jaw || 0
+    const cheek = (y) => jaw * Math.max(0, Math.min(1, y / 41))
+    const pt = (ax, ay, bx, by) => {
+      const lower = cheek(ay)
+      return (
+        interp(ax, bx) +
+        lower * (ax * 0.044 - dir * 7.4) +
+        ' ' +
+        (interp(ay, by) + 2.7 * lower)
+      )
+    }
+    // Pair the frontal cheek and crown landmarks across the centerline.
+    // Both sides approach the same outline as yaw crosses zero.
+    const face = `M${pt(0, -53 + crownDrop, 13, -61)}
+      C${pt(30, -53 + crownDrop, 36 - 4 * brace, -59 + brace)} ${pt(58, -34.5 + crownDrop * 0.64, 53 - 8 * brace, -50 + 3 * brace)} ${pt(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)}
+      Q${pt(66.5, 0, 66 - 7 * brace, -25)} ${pt(66.5, 13.5, 65 - 8 * brace, -8)}
+      Q${pt(67.5, 35, 65 - 11 * brace, 16)} ${pt(54.5, 47, 44 + 3 * brace, 29)}
+      Q${pt(39, 61, 41, 47 - 16 * brace)} ${pt(0, 61.5, 23 - 4 * brace, 51 - 12 * brace)}
+      Q${pt(-39, 61, 11, 58 - 14 * brace)} ${pt(-54.5, 47, -7, 46 - 5 * brace)}
+      Q${pt(-67.5, 35, -16.5, 40 - 2.5 * brace)} ${pt(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace)}
+      Q${pt(-66.5, 0, -24.5, 5)} ${pt(-63, -11.5, -23, -24)}
+      C${pt(-58, -34.5 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)}Z`
     const faceColor =
       p.pattern !== 'tuxedo'
         ? p.fur
-        : gradient(c, -60, -38, 61, 48, [
+        : gradient(c, -60 * dir, -38, 61 * dir, 48, [
             [0, p.light],
             [0.38, p.fur],
             [1, blend(p.fur, p.shadow, 0.09)]
@@ -272,17 +317,17 @@
       c.restore()
     } else if (p.pattern === 'tabby') {
       for (const [i, [x, depth]] of [
-        [-20, 21],
-        [-7, 31],
-        [6, 32],
-        [20, 22]
+        [-20, 21.5],
+        [-7, 31.5],
+        [7, 31.5],
+        [20, 21.5]
       ].entries()) {
         const sx = 22 + i * 7.2
         const tip = sx + 10 - i * 0.9
         path(
           c,
-          `M${pt(x - 4, -57, sx - 2.3, -48)} Q${pt(x - 6, -42, sx + 1, -39)} ${pt(x - 1, -53 + depth, tip, -23 + 5 * Math.abs(i - 1.5))}
-          Q${pt(x + 4, -38, tip + 1, -32)} ${pt(x + 4, -57, sx + 1.6, -48)}Z`,
+          `M${pt(x - 4, -57, sx - 2.3, -48)} Q${pt(x - 5, -40, sx + 1, -39)} ${pt(x - Math.sign(x) * 0.8, -53 + depth, tip, -23 + 5 * Math.abs(i - 1.5))}
+          Q${pt(x + 5, -40, tip + 1, -32)} ${pt(x + 4, -57, sx + 1.6, -48)}Z`,
           p.shadow
         )
       }
@@ -304,11 +349,11 @@
       path(
         c,
         p.pattern === 'tabby'
-          ? `M${pt(-72, 42, 2 - 8 * brace, 35 - brace)} Q${pt(-47, 30, 17, 32 - 4 * brace)} ${pt(-22, 28, 33, 29 - 2 * brace)} Q${pt(-8, 28, 42, 28 - brace)} ${pt(3, 25, 52, 23 - brace)} Q${pt(24, 33, 64, 22)} ${pt(77, 37, 76, 18)}
+          ? `M${pt(-75, 40, 2 - 8 * brace, 35 - brace)} Q${pt(-48.5, 32.25, 17, 32 - 4 * brace)} ${pt(-30.75, 29, 33, 29 - 2 * brace)} Q${pt(-13, 25.75, 42, 28 - brace)} ${pt(0, 25, 52, 23 - brace)} Q${pt(26, 26.5, 64, 22)} ${pt(75, 40, 76, 18)}
             L${pt(86, 85, 69, 65)} L${pt(-83, 85, 23, 53 - 15 * brace)}
             Q${pt(-83, 59, 20, 47 - 11 * brace)} ${pt(-78, 49, 13, 44 - 9 * brace)}
             L${pt(-75, 46, 13, 39 - 5 * brace)} L${pt(-72, 43, 2 - 8 * brace, 39)}Z`
-          : `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
+          : `M-82 47 Q-53 43 ${cx - 21} 41 Q${cx - 7} 39 ${cx} 35 Q${cx + 7} 39 ${cx + 21} 41 Q53 43 82 47 L85 77 L-85 77Z`,
         p.bib
       )
     }
@@ -324,16 +369,34 @@
         -27.4 * (1 - s) + (34 - brace * 8.5) * s,
         27.4 * (1 - s) + (58 - brace * 9) * s
       ]
+    if (view) {
+      // The eye sockets sit on the front of a round skull. Their projected
+      // separation follows the yaw of the face relative to the mouse.
+      const middle = (eyeX[0] + eyeX[1]) / 2
+      const half = (eyeX[1] - eyeX[0]) / 2
+      const spacing =
+        half + (27.4 * Math.cos(view.faceAngle) - half) * view.attention
+      eyeX[0] = middle - spacing
+      eyeX[1] = middle + spacing
+    }
     for (const [i, x] of eyeX.entries()) {
-      const farEye = i === 1,
-        f = farEye
-          ? Math.max(0.29, 1 - s * 0.71)
-          : 1 - 0.25 * s + 0.13 * sideEar + 0.12 * brace
+      const farEye = i === 1
+      let f = farEye
+        ? Math.max(0.29, 1 - s * 0.71)
+        : 1 - 0.25 * s + 0.13 * sideEar + 0.12 * brace
+      if (view) {
+        const normal = farEye ? 0.23 : -0.23
+        const projected =
+          Math.cos(dir * view.faceAngle + normal) / Math.cos(normal)
+        f += (projected - f) * view.attention
+      }
       if (f < 0.015) continue
       const ry = 17 * (farEye ? 1 - s * 0.1 : 1) * (1 - brace * 0.06),
         rx = 19.8 * f
       c.save()
       c.translate(x, eyeY - (farEye ? s * (0.65 + 2.35 * brace) : 0))
+      // Pitch changes the socket position while an open iris stays round.
+      if (view) c.scale(1, 1 / (1 + view.depth))
       c.rotate((farEye ? -1 : 1) * (0.095 - 0.05 * s))
       if (blink < 0.065) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
       else {
@@ -377,7 +440,7 @@
       c.restore()
     }
     const tabbySide = p.pattern === 'tabby' ? s : 0
-    const noseX = 1 + (51 - 6 * brace) * s - 4 * tabbySide,
+    const noseX = (52 - 6 * brace) * s - 4 * tabbySide - dir * 7.4 * cheek(15),
       noseY = 15 + s * (5 + brace * 2) - (9 - 6 * brace) * tabbySide
     if (brace > 0 && s > 0.3) {
       c.save()

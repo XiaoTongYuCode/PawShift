@@ -376,7 +376,58 @@ async function main() {
         typedWhileOn
       }
       capsScene.observer.disconnect()
+      // A zero crossing must not mirror the seated artwork or swap
+      // foreground legs. Measure actual painted pixels for both transitions.
+      const sampleCanvas = document.createElement('canvas')
+      sampleCanvas.width = 336
+      sampleCanvas.height = 289
+      const sampleCtx = sampleCanvas.getContext('2d', {
+        willReadFrequently: true
+      })
+      function posture(cat, gaze, reach) {
+        sampleCtx.reset()
+        sampleCtx.setTransform(0.72, 0, 0, 0.72, 183, 278)
+        PawRig.draw(sampleCtx, cat, 0, 0, {
+          t: 14,
+          reach,
+          yaw: -0.16 * reach,
+          headYaw: gaze * 0.37,
+          look: [gaze, 0],
+          paws: [
+            [-29 - 156 * reach, -3 + 29 * reach],
+            [24, -3]
+          ]
+        })
+        return sampleCtx.getImageData(0, 0, 336, 289).data
+      }
+      function changedPixels(a, b) {
+        let count = 0
+        for (let i = 0; i < a.length; i += 4)
+          if (
+            Math.abs(a[i] - b[i]) +
+              Math.abs(a[i + 1] - b[i + 1]) +
+              Math.abs(a[i + 3] - b[i + 3]) >
+            42
+          )
+            count++
+        return count
+      }
+      const crossings = []
+      const epsilon = 0.00001
+      for (const id of Object.keys(PawSkins.cats)) {
+        for (const reach of [0, 1])
+          crossings.push(
+            changedPixels(
+              posture(id, -epsilon, reach),
+              posture(id, epsilon, reach)
+            )
+          )
+        crossings.push(
+          changedPixels(posture(id, 0.27, 0), posture(id, 0.27, epsilon))
+        )
+      }
       return {
+        maxCrossingPixels: Math.max(...crossings),
         capsVisual,
         chordBlink,
         mouseBlink,
@@ -441,6 +492,7 @@ async function main() {
         metrics.gazeLeadsBody &&
         metrics.switchPreservesInput
     )
+    assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.independentBlink && metrics.scriptedEyes)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)

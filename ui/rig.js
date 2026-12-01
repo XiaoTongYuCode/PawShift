@@ -176,8 +176,8 @@
       ny = dx / len
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
-      shaft = width - 2.4 * reaching,
-      r = (width + 0.8 * reaching) * 0.78
+      shaft = width - 2.5 * reaching,
+      r = (width + 0.45 * reaching) * 0.78
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     let elbowEdge
     const rounded = 1 - (1 - planted) * (1 - reaching)
@@ -187,8 +187,8 @@
       const depth = r * (1 + 0.1 * reaching)
       const equator = ey - mix(4, depth - 3.0, reaching)
       const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, reaching)
-      const left = mix(ex + nx * r, ex - r - 1.45 * reaching, rounded)
-      const right = mix(ex - nx * r, ex + r - 1.45 * reaching, rounded)
+      const left = mix(ex + nx * r, ex - r - 2.0 * reaching, rounded)
+      const right = mix(ex - nx * r, ex + r - 2.0 * reaching, rounded)
       const ly = mix(ey + ny * r, equator, rounded)
       const ry = mix(ey - ny * r, equator, rounded)
       const cx = ex + (dx / len) * tipLength
@@ -218,7 +218,7 @@
         if (p.pattern === 'solid') elbowEdge = `M${right} ${ry} ${inner}`
       }
       d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r - 1.45 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 2.2 * reaching)} ${cap(ex - nx * r, cx, ex + r - 1.45 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 2.2 * reaching)} ${right} ${ry}
+        C${cap(ex + nx * r, cx, ex - r - 2.0 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 2.2 * reaching)} ${cap(ex - nx * r, cx, ex + r - 2.0 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 2.2 * reaching)} ${right} ${ry}
         ${inner}Z`
     }
     if (curl > 0) {
@@ -370,7 +370,10 @@
       gradient(c, sx, sy, ex, ey, [
         [0, transparent(edge)],
         [0.22 + reaching * 0.32, transparent(edge)],
-        [p.pattern === 'solid' ? 0.88 - stand * 0.36 : 0.52, edge],
+        [
+          p.pattern === 'solid' ? 0.88 - stand * 0.36 : 0.52 + reaching * 0.28,
+          edge
+        ],
         [1, edge]
       ]),
       p.pattern === 'solid' ? 1.25 + (1 - stand) * 0.65 : 1.25
@@ -399,17 +402,30 @@
       const sock =
         p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
       if (!far && p.pattern === 'point') {
+        const extension = Math.min(1, Math.max(0, (len - 109) / 72))
+        const extended = 1 - (1 - extension) ** 2.25
+        const straight = (1 - stand) * (1 - curl)
+        const warm = 0.3 + 0.225 * extended
         const tip = gradient(
           c,
           sx,
           sy,
-          sx - direction * 15 * curl,
+          mix(sx - direction * 15 * curl, ex, straight),
           ey + 4 * curl,
           [
-            [0, transparent(blend(p.shadow, p.shadow, 0))],
-            [0.2, transparent(blend(p.shadow, p.shadow, 0))],
-            [0.6, pointTone(p, 0.54 - 0.32 * stand - 0.08 * curl)],
-            [0.92, pointTone(p, 1 - 0.48 * stand)],
+            [0, transparent(blend(p.fur, p.fur, 0))],
+            [mix(0.2, 0.01 + 0.25 * extended, straight), pointTone(p, 0)],
+            [
+              mix(0.6, warm, straight),
+              pointTone(
+                p,
+                mix(0.54 - 0.32 * stand - 0.08 * curl, 0.14, straight)
+              )
+            ],
+            [
+              mix(0.92, 0.885 + 0.073 * extended, straight),
+              pointTone(p, 1 - 0.48 * stand)
+            ],
             [1, pointTone(p, 1 - 0.36 * stand)]
           ]
         )
@@ -514,6 +530,8 @@
     const typing = q.typing || 0
     const [propX, propY] = q.propOffset || [0, 0]
     const headYaw = q.turnHead ?? q.headYaw ?? yaw
+    const [lookX, lookY] = q.look || [0, 0]
+    const attention = (1 - typing) * (1 - stand) * (1 - (q.turnInfluence || 0))
     const hipX = -yaw * 26 - reach * 9,
       neckX =
         yaw * (43 + arch * 6) -
@@ -681,13 +699,13 @@
         z = k * (fore ? 39 : 54) * build,
         projectedZ = z * front * (1 - stand * (fore ? 0.55 : 0.42))
       const diagonal = i === 1 || i === 2 ? -1 : 1
-      const behind = yaw >= 0 ? k === 1 : k === -1,
+      const behind = yaw > 0 ? k === 1 : k === -1,
         long = fore
           ? (behind ? 54 : 39) + arch * (behind ? 12 : 11)
           : (behind ? -35 : -67) - arch * (behind ? 4.5 : 6)
       const top = fore
         ? neckX * (i === 3 ? 0.75 - 0.25 * reach : 0.75) +
-          (i === 2 ? 18 * reach : 0) +
+          (i === 2 ? 15 * reach : 0) +
           k * typing * 6 +
           projectedZ * (0.87 + 0.12 * (1 - typing) * (1 - reach)) +
           yaw * (5 + stand * 13)
@@ -794,7 +812,7 @@
       }
       feet.push([legX, legY])
     }
-    const farIndex = yaw >= 0 ? 1 : 0,
+    const farIndex = yaw > 0 ? 1 : 0,
       nearIndex = 1 - farIndex
     function leg(i, far) {
       limb(
@@ -805,7 +823,8 @@
         i < 2
           ? mix(4, yaw * (i === farIndex ? 22 - arch * 5 : 13), stand)
           : mix(
-              (i % 2 ? -1 : 1) * (4 + typing * 9) + (i === 2 ? reach * 28 : 0),
+              (i % 2 ? -1 : 1) * (4 + typing * 9) +
+                (i === 2 ? reach * 22.5 : 0),
               yaw * 6,
               stand
             ) -
@@ -854,7 +873,7 @@
         8 * reach * (1 - stand)
     const bottom = bodyHipY + mix(25 - typing * 1.5, 20, folding ? 0 : stand),
       top = Math.min(bodyNeckY - 14, bodyHipY - 30 - arch * 34)
-    const faceDir = yaw < 0 ? -1 : 1,
+    const faceDir = yaw > 0 ? 1 : -1,
       blendPose = q.unfold ?? (q.fold > 0 ? 1 - q.fold : stand * side)
     const backArch = q.backArch ?? arch
     const rearTwist =
@@ -922,14 +941,14 @@
     const spine = [
       project(leftX, bodyHipY - 24, -71 - arch * 8, -93 + arch * 3),
       project(
-        leftX + 2 * faceDir,
+        leftX + (2 + 5 * reach) * faceDir,
         bodyHipY - 55,
         -63 - arch * 9,
         -170 - backArch * 6
       ),
       project(
-        bodyNeckX - 49 * faceDir,
-        bodyNeckY - 6,
+        bodyNeckX - (49 + 8.5 * reach) * faceDir,
+        bodyNeckY - 6 - 3 * reach,
         18 - arch * 15,
         -137 - backArch * 53
       ),
@@ -941,7 +960,7 @@
       )
     ]
     const d = `M${P(bodyNeckX, bodyNeckY - 40, 45, -106)}
- C${P(bodyNeckX + faceDir * 49, bodyNeckY - 40, 71, -108)} ${P(bodyNeckX + faceDir * 47, bodyNeckY - 5, 72, -70)} ${P(chestEdge(-3, 98), bodyHipY - 43, 61, -78)}
+ C${P(bodyNeckX + faceDir * 49, bodyNeckY - 40, 71, -108)} ${P(bodyNeckX + faceDir * (47 + 9 * reach), bodyNeckY - 5, 72, -70)} ${P(chestEdge(-3, 98), bodyHipY - 43, 61, -78)}
  Q${P(chestEdge(5, 85), bodyHipY - 5, 72 - arch * 14, -60)} ${P(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)}
  Q${P(chestEdge(-8, 60), bottom - 1, fore + 20, frontY + 8)} ${P(bodyHipX + faceDir * 50, bottom + 4, fore, frontY + 8)}
  Q${P(bodyHipX + faceDir * 39, bottom + 6, fore - 18, frontY + 8)} ${P(bodyHipX + faceDir * 25, bottom + 5, fore - 12, frontY - 5)}
@@ -1238,7 +1257,13 @@
     }
     c.restore()
     c.save()
-    c.translate(headX, headY)
+    // The face is forward of the ears. A glance down moves the eyes
+    // across the skull while the ear tips stay close to the neck pivot.
+    const gazeDrop = 1 + 5.7 * lookY + 2.6 * Math.abs(lookX)
+    c.translate(
+      headX - attention * (1.3 + 1.4 * lookX - 1.65 * reach),
+      headY + attention * (gazeDrop + reach * (-2 - 8 * lookY + lookX))
+    )
     const hs = mix(0.963, 0.84, stand)
     c.scale(hs, hs)
     const look = q.eyeTarget || q.look || [0, 0]
@@ -1255,7 +1280,29 @@
         path: new Path2D(d),
         fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
       },
-      (1 - typing) * (1 - stand) * 7
+      (1 - typing) * (1 - stand) * 7,
+      {
+        // Horizontal and vertical axes project separately when the face
+        // turns up or down. Both vanish continuously into the handover pose.
+        roll:
+          attention *
+          (lookX * (0.117 - 0.132 * lookY) + reach * (-0.055 + 0.018 * lookX)),
+        skew:
+          attention *
+          (-0.164 * lookX +
+            reach *
+              (0.09 -
+                0.046 * lookX -
+                0.049 * Math.abs(lookX) -
+                0.0014 * propX)),
+        depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
+        attention,
+        faceAngle: lookX * (0.59 - reach * 0.13) - propX * reach * 0.0078,
+        jaw: attention * reach,
+        ears:
+          attention *
+          (2.2 + 3.1 * Math.abs(lookX) + reach * (0.9 + 1.2 * Math.abs(lookX)))
+      }
     )
     if (q.sleeping > 0.03) {
       c.save()
