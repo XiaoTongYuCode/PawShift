@@ -409,65 +409,64 @@
         this.aim[i] = lerp(this.aim[i], this.gaze[i], follow)
       }
       const reach = this.reach,
-        mx = 89 + this.pointer[0],
-        my = 353 + this.pointer[1]
+        mx = 88.2 + this.pointer[0],
+        my = 352.9 + this.pointer[1]
       ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(42, 50)
       path(
         c,
-        'M96 283 Q98 278 106 278 L417 278 Q425 278 428 284 L445 342 Q448 352 437 354 L83 354 Q73 352 77 343Z',
-        '#212326',
-        '#353539',
-        1.8
+        'M96 284 Q98 280 106 280 L417 280 Q424 280 426 285 L446 343 Q448 355 438 355 L83 355 Q74 355 76 343Z',
+        '#232226'
       )
       path(
         c,
-        'M98 282 Q100 278 106 278 L416 278 Q424 278 426 284 L443 339 Q445 343 438 343 L84 343 Q78 343 80 337Z',
-        '#353539'
+        'M97 284 Q98 280 105 280 L417 280 Q424 280 426 285 L445 339 Q447 345 438 345 L83 345 Q75 345 78 338Z',
+        '#39373b'
       )
       path(
         c,
-        'M103 281 L419 281 Q421 281 422 285 L435 338 Q435 340 432 340 L91 340 Q88 340 89 337 L101 285Z',
-        '#b6aea4'
+        'M103 282.5 L419 282.5 Q421 282.5 422 286 L435 337 Q435 339.5 432 339.5 L91 339.5 Q88 339.5 89 336 L101 286Z',
+        '#aba69d'
       )
       c.restore()
-      for (const k of keys) {
+      // Draw the rear row first so the nearer keys cover the bevel behind them.
+      for (let n = keys.length - 1; n >= 0; n--) {
+        const k = keys[n]
         const hit =
           this.heldKeys.has(k.code) ||
           this.paws.some((p) => p?.code === k.code && t - p.t < 132)
-        const fill = hit
-          ? '#cbb394'
-          : k.code === 'Escape' || k.code === 'Enter'
-            ? '#dfad65'
-            : '#f9f6ef'
+        const accent = k.code === 'Escape' || k.code === 'Enter'
+        const fill = hit ? '#cbb394' : accent ? '#f6bf60' : '#faf8f1'
         const sections = k.arm ? [k.arm, k] : [k]
         for (const cap of sections) {
-          // Project the cap sides along the same vanishing lines as the case.
           const cx = cap.x + cap.w / 2,
             cy = cap.y + cap.h / 2
+          const narrow = cap.h < 4
+          const depth = narrow ? 1 : cap.h * 0.76
+          const pressed = hit ? Math.min(1.5, depth) : 0
           c.save()
           c.translate(cx, cy)
-          c.transform(1, 0, (cx - 303.5) / 330, 1, 0, 0)
-          const x = -cap.w / 2,
-            y = -cap.h / 2,
-            depth = cap.h < 4 ? 0.7 : 3.3
-          round(c, x - 0.6, y + 0.5, cap.w + 1.2, cap.h + depth, 1.2, '#b7a898')
-          round(
+          c.transform(1, 0, (cx - 303.5) / 370, 1, 0, 0)
+          const l = -cap.w / 2,
+            r = cap.w / 2,
+            top = -cap.h / 2 + pressed,
+            lip = cap.h / 2 + pressed,
+            foot = cap.h / 2 + depth,
+            flare = narrow ? 0.6 : 1.8
+          // The sides splay towards the base. Pressing a key lowers its
+          // upper face and shortens the exposed bevel against the fixed deck.
+          path(
             c,
-            x,
-            y + (hit ? 1.4 : 0),
-            cap.w,
-            cap.h,
-            1.1,
-            hit || k.code === 'Escape' || k.code === 'Enter'
-              ? fill
-              : PawArt.gradient(c, 0, y, 0, y + cap.h, [
-                  [0, '#fffef7'],
-                  [0.65, fill],
-                  [1, '#efece5']
-                ])
+            `M${l} ${top} L${r} ${top} L${r + flare} ${top + depth * 0.62} L${r + flare} ${foot} L${l - flare} ${foot} L${l - flare} ${top + depth * 0.62}Z`,
+            accent ? '#cb9e5c' : '#d3cdbf'
           )
+          path(
+            c,
+            `M${l} ${lip - 0.5} L${r} ${lip - 0.5} L${r + flare} ${foot} L${l - flare} ${foot}Z`,
+            accent ? '#b88948' : '#b7b0a4'
+          )
+          round(c, l, top, cap.w, cap.h, narrow ? 0.7 : 1.25, fill)
           c.restore()
         }
         if (k.arm) {
@@ -477,14 +476,23 @@
           c.fillStyle = fill
           c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
         }
-        c.fillStyle = ink
-        c.font = '600 ' + (k.h < 4 ? '3.2' : '6') + 'px sans-serif'
-        c.textAlign = 'center'
+        const legend =
+          k.code === 'Space'
+            ? '空格'
+            : k.code === 'Backspace'
+              ? '退格'
+              : k.code === 'Enter'
+                ? '回车'
+                : k.label
         c.save()
-        c.translate(k.x + k.w / 2, k.y + k.h / 2)
+        c.translate(k.x + k.w / 2, k.y + k.h / 2 + (hit ? 1.5 : 0))
         c.rotate(Math.PI)
-        if (this.conf.keyLegends !== false)
-          c.fillText(k.label, 0, k.h < 4 ? 1 : 2.2, k.w - 1)
+        c.scale(1, 0.71)
+        c.fillStyle = '#5c5752'
+        c.font = '550 ' + (k.h < 4 ? 5.6 : 8.3) + 'px sans-serif'
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        if (this.conf.keyLegends !== false) c.fillText(legend, 0, 0.5, k.w - 1)
         c.restore()
       }
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
@@ -496,10 +504,10 @@
       // Ground-plane projection of the mouse. The button split bends towards
       // the wheel and the near rim remains visible beneath the finger buttons.
       const shell =
-        'M-22 7 C-22 -5 -20 -17 -11 -25 C-2 -34 9 -36 21 -35 C31 -34 35 -29 33 -16 C32 -5 25 5 18 11 C9 18 -5 20 -15 16 Q-22 14 -22 7Z'
+        'M-21.5 8.4 C-23.6 .5 -20.8 -15.8 -13.1 -24 C-5.4 -32.2 5.8 -34.5 14.6 -34.1 C23.3 -33.8 31.2 -31.7 32.3 -23.8 C33.3 -16 25.9 -.4 20.3 6.2 C14.7 12.7 7.6 15.5 .1 16.3 C-7.3 17.1 -19.4 16.3 -21.5 8.4Z'
       c.save()
       c.translate(0, 3.8)
-      path(c, shell, '#b2a79c', '#766d64', 1.5)
+      path(c, shell, '#a69e96', '#625d5b', 1.45)
       c.restore()
       path(
         c,
@@ -509,7 +517,7 @@
           [0.67, '#f8f6ed'],
           [1, '#ebe7df']
         ]),
-        '#8b8174',
+        '#7d766e',
         1.25
       )
       if (pressed(1))
@@ -527,15 +535,16 @@
       c.rotate(0.31)
       round(
         c,
-        -3.55,
-        -5.6,
-        7.1,
-        11.2,
+        -3.35,
+        -5.65,
+        6.7,
+        11.3,
         3.45,
-        pressed(3) ? '#a98a59' : '#c9a25e',
-        '#81715e',
+        pressed(3) ? '#ad8a55' : '#e0b56b',
+        '#756b60',
         1.05
       )
+      path(c, 'M-2.6 -.9 Q0 -.1 2.6 -.9', null, '#998059', 0.95)
       if ((btn === 6 || btn === 7) && t - m.click < 220) {
         const spin = ((t - m.click) / 48) % 3
         for (let k = 0; k < 3; k++)
@@ -550,9 +559,13 @@
           )
       }
       c.restore()
-      for (let i = 0; i < 2; i++) {
-        if (pressed(4 + i))
-          path(c, i ? 'M23 6 l-4 5' : 'M28 -2 l-3 5', null, '#cb8b57', 2.4)
+      // Both thumb buttons follow the sloping sidewall. Their recesses
+      // remain visible once the press animation has faded.
+      for (const [i, button] of [
+        'M28.1 -18.5 Q28.5 -18.9 31.1 -18.2 L29.5 -12.5 L25.9 -12.9Z',
+        'M25.6 -11.8 L29 -11.4 L26.5 -6.1 L23 -6.3Z'
+      ].entries()) {
+        path(c, button, pressed(4 + i) ? '#cb8b57' : '#e8e2d9', '#b8ada0', 0.9)
       }
       c.restore()
       const quietFor = t - Math.max(this.started, this.lastActivity)

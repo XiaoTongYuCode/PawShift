@@ -125,6 +125,13 @@ async function main() {
       s.input({ type: 'key', code: 'KeyL' }, t + 275)
       const lPaw = s.lastPaw
       const regionalKeys = cPaw === 1 && aPaw === 1 && lPaw === 0
+      const german = PawKeys.layout('de')
+      const caret = german.find((k) => k.code === 'Backquote')
+      const one = german.find((k) => k.code === 'Digit1')
+      const germanKeys =
+        caret?.label === '^' &&
+        caret.x > one.x &&
+        german.find((k) => k.code === 'AltRight')?.label === 'AltGr'
       t += 500
       s.conf.labels = true
       // Sample the text as rendered. A, L and the mouse each float from the
@@ -392,6 +399,7 @@ async function main() {
         heldDrag,
         released,
         regionalKeys,
+        germanKeys,
         testedContacts: targets,
         maxContactError: maxError,
         gazeX: eyeR.x - eyeL.x,
@@ -441,6 +449,7 @@ async function main() {
     assert.deepEqual(metrics.buttonFeedback, [1, 2, 3, 4, 5, 6, 7])
     assert.ok(metrics.capsOn && metrics.capsOff)
     assert.ok(metrics.testedContacts >= 240 && metrics.maxContactError < 0.01)
+    assert.ok(metrics.germanKeys)
     assert.ok(metrics.gazeX > 5 && metrics.gazeY > 1)
     assert.ok(
       metrics.pupilArea[0] < metrics.pupilArea[1] * 0.3 &&

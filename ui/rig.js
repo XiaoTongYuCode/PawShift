@@ -177,18 +177,18 @@
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
       shaft = width - 2.4 * reaching,
-      r = (width + 1.15 * reaching) * 0.78
+      r = (width + 0.8 * reaching) * 0.78
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     let elbowEdge
     const rounded = 1 - (1 - planted) * (1 - reaching)
     if (rounded > 0) {
       // At the mouse the wrist narrows and ends in a vertical half-circle.
       // Keep its lowest point on the shell while the elbow changes angle.
-      const depth = r * (1 + 0.04 * reaching)
-      const equator = ey - mix(4, depth - 4.35, reaching)
-      const lowerControl = mix(ey + 11, equator + (4 / 3) * depth, reaching)
-      const left = mix(ex + nx * r, ex - r, rounded)
-      const right = mix(ex - nx * r, ex + r, rounded)
+      const depth = r * (1 + 0.1 * reaching)
+      const equator = ey - mix(4, depth - 3.0, reaching)
+      const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, reaching)
+      const left = mix(ex + nx * r, ex - r - 1.45 * reaching, rounded)
+      const right = mix(ex - nx * r, ex + r - 1.45 * reaching, rounded)
       const ly = mix(ey + ny * r, equator, rounded)
       const ry = mix(ey - ny * r, equator, rounded)
       const cx = ex + (dx / len) * tipLength
@@ -218,7 +218,7 @@
         if (p.pattern === 'solid') elbowEdge = `M${right} ${ry} ${inner}`
       }
       d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r)} ${cap(ey + ny * r, cy, lowerControl)} ${cap(ex - nx * r, cx, ex + r)} ${cap(ey - ny * r, cy, lowerControl)} ${right} ${ry}
+        C${cap(ex + nx * r, cx, ex - r - 1.45 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 2.2 * reaching)} ${cap(ex - nx * r, cx, ex + r - 1.45 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 2.2 * reaching)} ${right} ${ry}
         ${inner}Z`
     }
     if (curl > 0) {
@@ -328,7 +328,11 @@
       d += 'Z'
     }
     const solidReach = p.pattern === 'solid' ? reaching : 0
-    const skin = blend(p.fur, p.shadow, far ? 0.3 : 0.23 * solidReach)
+    const skin = blend(
+      p.fur,
+      p.shadow,
+      far ? 0.3 * (p.pattern === 'solid' ? stand : 1) : 0
+    )
     const transparent = (color) =>
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
     const fill = gradient(c, sx, sy, ex, ey, [
@@ -339,7 +343,7 @@
         p.pattern === 'solid' || (far && p.pattern === 'point')
           ? far && p.pattern === 'point'
             ? pointTone(p, 1 - stand * 0.2)
-            : blend(p.fur, p.shadow, 1 - 0.77 * solidReach)
+            : blend(p.fur, p.shadow, stand * (far ? 1 : 0.35))
           : skin
       ]
     ])
@@ -708,7 +712,7 @@
             )
           : hipY - stand * 20
       ])
-      const rearOffset = fore ? 0 : k * 2.4 - 2.4
+      const rearOffset = fore ? 0 : -3.5
       let legX = mix(
         z + rearOffset,
         projectedZ + long * yaw + diagonal * swing * yaw,
@@ -819,7 +823,7 @@
         i >= 2
           ? (1 - stand) *
               (1 - typing) *
-              (1 - reach) *
+              (i === 2 ? 1 - reach : 1) *
               (1 - phase(-feet[i][1], 3, 16))
           : 0,
         i === 2 ? reach : 0,
@@ -860,8 +864,31 @@
     // The haunch rotates behind the shoulders. It narrows in projection
     // above the planted feet and opens again as the cat reaches profile.
     const project = (x0, y0, x1, y1) => {
-      const y = mix(y0, y1, blendPose)
-      const x = mix(x0, x1 * faceDir, blendPose)
+      // A seated cat carries its weight above the heels. The widest part
+      // of each flank rises as the shoulders straighten away from the mouse.
+      const low = phase(y0, bodyNeckY - 10, bodyNeckY + 80)
+      const flank =
+        phase(Math.abs(x0 - bodyHipX), 23, 73) *
+        phase(y0, bodyNeckY - 20, bodyNeckY + 74)
+      const upper =
+        phase(y0, bodyNeckY - 70, bodyNeckY + 6) *
+        (1 - phase(y0, bodyHipY - 65, bodyHipY + 11))
+      const axis = mix(
+        bodyHipX,
+        bodyNeckX,
+        phase(bodyHipY - y0, 0, bodyHipY - bodyNeckY)
+      )
+      const seatX =
+        x0 +
+        low *
+          ((x0 - bodyHipX) * (-0.052 + 0.051 * reach) -
+            1 -
+            1.6 * reach +
+            0.5 * typing) +
+        (x0 - axis) * upper * (0.057 - 0.095 * reach)
+      const seatY = y0 - (5.6 - 2.7 * reach) * flank - (2.8 - 2 * typing) * low
+      const y = mix(seatY, y1, blendPose)
+      const x = mix(seatX, x1 * faceDir, blendPose)
       const twist = rearTwist * phase(-y, 20, 88)
       return [x + (5 - 0.205 * x) * twist, y]
     }
@@ -888,11 +915,10 @@
     const heelDx =
       (rearX - mix(leftX + 12 * faceDir, rearX, blendPose)) * joined
     const heelDy = (rearY + 8 - mix(bottom + 1, rearY + 8, blendPose)) * joined
-    const heel = (x0, y0, x1, y1, influence = 1) =>
-      mix(x0, x1 * faceDir, blendPose) +
-      heelDx * influence +
-      ' ' +
-      (mix(y0, y1, blendPose) + heelDy * influence)
+    const heel = (x0, y0, x1, y1, influence = 1) => {
+      const [x, y] = project(x0, y0, x1, y1)
+      return [x + heelDx * influence, y + heelDy * influence]
+    }
     const spine = [
       project(leftX, bodyHipY - 24, -71 - arch * 8, -93 + arch * 3),
       project(
@@ -932,6 +958,38 @@
       p.pattern === 'solid' ? '#938b85' : p.shadow,
       p.pattern === 'solid' ? blendPose * 0.29 : 0.61
     )
+    const seatedLegs = 1 - ease((legStand - 0.15) / 0.75)
+    // Draw the weight-bearing hind toes behind the belly. Only their coat
+    // marking crosses the haunch; the outline stops at its occluding edge.
+    function hindToes(layer) {
+      const marking = layer === 'marking'
+      if (!seatedLegs || (marking && p.pattern === 'solid')) return
+      c.save()
+      c.globalAlpha *= seatedLegs
+      for (const index of [farIndex, nearIndex]) {
+        const [fx, fy] = feet[index]
+        c.save()
+        c.translate(fx, fy - 1)
+        c.scale(index === 0 ? 1 : -1, 1)
+        const sock = p.pattern === 'solid' ? p.fur : p.bib
+        const fill =
+          p.pattern === 'point'
+            ? gradient(c, 0, -8.1, 0, 7.3, [
+                [0, p.fur],
+                [0.36, pointTone(p, 0.48)],
+                [0.72, pointTone(p, 0.81)],
+                [1, p.shadow]
+              ])
+            : sock
+        const toe = marking
+          ? 'M-2 -11.5 C5.4 -11.5 12.8 -5.4 13.2 0.4 C13.4 7.1 7.3 11.1 0.2 11.1 C-7.7 11.1 -12.6 7.4 -12.6 0.3 C-12.6 -6.3 -8.8 -11.5 -2 -11.5Z'
+          : 'M-2 -10.2 C4.6 -10.2 10.1 -6.2 10.1 0.4 C10.1 6.4 6.8 11.2 -0.3 11.2 C-7.6 11.2 -12.6 7.2 -12.6 0.3 C-12.6 -6.1 -8.7 -10.2 -2 -10.2Z'
+        path(c, toe, fill, layer === 'outline' ? edge : null, 1.05)
+        c.restore()
+      }
+      c.restore()
+    }
+    hindToes('outline')
     shape(c, d, coat(c, p, top, bottom), edge)
     if (backArch * side > 0) {
       // Anchor the hairs to the same cubic as the spine as it rolls away.
@@ -1149,47 +1207,11 @@
         1.65
       )
     }
-    c.save()
-    const seatedLegs = 1 - ease((legStand - 0.15) / 0.75)
-    // Only the rounded toes of the rear paws project beyond the seated haunches.
-    c.save()
-    c.beginPath()
-    c.globalAlpha *= seatedLegs
-    c.rect(-160, -21, 320, 50)
-    c.clip()
-    for (const i of [nearIndex, farIndex]) {
-      const [fx, fy] = feet[i]
-      const color =
-        p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
-      ellipse(
-        c,
-        fx,
-        fy,
-        12.3,
-        8.9,
-        p.pattern === 'tabby'
-          ? p.bib
-          : gradient(c, fx, fy - 8.7, fx, fy + 4, [
-              [0, p.pattern === 'point' ? p.fur : blend(p.fur, p.shadow, 0.22)],
-              [
-                0.38,
-                p.pattern === 'point'
-                  ? pointTone(p, 0.55)
-                  : blend(p.fur, p.bib, 0.38)
-              ],
-              [1, color]
-            ]),
-        p.pattern === 'point'
-          ? gradient(c, fx, fy - 9, fx, fy + 8, [
-              [0, 'rgba(0,0,0,0)'],
-              [0.45, 'rgba(0,0,0,0)'],
-              [1, pointTone(p, 0.95)]
-            ])
-          : blend(p.fur, p.shadow, 0.45),
-        0.65
-      )
+    if (seatedLegs) {
+      if (p.pattern !== 'solid') clipped(c, d, () => hindToes('marking'))
+      hindToes('surface')
     }
-    c.restore()
+    c.save()
     if (stand > 0 && !q.fold) {
       // Reveal an opaque foreleg below the point where it crosses the chest.
       // Its sole remains solid throughout the change in drawing order.

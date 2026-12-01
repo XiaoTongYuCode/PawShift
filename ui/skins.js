@@ -7,27 +7,27 @@
       en: 'Cinder',
       zh: '墨团',
       breed: ['Black cat', '黑猫'],
-      fur: '#171419',
+      fur: '#19171b',
       shadow: '#211f23',
       light: '#1a171b',
       bib: '#302e30',
       ear: '#cf9e9c',
       eye: '#e5f672',
-      nose: '#171419'
+      nose: '#19171b'
     },
     miso: {
       pattern: 'point',
       tufts: false,
-      build: 0.93,
+      build: 0.96,
       en: 'Miso',
       zh: '米酥',
       breed: ['Siamese', '暹罗猫'],
-      fur: '#ece0cd',
-      shadow: '#3d2c21',
+      fur: '#eee2cf',
+      shadow: '#3d2c22',
       light: '#eee2d1',
       bib: '#f7edda',
       ear: '#c58f87',
-      eye: '#68cffb',
+      eye: '#69d1ff',
       nose: '#eee1d2'
     },
     maple: {
