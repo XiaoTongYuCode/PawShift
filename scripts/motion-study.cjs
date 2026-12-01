@@ -109,13 +109,8 @@ async function compareMotion({ encoded, times, name }) {
         margin = Math.round(w * 0.023)
       const pixels = rgb(art).data
       const ref = maskAndEyes(pixels, pixels.slice(0, 3), top, margin, w)
-      const own = maskAndEyes(
-        rgb(aligned).data,
-        [230, 230, 223],
-        top,
-        margin,
-        w
-      )
+      const replicaPixels = rgb(aligned).data
+      const own = maskAndEyes(replicaPixels, [230, 230, 223], top, margin, w)
       let intersection = 0,
         union = 0
       for (let n = 0; n < own.mask.length; n++) {
@@ -131,7 +126,32 @@ async function compareMotion({ encoded, times, name }) {
         distances[j].push(error)
         return +error.toFixed(2)
       })
+      let detail = {}
+      if (name !== 'handover') {
+        // Center lines were read from the idle reference keyboard. The image
+        // search spans either side of each cap and follows the colored toe tip.
+        const columns = {
+          KeyC: 0.665,
+          KeyL: 0.333,
+          KeyA: 0.816,
+          KeyK: 0.394,
+          Space: 0.573
+        }
+        const index =
+          name === 'typing'
+            ? PawTypingEvents.findLastIndex(([start]) => start <= t)
+            : -1
+        const event = PawTypingEvents[index]
+        const code = event && t < event[0] + 0.196 ? event[1] : null
+        const pair = [pixels, replicaPixels].map((p) =>
+          PawLandmarks(p, w, original, columns[code])
+        )
+        detail.tail = pair.map((p) => p.tail)
+        if (code)
+          detail.strike = { index, code, contacts: pair.map((p) => p.contact) }
+      }
       frames.push({
+        ...detail,
         time: t,
         silhouetteIoU: +(intersection / union).toFixed(4),
         irisErrorPx: errors,
@@ -140,6 +160,7 @@ async function compareMotion({ encoded, times, name }) {
     }
     return {
       summary: {
+        ...(name === 'handover' ? {} : PawLandmarkSummary(frames)),
         frames: frames.length,
         keyboardWidth: baseline.original.width,
         weightedSilhouetteIoU: +(between / either).toFixed(4),

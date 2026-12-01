@@ -9,7 +9,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawshift-compare-'))
 const root = path.resolve(__dirname, '..')
 const { measure, keyboardBounds } = require('./silhouette.cjs')
 const { compareMotion } = require('./motion-study.cjs')
-const { createReplay } = require('./comparison-input.cjs')
+const { createReplay, typingEvents } = require('./comparison-input.cjs')
+const { landmarks, landmarkSummary } = require('./landmarks.cjs')
 const { pathToFileURL } = require('node:url')
 const clips = [
   { name: 'typing', times: [0, 0.8, 1.4, 2.5, 3.15, 4.4], frames: 88 },
@@ -39,7 +40,15 @@ async function main() {
       content: 'globalThis.PawKeyboardBounds=' + keyboardBounds.toString()
     })
     await page.addScriptTag({
-      content: 'globalThis.PawCreateReplay=' + createReplay.toString()
+      content:
+        'globalThis.PawTypingEvents=' +
+        JSON.stringify(typingEvents) +
+        ';globalThis.PawCreateReplay=' +
+        createReplay.toString() +
+        ';globalThis.PawLandmarks=' +
+        landmarks.toString() +
+        ';globalThis.PawLandmarkSummary=' +
+        landmarkSummary.toString()
     })
     for (const name of ['skins', 'illustration', 'rig', 'keyboard', 'scene'])
       await page.addScriptTag({ path: path.join(root, 'ui', name + '.js') })

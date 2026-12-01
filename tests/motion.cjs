@@ -154,7 +154,60 @@ async function main() {
       s.paint(t + 10400)
       s.paint(t + 20900)
       const queued = s.cat === 'miso' && !s.shift
+      // Read the gold arrow and dark pupils from the actual floating-window
+      // renderer. A repeated snapshot must preserve the in-flight fade.
+      const capsScene = new PawScene(el, {
+        cat: 'miso',
+        sync: true,
+        framing: 'desktop',
+        initialCaps: true
+      })
+      capsScene.setVisible(false)
+      capsScene.started = 0
+      function capsFrame(at) {
+        capsScene.paint(at)
+        const pixels = el.getContext('2d').getImageData(260, 140, 200, 230).data
+        let gold = 0,
+          eyes = 0,
+          eyeY = 0
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i],
+            g = pixels[i + 1],
+            b = pixels[i + 2]
+          if (pixels[i + 3] > 75 && r > 175 && r - g > 12 && g - b > 55) gold++
+          if (b - r > 60 && g - r > 45 && pixels[i + 3] > 180) {
+            eyes++
+            eyeY += Math.floor(i / 4 / 200)
+          }
+        }
+        return { gold, eyeY: eyeY / eyes }
+      }
+      const initiallyOn = capsFrame(1000)
+      capsScene.input({ type: 'caps', caps: false }, 1100)
+      const duringOff = capsFrame(1200)
+      const off = capsFrame(1900)
+      capsScene.input({ type: 'caps', caps: true }, 2000)
+      const duringOn = capsFrame(2140)
+      capsScene.input({ type: 'key', code: 'KeyC' }, 2150)
+      capsScene.setCaps(true, 2160, true)
+      const typedWhileOn =
+        capsScene.caps && capsScene.particles.at(-1)?.label === 'C'
+      const reset = capsFrame(3250)
+      capsScene.configure({ privacy: true }, 3300)
+      const privateFrame = capsFrame(3310)
+      const capsVisual = {
+        startup: initiallyOn.gold,
+        offMid: duringOff.gold,
+        off: off.gold,
+        onMid: duringOn.gold,
+        private: privateFrame.gold,
+        liftOn: reset.eyeY - duringOn.eyeY,
+        liftOff: off.eyeY - duringOff.eyeY,
+        typedWhileOn
+      }
+      capsScene.observer.disconnect()
       return {
+        capsVisual,
         buttonFeedback,
         capsOn,
         capsOff,
@@ -175,6 +228,10 @@ async function main() {
       }
     })
     console.log(JSON.stringify(metrics, null, 2))
+    const cv = metrics.capsVisual
+    assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)
+    assert.ok(cv.off === 0 && cv.private === 0 && cv.onMid > 0)
+    assert.ok(cv.typedWhileOn && cv.liftOn > 5 && cv.liftOff > 5)
     assert.deepEqual(metrics.buttonFeedback, [1, 2, 3, 4, 5, 6, 7])
     assert.ok(metrics.capsOn && metrics.capsOff)
     assert.ok(metrics.testedContacts >= 240 && metrics.maxContactError < 0.01)

@@ -7,12 +7,11 @@
   const lerp = (a, b, t) => a + (b - a) * t
   // Resting blinks have an asymmetric lid motion and varying intervals.
   function eyelids(seconds) {
-    if (seconds < 2.4) return 1
-    const cycle = (seconds - 2.4) % 13.1
+    if (seconds < 2.38) return 1
+    const cycle = (seconds - 2.38) % 13.1
     const t = cycle >= 9.8 ? cycle - 9.8 : cycle >= 4.1 ? cycle - 4.1 : cycle
-    if (t > 0.29) return 1
-    const closed = t < 0.09 ? smooth(t / 0.09) : 1 - smooth((t - 0.09) / 0.2)
-    return 1 - 0.965 * closed
+    if (t < 0.135) return lerp(1, 0.075, smooth(t / 0.135))
+    return lerp(0.075, 1, smooth((t - 0.145) / 0.208))
   }
   class Scene {
     constructor(canvas, options = {}) {
@@ -41,7 +40,9 @@
       this.dip = 0
       this.buttons = new Set()
       this.mouse = { x: 0, y: 0, t: -1e4, button: 0, click: -1e4 }
-      this.caps = false
+      this.caps = Boolean(options.initialCaps)
+      this.capsFrom = Number(this.caps)
+      this.capsChanged = -Infinity
       this.shift = null
       this.started = performance.now()
       this.frame = 0
@@ -60,7 +61,8 @@
       if (
         this.conf.privacy ||
         this.conf.paused ||
-        (!this.conf.sync && prev.sync)
+        (!this.conf.sync && prev.sync) ||
+        (prev.listening && this.conf.listening === false)
       )
         this.clear()
       this.wake()
@@ -80,6 +82,23 @@
       this.buttons.clear()
       this.mouse.t = this.mouse.click = -1e4
       this.caps = false
+      this.capsFrom = 0
+      this.capsChanged = -Infinity
+    }
+    capsOpacity(t) {
+      return lerp(
+        this.capsFrom,
+        Number(this.caps),
+        smooth((t - this.capsChanged) / 210)
+      )
+    }
+    setCaps(enabled, t, initial = false) {
+      if (typeof enabled !== 'boolean' || this.conf.privacy || this.conf.paused)
+        return
+      if (enabled === this.caps) return
+      this.capsFrom = initial ? Number(enabled) : this.capsOpacity(t)
+      this.capsChanged = initial ? -Infinity : t
+      this.caps = enabled
     }
     change(cat, now = performance.now()) {
       if (!PawArt.cats[cat]) return
@@ -113,7 +132,7 @@
         return
       }
       if (e.type === 'caps') {
-        this.caps = !this.conf.privacy && e.caps
+        this.setCaps(e.caps, t, e.initial === true)
         this.wake()
         return
       }
@@ -123,7 +142,7 @@
           !this.conf.privacy && e.type === 'key'
             ? keys.find((k) => k.code === e.code)
             : null
-        this.caps = !this.conf.privacy && Boolean(e.caps)
+        this.setCaps(e.caps, t)
         this.lastTap = t
         const center = key ? key.x + key.w / 2 : CX
         const index = key
@@ -181,12 +200,21 @@
           m.button = e.button
           if (this.conf.labels)
             this.particles.push({
-              x: 89,
-              y: 342,
+              x: 89 + this.pointer[0],
+              y: 342 + this.pointer[1],
               t,
               label:
                 (this.conf.lang === 'zh'
-                  ? ['', '左键', '右键', '中键', '后退', '前进', '上滚', '下滚']
+                  ? [
+                      '',
+                      '左键',
+                      '右键',
+                      '中键',
+                      '后退键',
+                      '前进键',
+                      '上滚',
+                      '下滚'
+                    ]
                   : [
                       '',
                       'Left',
@@ -212,8 +240,8 @@
       if (!p) return base
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
-      const landing = age <= 68
-      const u = landing ? smooth(age / 68) : smooth((age - 111) / 112)
+      const landing = age <= 64
+      const u = landing ? smooth(age / 64) : smooth((age - 86) / 110)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
       const bend = Math.sin(Math.PI * u)
@@ -249,6 +277,7 @@
           this.shift ||
           this.particles.length ||
           t - this.lastTap < 1550 ||
+          t - this.capsChanged < 620 ||
           t - this.mouse.t < 700 ||
           following ||
           blinkSoon
@@ -277,7 +306,8 @@
       const s = Math.min(width / W, height / H)
       c.setTransform(s, 0, 0, s, (width - W * s) / 2, (height - H * s) / 2)
       c.translate(floating ? 88 : 35, floating ? 210 : 50)
-      const secs = t / 1000,
+      const elapsed = Math.max(0, (t - this.started) / 1000),
+        secs = t / 1000,
         keys = PawKeys.layout(this.conf.layout, this.conf.platform),
         m = this.mouse,
         dt = Math.min(64, Math.max(0, t - this.lastPaint))
@@ -299,16 +329,14 @@
       path(
         c,
         'M96 283 Q98 278 106 278 L417 278 Q425 278 428 284 L445 342 Q448 352 437 354 L83 354 Q73 352 77 343Z',
-        '#29292c',
-        ink,
+        '#212326',
+        '#353539',
         1.8
       )
       path(
         c,
-        'M98 282 Q101 280 106 280 L416 280 Q422 280 423 284 L438 340 Q440 346 432 346 L88 346 Q81 346 83 341Z',
-        '#b6aea4',
-        ink,
-        1.1
+        'M98 282 Q100 278 106 278 L416 278 Q424 278 426 284 L443 339 Q445 343 438 343 L84 343 Q78 343 80 337Z',
+        '#353539'
       )
       c.restore()
       for (const k of keys) {
@@ -317,24 +345,35 @@
           ? '#ffd081'
           : k.code === 'Escape' || k.code === 'Enter'
             ? '#dfad65'
-            : /^(Shift|Control|Alt|Meta|Backspace|Tab|Caps|Arrow)/.test(k.code)
-              ? '#e4dfd3'
-              : '#faf5e9'
+            : '#f9f6ef'
         const sections = k.arm ? [k.arm, k] : [k]
         for (const cap of sections) {
-          if (cap.h > 6)
-            round(c, cap.x, cap.y + 0.8, cap.w, cap.h + 0.35, 1.8, '#bbaf9e')
+          // Project the cap sides along the same vanishing lines as the case.
+          const cx = cap.x + cap.w / 2,
+            cy = cap.y + cap.h / 2
+          c.save()
+          c.translate(cx, cy)
+          c.transform(1, 0, (cx - 303.5) / 330, 1, 0, 0)
+          const x = -cap.w / 2,
+            y = -cap.h / 2,
+            depth = cap.h < 4 ? 0.7 : 3.3
+          round(c, x - 0.6, y + 0.5, cap.w + 1.2, cap.h + depth, 1.2, '#b7a898')
           round(
             c,
-            cap.x,
-            cap.y + (hit ? 1 : 0),
+            x,
+            y + (hit ? 1.4 : 0),
             cap.w,
             cap.h,
-            1.6,
-            fill,
-            '#a49b8c',
-            0.65
+            1.1,
+            hit || k.code === 'Escape' || k.code === 'Enter'
+              ? fill
+              : PawArt.gradient(c, 0, y, 0, y + cap.h, [
+                  [0, '#fffef7'],
+                  [0.65, fill],
+                  [1, '#efece5']
+                ])
           )
+          c.restore()
         }
         if (k.arm) {
           const a = k.arm,
@@ -344,13 +383,13 @@
           c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
         }
         c.fillStyle = ink
-        c.font = '600 ' + (k.h < 6 ? '4' : '6') + 'px sans-serif'
+        c.font = '600 ' + (k.h < 4 ? '3.2' : '6') + 'px sans-serif'
         c.textAlign = 'center'
         c.save()
         c.translate(k.x + k.w / 2, k.y + k.h / 2)
         c.rotate(Math.PI)
         if (this.conf.keyLegends !== false)
-          c.fillText(k.label, 0, k.h < 6 ? 1.5 : 2.2, k.w - 1)
+          c.fillText(k.label, 0, k.h < 4 ? 1 : 2.2, k.w - 1)
         c.restore()
       }
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
@@ -431,15 +470,24 @@
       const rest = {
         typing: this.dip,
         t: this.conf.reducedMotion ? 0 : secs,
+        tailTime: this.conf.reducedMotion ? 0 : elapsed,
         reach: this.lean,
         yaw: -0.16 * this.lean,
         headYaw: this.aim[0] * 0.37 * (1 - this.dip),
         keyAim: this.keyAim,
         propOffset: this.pointer,
         look: this.aim,
+        eyeTarget: [
+          lerp(this.aim[0], this.keyAim, this.dip),
+          lerp(this.aim[1], 0.82, this.dip)
+        ],
         paws,
         blink: lerp(blink, 1, this.dip),
-        caps: this.caps
+        capsAlpha: this.capsOpacity(t),
+        capsLift: this.conf.reducedMotion
+          ? 0
+          : smooth((t - this.capsChanged) / 120) *
+            (1 - smooth((t - this.capsChanged - 175) / 370))
       }
       if (this.shift) {
         const h = this.shift,
@@ -459,6 +507,7 @@
             PawRig.draw(c, id, q.x, CY, {
               ...q,
               t: secs,
+              tailTime: elapsed,
               blink: q.arch > 0.4 ? 1 : blink,
               look: [q.yaw * 0.75, 0]
             })
@@ -475,13 +524,6 @@
           }
         }
       } else PawRig.draw(c, this.cat, CX, CY, rest)
-      if (this.caps && !this.conf.privacy && !this.shift) {
-        round(c, CX + 60, 28, 32, 25, 10, '#f5c17b', ink)
-        c.fillStyle = ink
-        c.font = 'bold 16px sans-serif'
-        c.textAlign = 'center'
-        c.fillText('⇪', CX + 76, 46)
-      }
       this.particles = this.particles.filter((v) => t - v.t < 1130)
       if (!this.shift)
         for (const p of this.particles) {
@@ -490,9 +532,10 @@
             y = p.y - 23 - 142 * a
           c.save()
           c.globalAlpha = smooth(a / 0.055) * (1 - smooth((a - 0.64) / 0.36))
-          c.font = 'bold 19px sans-serif'
+          c.font = '600 19px sans-serif'
           const w = Math.max(34, c.measureText(p.label).width + 16)
-          round(c, x - w / 2, y - 16, w, 28, 9, '#fff9e9', ink, 1.8)
+          round(c, x - w / 2, y - 12, w, 31, 9, '#605a50')
+          round(c, x - w / 2, y - 17, w, 32, 9, '#fcfaf4', '#827b70', 1.3)
           c.fillStyle = ink
           c.textAlign = 'center'
           c.fillText(p.label, x, y + 3)

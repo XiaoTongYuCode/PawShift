@@ -19,3 +19,36 @@ canvas {
 canvas:active {
   cursor: grabbing;
 }
+
+#disconnected {
+  position: absolute;
+  top: 82%;
+  left: 44%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  border: 1px solid #a49a8c;
+  border-radius: 1.5em;
+  padding: 0 0.24em;
+  background: #fcfaf2ef;
+  box-shadow: 0 1px 2px #564a3d30;
+  font:
+    500 clamp(8px, 2.25vw, 16px) / 1.2 system-ui,
+    sans-serif;
+}
+#disconnected[hidden] {
+  display: none;
+}
+#disconnected button {
+  border: 0;
+  background: transparent;
+  color: #524a3e;
+  padding: 0.36em 0.45em;
+  font: inherit;
+  cursor: pointer;
+}
+#disconnected button:focus-visible {
+  border-radius: 1em;
+  outline: 2px solid #a56b32;
+}

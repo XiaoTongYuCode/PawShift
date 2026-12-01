@@ -85,10 +85,13 @@ function render(s) {
   if (!scene)
     scene = new PawScene($('preview'), {
       ...s.prefs,
+      initialCaps: s.caps,
+      listening: s.active,
       platform: s.platform,
       lang: s.lang
     })
-  else scene.configure({ ...s.prefs, lang: s.lang })
+  else scene.configure({ ...s.prefs, lang: s.lang, listening: s.active })
+  if (s.active) scene.setCaps(s.caps, performance.now(), true)
   const key = JSON.stringify([
     s.prefs,
     s.active,

@@ -1,19 +1,23 @@
 // Reconstruct the visible events in the public 0.2.37 demonstration. These
 // inputs are solely for the comparison tool. The desktop app reads live events.
-function createReplay(scene, name) {
-  const keys = [
-    [0.433, 'KeyC'],
-    [0.683, 'KeyL'],
-    [0.883, 'KeyA'],
-    [1.133, 'KeyC'],
-    [1.383, 'KeyK'],
-    [1.583, 'Space'],
-    [1.833, 'KeyC'],
-    [2.083, 'KeyL'],
-    [2.283, 'KeyA'],
-    [2.533, 'KeyC'],
-    [2.783, 'KeyK']
-  ]
+const typingEvents = [
+  [0.433, 'KeyC'],
+  [0.683, 'KeyL'],
+  [0.883, 'KeyA'],
+  [1.133, 'KeyC'],
+  [1.383, 'KeyK'],
+  [1.583, 'Space'],
+  [1.833, 'KeyC'],
+  [2.083, 'KeyL'],
+  [2.283, 'KeyA'],
+  [2.533, 'KeyC'],
+  [2.783, 'KeyK']
+]
+function createReplay(
+  scene,
+  name,
+  keys = globalThis.PawTypingEvents || typingEvents
+) {
   // Centers of the visible mouse wheel at direction changes, in the GIF's pixels.
   const wheel = [
     [0.45, 76, 334],
@@ -76,4 +80,4 @@ function createReplay(scene, name) {
     }
   }
 }
-module.exports = { createReplay }
+module.exports = { createReplay, typingEvents }

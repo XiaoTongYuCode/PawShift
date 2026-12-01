@@ -123,12 +123,12 @@
     if (p.pattern === 'point') {
       const mask = c.createRadialGradient(center, -1, 9, center, -1, 60)
       mask.addColorStop(0, p.shadow)
-      mask.addColorStop(0.53, blend(p.shadow, p.fur, 0.1))
-      mask.addColorStop(0.8, blend(p.shadow, p.fur, 0.62))
+      mask.addColorStop(0.42, blend(p.shadow, p.fur, 0.1))
+      mask.addColorStop(0.77, blend(p.shadow, p.fur, 0.62))
       mask.addColorStop(1, p.fur)
       c.save()
       c.translate(0, -1)
-      c.scale(1, 0.85)
+      c.scale(1, 0.79)
       ellipse(c, center, 0, 65, 54, mask)
       c.restore()
     } else if (p.pattern === 'tabby') {
@@ -167,20 +167,19 @@
     c.restore()
     const eyeY = -2 - s * 3 + brace * 13,
       eyeX = [
-        -24.3 * (1 - s) + (34 - brace * 11) * s,
-        24.3 * (1 - s) + (54 - brace * 5) * s
+        -27.4 * (1 - s) + (34 - brace * 11) * s,
+        27.4 * (1 - s) + (54 - brace * 5) * s
       ]
     for (const [i, x] of eyeX.entries()) {
       const farEye = i === 1,
         f = farEye ? Math.max(0.24, 1 - s * 0.76) : 1 - 0.25 * s + 0.17 * brace
       if (f < 0.015) continue
-      const big = p.pattern === 'point' || p.pattern === 'solid' ? 1.13 : 1
-      const ry = 17 * big * (farEye ? 1 - s * 0.1 : 1),
-        rx = 20 * big * f
+      const ry = 17 * (farEye ? 1 - s * 0.1 : 1),
+        rx = 19.8 * f
       c.save()
       c.translate(x, eyeY - (farEye ? s * 3 : 0))
-      c.rotate((farEye ? 1 : -1) * (0.095 - 0.05 * s))
-      if (blink < 0.15) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
+      c.rotate((farEye ? -1 : 1) * (0.095 - 0.05 * s))
+      if (blink < 0.065) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
       else {
         c.scale(1, blink)
         if (brace > 0.005) {
@@ -200,10 +199,10 @@
         c.clip()
         ellipse(
           c,
-          (localLook * 4.9 + 2 * s) * f,
-          lookY * 2,
-          Math.max(1.5, 6.1 * f),
-          12.7,
+          (localLook * 11.5 + 2 * s) * f,
+          lookY * 7.2,
+          Math.max(1.5, 6.3 * f),
+          12.1,
           '#1d1c1e'
         )
         c.restore()
@@ -251,7 +250,7 @@
       for (let j = 0; j < 3; j++)
         path(
           c,
-          `M${start} ${29 + j * 4 - 9 * s} Q${(start + end) / 2} ${26 + 6 * j - 9 * s} ${end} ${28 + 10 * j - 8 * s}`,
+          `M${start} ${28 + j * 5 - 9 * s} Q${(start + end) / 2} ${28 + 7.6 * j - 9 * s} ${end} ${28 + 10 * j - 8 * s}`,
           null,
           whisker,
           2.0

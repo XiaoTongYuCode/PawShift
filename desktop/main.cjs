@@ -70,6 +70,7 @@ function run() {
     prefs: config,
     lang: language(),
     active: !!input?.active,
+    caps: Boolean(input?.active && !config.privacy && input.caps),
     allowed: input?.allowed() ?? false,
     platform: process.platform,
     hidden,

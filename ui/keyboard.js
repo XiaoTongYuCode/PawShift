@@ -2,11 +2,11 @@
   // Physical rows start at the cat's left. The viewer sees a keyboard rotated
   // 180 degrees, with the space bar nearest the cat and Escape nearest the viewer.
   const rows = [
-    'Escape:esc Digit1:1 Digit2:2 Digit3:3 Digit4:4 Digit5:5 Digit6:6 Digit7:7 Digit8:8 Digit9:9 Digit0:0 Minus:- Equal:= Backspace:⌫:1.7',
-    'Tab:⇥:1.45 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft:[ BracketRight:] Backslash:∖:1.3',
-    "CapsLock:⇪:1.7 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon:; Quote:' Enter:↵:2",
-    'ShiftLeft:⇧:2.1 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma:, Period:. Slash:/ ShiftRight:⇧:2.4',
-    'ControlLeft:ctrl AltLeft:⌥ MetaLeft:⌘ Space:␣:5.7 MetaRight:⌘ AltRight:⌥ ControlRight:ctrl ArrowLeft:← ArrowDown:↓ ArrowRight:→'
+    'Escape:esc Digit1:1 Digit2:2 Digit3:3 Digit4:4 Digit5:5 Digit6:6 Digit7:7 Digit8:8 Digit9:9 Digit0:0 Minus:- Equal:= Backspace:⌫:2',
+    'Tab:⇥:1.5 KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft:[ BracketRight:] Backslash:∖:1.5',
+    "CapsLock:⇪:1.75 KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon:; Quote:' Enter:↵:2.25",
+    'ShiftLeft:⇧:2.25 KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma:, Period:. Slash:/ ShiftRight:⇧:2.75',
+    'ControlLeft:ctrl:1.25 AltLeft:⌥:1.2 MetaLeft:⌘:1.25 Space:␣:5.5 MetaRight:⌘:1.25 AltRight:⌥:1.2 ControlRight:ctrl ArrowLeft:← ArrowDown:↓ ArrowRight:→'
   ]
   const de = {
     KeyY: 'Z',
@@ -34,7 +34,7 @@
         if (r === 3) row.splice(0, 1, 'ShiftLeft:⇧', 'IntlBackslash:<')
       }
       const stripe = 4 - r,
-        width = 315 + 4 * stripe
+        width = 318 + 7.2 * stripe
       const items = row.map((t) => {
         const [code, label, span] = t.split(':')
         return {
@@ -46,17 +46,25 @@
       const unit = width / items.reduce((s, k) => s + k.span, 0)
       let right = 303.5 + width / 2
       for (const item of items) {
-        const w = unit * item.span - 2,
-          x = right - unit * item.span + 1,
-          y = 337 + stripe * 12
+        const w = unit * item.span - 2.8,
+          x = right - unit * item.span + 1.4,
+          y = 332.3 + stripe * 9.55 + stripe * stripe * 0.22
         let label = item.label
         if (platform === 'win32' && item.code.startsWith('Meta')) label = '⊞'
         if (platform === 'win32' && item.code.startsWith('Alt')) label = 'alt'
-        const key = { code: item.code, label, x, y, w, h: 10, arm: undefined }
+        const key = {
+          code: item.code,
+          label,
+          x,
+          y,
+          w,
+          h: 6.8 + stripe * 0.33,
+          arm: undefined
+        }
         if (item.code === 'ArrowDown') {
-          key.h = 4.4
+          key.h = 2.9
           key.y = y
-          caps.push({ ...key, code: 'ArrowUp', label: '↑', y: y + 5.4 })
+          caps.push({ ...key, code: 'ArrowUp', label: '↑', y: y + 3.9 })
         }
         caps.push(key)
         right -= unit * item.span

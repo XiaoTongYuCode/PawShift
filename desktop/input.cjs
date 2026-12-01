@@ -95,7 +95,14 @@ function createInput(emit, current) {
     if (mac) {
       if (!native.allowed()) return false
       caps = native.caps()
+      let lastCapsKeyState = caps
       running = native.start((kind, a, b, flag) => {
+        if (kind === 1 && a === 57) {
+          if (flag === lastCapsKeyState) return
+          lastCapsKeyState = flag
+        }
+        if (flag !== caps && kind !== 1 && !current().privacy)
+          emit({ type: 'caps', caps: flag })
         caps = flag
         if (kind === 1) key(macKeys[a])
         if (kind === 2) move(a, b)
@@ -145,7 +152,7 @@ function createInput(emit, current) {
       running = true
     }
     if (running) {
-      if (!current().privacy) emit({ type: 'caps', caps })
+      if (!current().privacy) emit({ type: 'caps', caps, initial: true })
       timer = setInterval(() => {
         if (!moved) return
         if (!current().privacy)
@@ -176,6 +183,9 @@ function createInput(emit, current) {
   return {
     start,
     stop,
+    get caps() {
+      return caps
+    },
     get active() {
       return running
     },

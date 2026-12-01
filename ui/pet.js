@@ -1,16 +1,36 @@
 const canvas = document.querySelector('canvas')
+const notice = document.querySelector('#disconnected')
+const connect = document.querySelector('#connect')
+const dismiss = document.querySelector('#dismiss')
+let dismissed = false
+connect.onclick = () => desk.act('connect')
+dismiss.onclick = () => {
+  dismissed = true
+  notice.hidden = true
+}
 let pet
 function sync(s) {
+  notice.hidden = dismissed || s.active || s.prefs.paused || s.quiet || s.hidden
+  document.documentElement.lang = s.lang
+  connect.textContent =
+    s.lang === 'zh' ? '键鼠未连接 · 连接' : 'Input disconnected · Connect'
+  dismiss.setAttribute(
+    'aria-label',
+    s.lang === 'zh' ? '本次关闭提示' : 'Dismiss for this session'
+  )
   Object.assign(PawArt.cats, s.skins)
   if (!pet) {
     pet = new PawScene(canvas, {
       ...s.prefs,
       framing: 'desktop',
+      initialCaps: s.caps,
+      listening: s.active,
       platform: s.platform,
       lang: s.lang
     })
     pet.audio = true
-  } else pet.configure({ ...s.prefs, lang: s.lang })
+  } else pet.configure({ ...s.prefs, lang: s.lang, listening: s.active })
+  if (s.active) pet.setCaps(s.caps, performance.now(), true)
 }
 desk.on('state', sync)
 desk.state().then(sync)
@@ -21,9 +41,11 @@ window.addEventListener('contextmenu', (e) => {
   e.preventDefault()
   desk.act('menu')
 })
-window.addEventListener('dblclick', () => desk.act('settings'))
+window.addEventListener('dblclick', (e) => {
+  if (e.target === canvas) desk.act('settings')
+})
 window.addEventListener('pointerdown', (e) => {
-  if (e.button === 0) {
+  if (e.button === 0 && e.target === canvas) {
     canvas.setPointerCapture(e.pointerId)
     desk.act('dragStart')
   }

@@ -70,7 +70,8 @@
     far,
     stand,
     curl = 0,
-    direction = 1
+    direction = 1,
+    tipLength = 12
   ) {
     const [sx, sy] = start,
       [ex, ey] = end,
@@ -82,7 +83,7 @@
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
       r = width * 0.78
-    let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * width} ${my + ny * width} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * 12} ${ey + (dy / len) * 12} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * width * 0.8} ${my - ny * width * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
+    let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * width} ${my + ny * width} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * width * 0.8} ${my - ny * width * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     if (curl > 0) {
       // Split each quadratic at its midpoint so the extended and folded paws
       // share their contour through the entire lift, including interrupted taps.
@@ -101,7 +102,7 @@
       d = `M${point(a, sx + k * width, sy)}
        Q${point(mid(a, b), sx + k * 23, sy + 12)} ${point(mid(mid(a, b), mid(b, e)), ex + k * 32, ey)}
        Q${point(mid(b, e), ex + k * 31, ey + 19)} ${point(e, ex + k * 10, ey + 16)}
-       Q${point([ex + (dx / len) * 12, ey + (dy / len) * 12], ex - k * 15, ey + 13)} ${point(f, ex - k * 11, ey - 4)}
+       Q${point([ex + (dx / len) * tipLength, ey + (dy / len) * tipLength], ex - k * 15, ey + 13)} ${point(f, ex - k * 11, ey - 4)}
        Q${point(mid(f, g), ex - k * 10, ey - 16)} ${point(mid(mid(f, g), mid(g, h)), ex + k * 8, ey - 10)}
        Q${point(mid(g, h), sx - k * width, sy + 24)} ${point(h, sx - k * width, sy)}Z`
     }
@@ -247,7 +248,7 @@
         arch * 37 +
         typing * 31 +
         (q.look?.[1] || 0) * (q.headYaw !== undefined ? 3.2 : 0) -
-        (q.caps ? 7 : 0) +
+        (q.capsLift || 0) * 12 +
         (q.settle || 0) * 6
     const breadth = build * (mix(83, 48, stand) + side * 6)
     c.save()
@@ -257,16 +258,18 @@
     // Tail originates at the rump in every pose; its raised tip leads the arch.
     const tailDir = -yaw,
       tx = mix(54, hipX - yaw * 30, stand),
-      ty = mix(hipY + 8, -80 - arch * 16, stand)
+      ty = mix(hipY - 10, -80 - arch * 16, stand)
+    const tailTime = q.tailTime ?? t,
+      seatedSwing =
+        Math.sin(tailTime * 2.355 - 1.47) * 4.23 * ease(tailTime / 1.32),
+      standingSwing = Math.sin(t * 2.28 - 0.98) * 4.1 + Math.sin(t * 1.04) * 0.4
     const sway = Math.sin(t * 1.28 + 0.16 * Math.sin(t * 0.72)),
-      endX = mix(144, hipX + tailDir * 34 + sway * 4.8, stand),
-      endY =
-        mix(-98, -187 - arch * 25, stand) +
-        (Math.sin(t * 2.28 - 0.98) * 4.1 + Math.sin(t * 1.04) * 0.4)
+      endX = mix(151, hipX + tailDir * 34 + sway * 4.8, stand),
+      endY = mix(-91.2 + seatedSwing, -187 - arch * 25 + standingSwing, stand)
     const t1x =
         mix(tx + 68, tx + tailDir * 43, stand) + Math.sin(t * 1.28 - 0.8) * 2.8,
-      t1y = mix(ty + 19, ty - 34, stand)
-    const t2x = mix(endX - 43, endX + tailDir * 38, stand),
+      t1y = mix(ty + 12, ty - 34, stand)
+    const t2x = mix(endX - 58, endX + tailDir * 38, stand),
       t2y = mix(endY - 2, endY + 12, stand)
     const tail = `M${tx} ${ty} C${t1x} ${t1y} ${t2x} ${t2y} ${endX} ${endY}`
     path(c, tail, null, blend(p.fur, p.shadow, 0.58), p.tufts ? 25 : 20)
@@ -311,7 +314,7 @@
         ),
         fore
           ? mix(
-              -97 - typing * 23 - (i === 2 ? reach * 26 : reach * 3),
+              -97 - typing * 23 - (i === 2 ? reach * 59 : reach * 3),
               neckY + 18,
               stand
             )
@@ -347,7 +350,8 @@
         far,
         stand,
         i >= 2 ? typing * phase(-feet[i][1], 16, 67) * (1 - stand) : 0,
-        i % 2 ? 1 : -1
+        i % 2 ? 1 : -1,
+        i >= 2 ? 12 + 10 * typing * (1 - stand) : 12
       )
     }
     leg(farIndex, true)
@@ -361,7 +365,7 @@
     }
     const left = Math.min(hipX - breadth, neckX - breadth * 0.62),
       right = Math.max(hipX + breadth, neckX + breadth * 0.62)
-    const bottom = hipY + mix(32, 20, stand),
+    const bottom = hipY + mix(32 - typing * 7.5, 20, stand),
       top = Math.min(neckY - 14, hipY - 30 - arch * 34)
     const faceDir = yaw < 0 ? -1 : 1,
       blendPose = stand * side
@@ -484,14 +488,14 @@
     c.translate(headX, headY)
     const hs = mix(0.963, 0.84, stand)
     c.scale(hs, hs)
-    const look = q.look || [0, 0]
+    const look = q.eyeTarget || q.look || [0, 0]
     head(
       c,
       id,
       look[0],
-      look[1],
+      mix(look[1], -1, q.capsLift || 0),
       q.blink ?? 1,
-      reach * -0.042 + yaw * arch * 0.09 + (q.headYaw || 0) * 0.21,
+      reach * 0.022 + yaw * arch * 0.09 - (q.headYaw || 0) * 0.25,
       headYaw,
       arch,
       {
@@ -499,6 +503,14 @@
         fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
       }
     )
+    if (q.capsAlpha > 0.001) {
+      c.globalAlpha *= q.capsAlpha
+      c.shadowColor = '#f5d36f'
+      c.shadowBlur = 4
+      path(c, 'M-7 -75 L0 -84 L7 -75 M0 -83 L0 -64', null, '#ce942b', 4)
+      c.shadowBlur = 0
+      path(c, 'M-7 -76 L0 -84 L7 -76 M0 -83 L0 -65', null, '#ffe49a', 1.6)
+    }
     c.restore()
     c.restore()
   }

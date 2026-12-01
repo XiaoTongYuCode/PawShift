@@ -58,6 +58,8 @@ async function main() {
       () => document.querySelectorAll('.cat').length === 4
     )
     await studio.evaluate(() => desk.set('language', 'zh'))
+    await pet.getByRole('button', { name: '本次关闭提示' }).click()
+    assert.equal(await pet.locator('#disconnected').isVisible(), false)
     await studio.getByRole('button', { name: '米酥', exact: true }).click()
     await pet.waitForFunction(() => pet?.shift?.to === 'miso')
     await pet.evaluate(() => {
@@ -153,6 +155,20 @@ async function main() {
       ])
       await pet.waitForFunction(() => window.f8Seen, true, { timeout: 7000 })
       console.log('PASS: Windows native input delivered F8 to the desktop cat.')
+      const initialCaps = await pet.evaluate(() => pet.caps)
+      for (const expected of [!initialCaps, initialCaps]) {
+        require('node:child_process').execFileSync('powershell.exe', [
+          '-NoProfile',
+          '-Command',
+          "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{CAPSLOCK}')"
+        ])
+        await pet.waitForFunction((value) => pet.caps === value, expected, {
+          timeout: 7000
+        })
+      }
+      console.log(
+        'PASS: Windows native Caps Lock toggled the cat indicator twice.'
+      )
     }
     await studio.getByLabel('键盘布局').selectOption('de')
     await studio.getByLabel('隐私模式').check()
@@ -198,6 +214,7 @@ async function main() {
     const s = await resumed.evaluate(() => desk.state())
     assert.equal(s.prefs.cat, 'miso')
     assert.equal(s.prefs.scale, 120)
+    await resumed.getByRole('button', { name: '本次关闭提示' }).waitFor()
     assert.ok(s.skins['skin-test-lynx'].tufts)
     assert.equal(s.prefs.layout, 'de')
     assert.deepEqual(errors, [])
