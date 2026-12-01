@@ -95,10 +95,10 @@ async function main() {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: f })
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] })
     }, exported)
-    await studio.getByRole('button', { name: '导出皮肤' }).click()
-    await studio.waitForFunction(() => true)
-    for (let i = 0; i < 30 && !fs.existsSync(exported); i++)
-      await new Promise((r) => setTimeout(r, 50))
+    // The button handler returns the IPC promise after the file is fully written.
+    await studio.getByRole('button', { name: '导出皮肤' }).evaluate((button) =>
+      button.onclick()
+    )
     const custom = JSON.parse(fs.readFileSync(exported, 'utf8'))
     custom.id = 'test-lynx'
     custom.skin.zh = '雪爪'
