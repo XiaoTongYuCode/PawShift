@@ -114,7 +114,7 @@ async function main() {
         seen = true
       for (const id of Object.keys(PawArt.cats)) {
         for (let t = 0; t < 12; t += 0.17) {
-          const pose = PawRig.handover(t, 292)
+          const pose = PawRig.handover(t, 270)
           for (const q of Object.values(pose)) {
             PawRig.draw(c, id, q.x, 329, q)
             count++

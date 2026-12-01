@@ -33,7 +33,7 @@
     maple: {
       pattern: 'tabby',
       tufts: false,
-      build: 1.02,
+      build: 0.96,
       en: 'Maple',
       zh: '糖枫',
       breed: ['Tabby', '橘白虎斑'],

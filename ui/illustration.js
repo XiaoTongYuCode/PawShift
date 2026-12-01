@@ -176,7 +176,7 @@
       c.save()
       c.translate(x, eyeY - (farEye ? s * 3 : 0))
       c.rotate((farEye ? 1 : -1) * (0.095 - 0.05 * s))
-      if (blink < 0.15) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.shadow, 1.4)
+      if (blink < 0.15) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
       else {
         c.scale(1, blink)
         if (brace > 0.005) {

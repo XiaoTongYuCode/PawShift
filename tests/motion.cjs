@@ -16,7 +16,7 @@ async function main() {
       s.setVisible(false)
       s.started = 0
       let t = 10000
-      const center = 292,
+      const center = 270,
         base = 329,
         xy = (x, y) => [x + 88, y + 210]
       const paint = () => {
@@ -25,7 +25,7 @@ async function main() {
       }
       function pupils() {
         const ctx = paint(),
-          [x, y] = xy(208, 22),
+          [x, y] = xy(center - 84, 22),
           w = 170,
           h = 85,
           { data } = ctx.getImageData(x, y, w, h)
@@ -57,7 +57,7 @@ async function main() {
       for (let i = 0; i < 110; i++) {
         t = 15000 + i * 50
         const c = paint(),
-          [x, y] = xy(411, 160),
+          [x, y] = xy(center + 119, 160),
           w = 95,
           h = 128,
           p = c.getImageData(x, y, w, h).data

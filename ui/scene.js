@@ -1,6 +1,6 @@
 ;(() => {
   const { path, ellipse, round, ink } = PawArt
-  const CX = 292,
+  const CX = 270,
     CY = 329
   const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
   const smooth = (n) => ((n = clamp(n)), n * n * (3 - 2 * n))
@@ -162,7 +162,7 @@
           if (this.conf.labels)
             this.particles.push({
               x: 89,
-              y: 356,
+              y: 342,
               t,
               label:
                 (this.conf.lang === 'zh'
@@ -269,7 +269,7 @@
       }
       const reach = this.reach,
         mx = 89 + this.pointer[0] * reach,
-        my = 367 + this.pointer[1] * reach
+        my = 353 + this.pointer[1] * reach
       ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(42, 50)

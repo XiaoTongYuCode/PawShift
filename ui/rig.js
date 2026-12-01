@@ -224,10 +224,10 @@
       c.save()
       const curve = new Path2D(tail)
       c.strokeStyle = p.shadow
-      c.lineWidth = p.tufts ? 21 : 13
+      c.lineWidth = p.tufts ? 23 : 18
       c.lineCap = 'butt'
-      c.setLineDash(p.pattern === 'point' ? [200, 600] : [8, 15])
-      c.lineDashOffset = p.pattern === 'point' ? 95 : 11
+      c.setLineDash([13, 19])
+      c.lineDashOffset = 6
       c.stroke(curve)
       c.restore()
     }
@@ -349,11 +349,12 @@
       if (p.pattern === 'tabby') {
         for (const k of [-1, 1])
           for (let i = 0; i < 3; i++) {
-            const xx = k < 0 ? left : right,
-              yy = hipY - 24 + i * 15
+            const edge = k < 0 ? left : right,
+              xx = mix(hipX, edge, mix(0.78 + i * 0.075, 1, stand)),
+              yy = hipY - mix(89 - i * 26, 24 - i * 15, stand)
             path(
               c,
-              `M${xx - k * 4} ${yy} Q${xx - k * 10} ${yy + 4} ${xx - k * 21} ${yy + 1} Q${xx - k * 15} ${yy + 10} ${xx} ${yy + 10}Z`,
+              `M${xx - k * 4} ${yy} Q${xx - k * 10} ${yy + 4} ${xx - k * 24} ${yy + 1} Q${xx - k * 15} ${yy + 10} ${xx} ${yy + 10}Z`,
               p.shadow,
               null
             )

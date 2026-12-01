@@ -571,7 +571,7 @@ function run() {
       const p = screen.getCursorScreenPoint(),
         b = pet.getBounds(),
         factor = b.width / 888
-      const dx = p.x - b.x - (88 + 292) * factor,
+      const dx = p.x - b.x - (88 + 270) * factor,
         dy = p.y - b.y - (210 + 329 - 250) * factor
       const x = Math.round(Math.tanh(dx / (165 * factor)) * 100) / 100,
         y = Math.round(Math.tanh(dy / (155 * factor)) * 100) / 100,
