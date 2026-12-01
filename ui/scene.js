@@ -636,6 +636,7 @@
             // cursor gaze and Caps Lock that are already active during the exchange.
             const atRest =
               id === h.from ? 1 - smooth(age / 0.42) : smooth((u - 9.67) / 0.65)
+            const facingGaze = (q.turnHead ?? q.yaw) * 0.66
             PawRig.draw(c, id, q.x, CY, {
               ...q,
               t: secs,
@@ -655,11 +656,11 @@
               sleeping: rest.sleeping * atRest,
               blink: lerp(1, rest.blink, atRest),
               look: [
-                lerp(q.yaw * 0.75, rest.look[0], atRest),
+                lerp(facingGaze, rest.look[0], atRest),
                 rest.look[1] * atRest
               ],
               eyeTarget: [
-                lerp(q.yaw * 0.75, rest.eyeTarget[0], atRest),
+                lerp(facingGaze, rest.eyeTarget[0], atRest),
                 rest.eyeTarget[1] * atRest
               ],
               capsAlpha: rest.capsAlpha * atRest,

@@ -12,6 +12,7 @@ test('all built-in skins can be round-tripped into the common rig', () => {
 test('skin files contain bounded appearance data', () => {
   for (const patch of [
     { build: 7 },
+    { backStripe: 'transparent' },
     { eye: 'url(https://example.com)' },
     { pattern: 'script' },
     { breed: [] }

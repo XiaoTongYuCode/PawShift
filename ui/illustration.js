@@ -191,17 +191,6 @@
           ])
     path(c, face, faceColor)
     c.save()
-    if (torso) {
-      const exposed = new Path2D()
-      exposed.rect(-900, -900, 1800, 1800)
-      const relative = c
-        .getTransform()
-        .inverse()
-        .multiply(baseTransform)
-        .multiply(torso.fromHead)
-      exposed.addPath(torso.path, relative)
-      c.clip(exposed, 'evenodd')
-    }
     // The visible ear covers the upper cheek. Keep the skull outline
     // underneath the ear instead of drawing a second line across its root.
     if (sideEar > 0) {
@@ -221,7 +210,33 @@
       outside.addPath(farEarShape)
       c.clip(outside, 'evenodd')
     }
-    path(c, face, null, edge, 1.3)
+    if (torso) {
+      const silhouette = new Path2D()
+      const relative = c
+        .getTransform()
+        .inverse()
+        .multiply(baseTransform)
+        .multiply(torso.fromHead)
+      silhouette.addPath(torso.path, relative)
+      const outside = new Path2D()
+      outside.rect(-900, -900, 1800, 1800)
+      outside.addPath(silhouette)
+      c.save()
+      c.clip(outside, 'evenodd')
+      path(c, face, null, edge, 1.3)
+      c.restore()
+      // The rear cheek joins the neck, while the leading side of the
+      // muzzle remains visible in front of the shoulder during the turn.
+      if (sideEar > 0) {
+        c.clip(silhouette)
+        c.beginPath()
+        c.rect(42 - brace * 4, -76, 58, 118)
+        c.rect(18 - 8 * brace, 28, 62, 35)
+        c.clip()
+        c.globalAlpha *= sideEar
+        path(c, face, null, edge, 1.3)
+      }
+    } else path(c, face, null, edge, 1.3)
     c.restore()
     c.save()
     c.clip(new Path2D(face))
@@ -289,10 +304,10 @@
       path(
         c,
         p.pattern === 'tabby'
-          ? `M${pt(-72, 42, 2 - 11 * brace, 35 + brace)} Q${pt(-47, 30, 17, 32 - brace)} ${pt(-22, 28, 33, 29 - brace)} Q${pt(-8, 28, 42, 28 - brace)} ${pt(3, 25, 52, 23 - brace)} Q${pt(24, 33, 64, 22)} ${pt(77, 37, 76, 18)}
+          ? `M${pt(-72, 42, 2 - 8 * brace, 35 - brace)} Q${pt(-47, 30, 17, 32 - 4 * brace)} ${pt(-22, 28, 33, 29 - 2 * brace)} Q${pt(-8, 28, 42, 28 - brace)} ${pt(3, 25, 52, 23 - brace)} Q${pt(24, 33, 64, 22)} ${pt(77, 37, 76, 18)}
             L${pt(86, 85, 69, 65)} L${pt(-83, 85, 23, 53 - 15 * brace)}
             Q${pt(-83, 59, 20, 47 - 11 * brace)} ${pt(-78, 49, 13, 44 - 9 * brace)}
-            L${pt(-75, 46, 13, 39 - 5 * brace)} L${pt(-72, 43, 2 - 11 * brace, 39 - 2 * brace)}Z`
+            L${pt(-75, 46, 13, 39 - 5 * brace)} L${pt(-72, 43, 2 - 8 * brace, 39)}Z`
           : `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
         p.bib
       )
@@ -318,7 +333,7 @@
       const ry = 17 * (farEye ? 1 - s * 0.1 : 1) * (1 - brace * 0.06),
         rx = 19.8 * f
       c.save()
-      c.translate(x, eyeY - (farEye ? s * 3 : 0))
+      c.translate(x, eyeY - (farEye ? s * (0.65 + 2.35 * brace) : 0))
       c.rotate((farEye ? -1 : 1) * (0.095 - 0.05 * s))
       if (blink < 0.065) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
       else {
@@ -347,7 +362,7 @@
           lookY * 7.2 + brace * 1.7,
           Math.max(1.5, 6.3 * f),
           12.1 - brace * 1.2,
-          '#1d1c1e'
+          '#151518'
         )
         if (brace > 0.005)
           path(
@@ -402,9 +417,9 @@
       const opacity = k === 1 ? (1 - s) * (1 - s) : 1
       c.save()
       c.globalAlpha *= opacity
-      const start = noseX + k * (34 - 11 * s),
+      const start = noseX + k * (34 - 11 * s - brace * (24 - 15 * s)),
         end = noseX + k * (58 - 2 * s),
-        rootY = 28 + s * (-14 + brace * 18) + 2 * tabbySide
+        rootY = 28 + s * (-14 + brace * 9.5) + 2 * tabbySide
       for (let j = 0; j < 3; j++) {
         const root = rootY + j * (5 - s * 2.6 + tabbySide * 3)
         const tip = rootY + j * (10 - s * 1.4) - s * 7 + tabbySide * 2

@@ -40,6 +40,7 @@
       fur: '#d79754',
       shadow: '#aa632f',
       light: '#efc394',
+      backStripe: '#bf8046',
       bib: '#fff4df',
       ear: '#e9ac83',
       eye: '#b7be73',
@@ -83,6 +84,13 @@
     for (const key of fields)
       if (typeof p[key] !== 'string' || !/^#[a-f0-9]{6}$/i.test(p[key]))
         throw Error('color')
+    if (
+      p.backStripe !== undefined &&
+      (typeof p.backStripe !== 'string' ||
+        !/^#[a-f0-9]{6}$/i.test(p.backStripe))
+    ) {
+      throw Error('color')
+    }
     const name = (v) =>
       typeof v === 'string' &&
       v.trim() &&
@@ -98,6 +106,7 @@
       throw Error('name')
     const skin = {
       pattern: p.pattern,
+      ...(p.backStripe ? { backStripe: p.backStripe } : {}),
       tufts: p.tufts,
       build: p.build,
       zh: p.zh,

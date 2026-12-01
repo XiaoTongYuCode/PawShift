@@ -34,7 +34,7 @@ async function main() {
           ysum = 0
         for (let j = 0; j < w * h; j++) {
           const i = j * 4
-          if (data[i] === 29 && data[i + 1] === 28 && data[i + 2] === 30) {
+          if (data[i] === 21 && data[i + 1] === 21 && data[i + 2] === 24) {
             n++
             xsum += j % w
             ysum += Math.floor(j / w)
@@ -186,6 +186,29 @@ async function main() {
             maxYaw = Math.max(maxYaw, Math.abs(q[name].yaw - last[name].yaw))
           }
         last = q
+      }
+      const turning = new PawScene(el, {
+        cat: 'maple',
+        sync: true,
+        framing: 'desktop',
+        exchange: true
+      })
+      turning.setVisible(false)
+      turning.started = 0
+      turning.change('cinder', 0)
+      let gazeLeadsBody = false
+      const drawCat = PawRig.draw
+      try {
+        PawRig.draw = (ctx, id, x, y, pose) => {
+          if (id === 'maple')
+            gazeLeadsBody =
+              pose.yaw < 0 && pose.turnHead > 0 && pose.eyeTarget[0] > 0
+          return drawCat(ctx, id, x, y, pose)
+        }
+        turning.paint(5700)
+      } finally {
+        PawRig.draw = drawCat
+        turning.observer.disconnect()
       }
       function blinkFrame(nextBlink, exchange) {
         const cat = new PawScene(el, {
@@ -358,6 +381,7 @@ async function main() {
         physicalHoldSurvives,
         keysReleased,
         headLeadsTurn,
+        gazeLeadsBody,
         independentBlink,
         scriptedEyes,
         switchPreservesInput,
@@ -404,7 +428,11 @@ async function main() {
         metrics.physicalHoldSurvives &&
         metrics.keysReleased
     )
-    assert.ok(metrics.headLeadsTurn && metrics.switchPreservesInput)
+    assert.ok(
+      metrics.headLeadsTurn &&
+        metrics.gazeLeadsBody &&
+        metrics.switchPreservesInput
+    )
     assert.ok(metrics.independentBlink && metrics.scriptedEyes)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)
