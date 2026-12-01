@@ -1,0 +1,137 @@
+const {app,BrowserWindow,Menu,Tray,nativeImage,ipcMain,screen,shell,powerMonitor,session}=require('electron')
+const fs=require('node:fs'),path=require('node:path')
+const {normalize,preferences,place}=require('./model.cjs')
+const {createInput}=require('./input.cjs')
+const base=path.join(__dirname,'..')
+app.setName('PawShift')
+app.commandLine.appendSwitch('autoplay-policy','no-user-gesture-required')
+if(process.env.PAWSHIFT_TEST_PROFILE)app.setPath('userData',path.resolve(process.env.PAWSHIFT_TEST_PROFILE))
+if(!app.requestSingleInstanceLock()){app.quit()}else{run()}
+function run(){
+ let pet,panel,tray,input,config,filename,location,hidden=false,locked=false,closing=false,drag,persistTimer,menu,ready=false
+ const pending=new Set()
+ const isMac=process.platform==='darwin'
+ const language=()=>config.language==='auto'?(app.getLocale().toLowerCase().startsWith('zh')?'zh':'en'):config.language
+ const tr=(zh,en)=>language()==='zh'?zh:en
+ const state=()=>({prefs:config,lang:language(),active:!!input?.active,allowed:input?.allowed()??false,platform:process.platform,hidden})
+ function send(win,topic,value){if(win&&!win.isDestroyed()&&!win.webContents.isDestroyed())win.webContents.send(topic,value)}
+ function broadcast(){if(closing)return;const s=state();send(pet,'state',s);send(panel,'state',s);buildMenu()}
+ function save(){clearTimeout(persistTimer);persistTimer=setTimeout(flush,130)}
+ function flush(){
+   if(!filename)return
+   const temp=filename+'.tmp'
+   fs.mkdirSync(path.dirname(filename),{recursive:true})
+   fs.writeFileSync(temp,JSON.stringify({prefs:config,location}));fs.renameSync(temp,filename)
+ }
+ function reconcile(){
+   if(!input)return
+   const enabled=config.sync&&!config.paused&&!hidden&&!locked&&!closing
+   if(!enabled&&input.active)input.stop()
+   if(enabled&&!input.active&&input.allowed())input.start()
+ }
+ function layout(reset=false){
+   const size={width:Math.round(410*config.scale/100),height:Math.round(410*385/580*config.scale/100)}
+   const area=(!reset&&location?screen.getDisplayMatching({...size,...location}):screen.getPrimaryDisplay()).workArea
+   const pos=(!reset&&location)||{x:area.x+area.width-size.width-20,y:area.y+area.height-size.height-22}
+   const bounds=place({...pos,...size},area);pet.setBounds(bounds);location={x:bounds.x,y:bounds.y}
+ }
+ function setPref(key,incoming){
+   const value=normalize(key,incoming);if(value===undefined||config[key]===value)return
+   if(key==='launchAtLogin')app.setLoginItemSettings({openAtLogin:value})
+   config[key]=value
+   if(key==='scale')layout()
+   if(key==='top')pet.setAlwaysOnTop(value,'floating')
+   if(key==='spaces'&&isMac)pet.setVisibleOnAllWorkspaces(value,{visibleOnFullScreen:value,skipTransformProcessType:true})
+   if(key==='passThrough'){endDrag();pet.setIgnoreMouseEvents(value)}
+   if(key==='paused'||key==='sync'||key==='privacy')cancelDemo()
+   reconcile();save();broadcast()
+ }
+ function showSettings(){
+   if(!ready)return
+   if(panel&&!panel.isDestroyed()){panel.show();panel.focus();broadcast();return}
+   panel=new BrowserWindow({width:860,height:600,minWidth:670,minHeight:495,title:'PawShift',show:false,autoHideMenuBar:true,backgroundColor:'#fbf9f3',icon:path.join(base,'assets/icon.png'),webPreferences:securePrefs()})
+   guard(panel);panel.loadFile(path.join(base,'ui/settings.html'))
+   panel.once('ready-to-show',()=>{if(panel){panel.show();panel.focus()}})
+   panel.on('closed',()=>{panel=null})
+ }
+ function securePrefs(){return {preload:path.join(__dirname,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,spellcheck:false}}
+ function guard(win){win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.webContents.on('will-attach-webview',e=>e.preventDefault())}
+ function setHidden(h){hidden=h;if(h){endDrag();cancelDemo();pet.hide()}else pet.showInactive();send(pet,'visible',!h);reconcile();broadcast()}
+ function buildMenu(){
+   if(!tray)return
+   const names=language()==='zh'?{cinder:'墨团',miso:'米酥',maple:'糖枫',atlas:'云杉'}:{cinder:'Cinder',miso:'Miso',maple:'Maple',atlas:'Atlas'}
+   menu=Menu.buildFromTemplate([
+     {label:tr('打开工作台','Open studio'),click:showSettings},
+     {label:tr('换班','Change cat'),submenu:Object.entries(names).map(([id,label])=>({label,type:'radio',checked:config.cat===id,click:()=>setPref('cat',id)}))},
+     {type:'separator'},
+     {label:tr('隐私模式','Privacy mode'),type:'checkbox',checked:config.privacy,click:()=>setPref('privacy',!config.privacy)},
+     {label:tr('暂停同步','Pause input'),type:'checkbox',checked:config.paused,click:()=>setPref('paused',!config.paused)},
+     {label:tr('鼠标穿透','Click through'),type:'checkbox',checked:config.passThrough,click:()=>setPref('passThrough',!config.passThrough)},
+     {label:hidden?tr('显示桌宠','Show cat'):tr('隐藏桌宠','Hide cat'),click:()=>setHidden(!hidden)},
+     {type:'separator'},{label:tr('退出 PawShift','Quit PawShift'),click:()=>app.quit()}
+   ]);tray.setContextMenu(menu)
+ }
+ function endDrag(){if(drag)clearInterval(drag.timer);drag=null}
+ function startDrag(){endDrag();if(config.passThrough)return
+   const anchor=screen.getCursorScreenPoint(),start=pet.getBounds()
+   drag={timer:setInterval(()=>{const p=screen.getCursorScreenPoint(),x=start.x+p.x-anchor.x,y=start.y+p.y-anchor.y
+     if(Math.abs(p.x-anchor.x)+Math.abs(p.y-anchor.y)<3)return
+     const b=place({...start,x,y},screen.getDisplayNearestPoint(p).workArea)
+     pet.setPosition(b.x,b.y);location={x:b.x,y:b.y};save()
+   },16)}
+ }
+ function cancelDemo(){for(const t of pending)clearTimeout(t);pending.clear()}
+ function demo(mouse){
+   cancelDemo()
+   const seq=mouse?[{type:'move',x:-18,y:-6},{type:'move',x:14,y:9},{type:'button',button:1},{type:'move',x:-20,y:8},{type:'button',button:4}]:
+   ['KeyP','KeyA','KeyW','Space','KeyS','KeyH','KeyI','KeyF','KeyT'].map(code=>({type:'key',code}))
+   seq.forEach((e,i)=>{const t=setTimeout(()=>{pending.delete(t);send(pet,'demo',e)},i*135);pending.add(t)})
+ }
+ function authorize(event){return [pet,panel].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender&&event.senderFrame===w.webContents.mainFrame)}
+ ipcMain.handle('state',e=>authorize(e)?state():null)
+ ipcMain.handle('set',(e,key,v)=>{if(authorize(e)&&e.sender===panel?.webContents)setPref(key,v)})
+ ipcMain.handle('act',(e,act)=>{
+   if(!authorize(e))return
+   if(e.sender===pet.webContents){if(act==='menu')menu.popup({window:pet});if(act==='settings')showSettings();if(act==='dragStart')startDrag();if(act==='dragStop')endDrag();return}
+   switch(act){
+    case 'connect':if(!input.allowed())input.request();config.sync=true;config.paused=false;reconcile();broadcast();save();break
+    case 'permission':if(isMac)shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent');break
+    case 'reset':layout(true);save();break
+    case 'hide':setHidden(true);break
+    case 'show':setHidden(false);break
+    case 'demoKey':demo(false);break
+    case 'demoMouse':demo(true);break
+   }
+ })
+ app.on('second-instance',()=>{if(ready){setHidden(false);showSettings()}})
+ app.on('activate',()=>{if(ready){setHidden(false);showSettings()}})
+ app.on('window-all-closed',()=>{})
+ app.on('before-quit',()=>{closing=true;endDrag();cancelDemo();input?.stop();clearTimeout(persistTimer);flush()})
+ app.whenReady().then(()=>{
+   filename=path.join(app.getPath('userData'),'preferences.json')
+   let stored={};try{stored=JSON.parse(fs.readFileSync(filename,'utf8'))}catch{}
+   config=preferences(stored?.prefs)
+   if(Number.isFinite(stored?.location?.x)&&Number.isFinite(stored?.location?.y))location=stored.location
+   if(isMac)app.dock.hide()
+   Menu.setApplicationMenu(null)
+   session.defaultSession.setPermissionRequestHandler((_wc,_perm,cb)=>cb(false))
+   pet=new BrowserWindow({width:370,height:246,frame:false,transparent:true,hasShadow:false,resizable:false,skipTaskbar:true,focusable:false,show:false,alwaysOnTop:config.top,...(isMac?{type:'panel'}:{}),webPreferences:securePrefs()})
+   guard(pet);pet.setIgnoreMouseEvents(config.passThrough);if(isMac)pet.setVisibleOnAllWorkspaces(config.spaces,{visibleOnFullScreen:config.spaces,skipTransformProcessType:true})
+   layout();pet.loadFile(path.join(base,'ui/pet.html'));pet.once('ready-to-show',()=>pet.showInactive())
+   screen.on('display-removed',()=>{layout();save()});screen.on('display-metrics-changed',()=>{layout();save()})
+   powerMonitor.on('lock-screen',()=>{locked=true;reconcile();broadcast()});powerMonitor.on('unlock-screen',()=>{locked=false;reconcile();broadcast()})
+   powerMonitor.on('suspend',()=>{locked=true;reconcile()});powerMonitor.on('resume',()=>{locked=false;reconcile();broadcast()})
+   input=createInput(e=>{send(pet,'gesture',e);if(panel?.isVisible())send(panel,'gesture',e)},()=>config)
+   const icon=nativeImage.createFromPath(path.join(base,'assets',isMac?'trayTemplate.png':'icon.png')).resize({width:isMac?18:32})
+   if(isMac)icon.setTemplateImage(true)
+   tray=new Tray(icon);tray.setToolTip('PawShift')
+   if(!isMac)tray.on('click',showSettings)
+   ready=true;reconcile();broadcast()
+   if(!stored?.prefs)showSettings()
+   let last=state().allowed
+   setInterval(()=>{if(!config.sync||closing)return;const allowed=input.allowed()
+     if(allowed!==last){last=allowed;if(!allowed)input.stop();reconcile();broadcast()}
+   },1800).unref()
+ })
+}
+

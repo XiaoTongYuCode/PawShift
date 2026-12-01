@@ -1,0 +1,78 @@
+#include <ApplicationServices/ApplicationServices.h>
+#include <node_api.h>
+
+/* The listen-only tap lives on Electron's main run loop. Only physical key
+   positions, pointer deltas, button numbers and the Caps Lock flag cross it. */
+static CFMachPortRef tap;
+static CFRunLoopSourceRef source;
+static napi_env env;
+static napi_ref listener;
+static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *info) {
+    if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        if (tap) CGEventTapEnable(tap, true);
+        return event;
+    }
+    int kind = 0, a = 0, b = 0;
+    bool caps = (CGEventGetFlags(event) & kCGEventFlagMaskAlphaShift) != 0;
+    switch (type) {
+        case kCGEventKeyDown:
+            if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat)) return event;
+            kind=1; a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode); break;
+        case kCGEventFlagsChanged:
+            a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode);
+            if (a != 57 && !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState,(CGKeyCode)a)) return event;
+            kind=1; break;
+        case kCGEventMouseMoved: case kCGEventLeftMouseDragged: case kCGEventRightMouseDragged: case kCGEventOtherMouseDragged:
+            kind=2; a=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaX);
+            b=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaY); break;
+        case kCGEventLeftMouseDown: case kCGEventRightMouseDown: case kCGEventOtherMouseDown:
+            kind=3; a=1+(int)CGEventGetIntegerValueField(event,kCGMouseEventButtonNumber); break;
+        case kCGEventScrollWheel:
+            kind=4; a=(int)CGEventGetIntegerValueField(event,kCGScrollWheelEventDeltaAxis1); break;
+        default: return event;
+    }
+    napi_handle_scope scope;
+    if (napi_open_handle_scope(env,&scope) != napi_ok) return event;
+    napi_value fn, self, args[4];
+    napi_get_reference_value(env,listener,&fn); napi_get_undefined(env,&self);
+    napi_create_int32(env,kind,&args[0]); napi_create_int32(env,a,&args[1]);
+    napi_create_int32(env,b,&args[2]); napi_get_boolean(env,caps,&args[3]);
+    napi_call_function(env,self,fn,4,args,NULL);
+    napi_close_handle_scope(env,scope);
+    return event;
+}
+static void tear_down(void) {
+    if (tap) {
+        CGEventTapEnable(tap,false);
+        CFRunLoopRemoveSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes);
+        CFMachPortInvalidate(tap); CFRelease(source); CFRelease(tap); tap=NULL;
+    }
+    if (listener) { napi_delete_reference(env,listener); listener=NULL; }
+}
+static napi_value boolean(napi_env e,bool b) { napi_value v; napi_get_boolean(e,b,&v); return v; }
+static napi_value allowed(napi_env e,napi_callback_info i) { return boolean(e,CGPreflightListenEventAccess()); }
+static napi_value request(napi_env e,napi_callback_info i) { return boolean(e,CGRequestListenEventAccess()); }
+static napi_value caps_state(napi_env e,napi_callback_info i) { return boolean(e,CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState)&kCGEventFlagMaskAlphaShift); }
+static napi_value stop(napi_env e,napi_callback_info i) { tear_down(); return boolean(e,true); }
+static napi_value start(napi_env e,napi_callback_info i) {
+    napi_value fn; size_t argc=1; napi_get_cb_info(e,i,&argc,&fn,NULL,NULL);
+    napi_valuetype t; if (argc!=1 || napi_typeof(e,fn,&t)!=napi_ok || t!=napi_function) return boolean(e,false);
+    tear_down();
+    CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventScrollWheel};
+    for (size_t j=0;j<sizeof(events)/sizeof(*events);j++) mask|=CGEventMaskBit(events[j]);
+    tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,mask,on_event,NULL);
+    if (!tap) return boolean(e,false);
+    env=e; napi_create_reference(e,fn,1,&listener);
+    source=CFMachPortCreateRunLoopSource(NULL,tap,0);
+    CFRunLoopAddSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes); CGEventTapEnable(tap,true);
+    return boolean(e,true);
+}
+static napi_value init(napi_env e,napi_value exports) {
+    napi_property_descriptor props[]={
+        {"allowed",0,allowed,0,0,0,napi_default,0},{"request",0,request,0,0,0,napi_default,0},
+        {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
+        {"caps",0,caps_state,0,0,0,napi_default,0}};
+    napi_define_properties(e,exports,sizeof(props)/sizeof(*props),props); return exports;
+}
+NAPI_MODULE(NODE_GYP_MODULE_NAME,init)
+

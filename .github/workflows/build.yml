@@ -1,0 +1,36 @@
+name: Desktop builds
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win32
+            arch: x64
+          - os: macos-latest
+            target: darwin
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run package -- ${{ matrix.target }} ${{ matrix.arch }}
+      - run: node tests/smoke.cjs --packaged
+      - name: Archive application (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-macOS-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawShift-${{ matrix.target }}-${{ matrix.arch }}
+          path: ${{ matrix.target == 'win32' && 'dist/PawShift-win32-x64/' || 'dist/PawShift-macOS-arm64.zip' }}
+          retention-days: 5
+
