@@ -155,13 +155,33 @@ async function main() {
       ])
       await pet.waitForFunction(() => window.f8Seen, true, { timeout: 7000 })
       console.log('PASS: Windows native input delivered F8 to the desktop cat.')
-      const initialCaps = await pet.evaluate(() => pet.caps)
+      const { execFileSync } = require('node:child_process')
+      const getCaps = () =>
+        execFileSync(
+          require('../desktop/fullscreen.cjs').helper(),
+          ['--caps'],
+          {
+            encoding: 'utf8',
+            windowsHide: true
+          }
+        ).trim() === '1'
+      const initialCaps = getCaps()
+      assert.equal(await pet.evaluate(() => pet.caps), initialCaps)
+      // Send one physical down/up pair. Forms.SendKeys restores toggle keys
+      // after dispatch, which would create a second transition during this check.
+      const pressCaps = [
+        'Add-Type -Name Keyboard -Namespace PawTest -MemberDefinition \'[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);\'',
+        '[PawTest.Keyboard]::keybd_event(0x14,0x3a,0,[UIntPtr]::Zero)',
+        'Start-Sleep -Milliseconds 75',
+        '[PawTest.Keyboard]::keybd_event(0x14,0x3a,2,[UIntPtr]::Zero)'
+      ].join('\n')
       for (const expected of [!initialCaps, initialCaps]) {
-        require('node:child_process').execFileSync('powershell.exe', [
-          '-NoProfile',
-          '-Command',
-          "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{CAPSLOCK}')"
-        ])
+        execFileSync('powershell.exe', ['-NoProfile', '-Command', pressCaps])
+        assert.equal(
+          getCaps(),
+          expected,
+          'Windows Caps Lock state after the press'
+        )
         await pet.waitForFunction((value) => pet.caps === value, expected, {
           timeout: 7000
         })
