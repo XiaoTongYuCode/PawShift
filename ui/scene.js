@@ -120,7 +120,7 @@
           ? { from: previous, to: cat, at: now, voiced: false }
           : null
       this.cat = cat
-      this.clear()
+      this.particles = []
       this.wake()
     }
     input(e, t = performance.now(), demo = false) {
@@ -511,12 +511,37 @@
             [h.from, poses.outgoing],
             [h.to, poses.incoming]
           ]) {
+            // Join the live pose at both ends, including a held mouse,
+            // cursor gaze and Caps Lock that are already active during the exchange.
+            const atRest =
+              id === h.from ? 1 - smooth(u / 0.42) : smooth((u - 9.67) / 0.65)
             PawRig.draw(c, id, q.x, CY, {
               ...q,
               t: secs,
               tailTime: elapsed,
-              blink: q.arch > 0.4 ? 1 : blink,
-              look: [q.yaw * 0.75, 0]
+              yaw: lerp(q.yaw, rest.yaw, atRest),
+              turnHead: lerp(q.turnHead ?? q.yaw, rest.headYaw, atRest),
+              turnInfluence: 1 - atRest,
+              headYaw: rest.headYaw * atRest,
+              typing: rest.typing * atRest,
+              keyAim: rest.keyAim * atRest,
+              reach: rest.reach * atRest,
+              propOffset: rest.propOffset,
+              paws: paws.map(([x, y], i) => [
+                lerp(i ? 30 : -30, x, atRest),
+                lerp(-3, y, atRest)
+              ]),
+              blink: lerp(q.arch > 0.4 ? 1 : blink, rest.blink, atRest),
+              look: [
+                lerp(q.yaw * 0.75, rest.look[0], atRest),
+                rest.look[1] * atRest
+              ],
+              eyeTarget: [
+                lerp(q.yaw * 0.75, rest.eyeTarget[0], atRest),
+                rest.eyeTarget[1] * atRest
+              ],
+              capsAlpha: rest.capsAlpha * atRest,
+              capsLift: rest.capsLift * atRest
             })
           }
           if (u >= 2.84 && !h.voiced) {

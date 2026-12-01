@@ -139,7 +139,18 @@ async function compareMotion({ encoded, times, name, includeSprites }) {
         return +error.toFixed(2)
       })
       let detail = {}
-      if (name !== 'handover') {
+      if (name === 'handover') {
+        detail.handover = PawHandoverDetail(
+          t,
+          original,
+          w,
+          top,
+          margin,
+          pixels,
+          replicaPixels,
+          [ref.mask, own.mask]
+        )
+      } else {
         // Center lines were read from the idle reference keyboard. The image
         // search spans either side of each cap and follows the colored toe tip.
         const columns = {
@@ -175,7 +186,9 @@ async function compareMotion({ encoded, times, name, includeSprites }) {
     }
     return {
       summary: {
-        ...(name === 'handover' ? {} : PawLandmarkSummary(frames)),
+        ...(name === 'handover'
+          ? { phases: PawHandoverSummary(frames) }
+          : PawLandmarkSummary(frames)),
         frames: frames.length,
         keyboardWidth: baseline.original.width,
         weightedSilhouetteIoU: +(between / either).toFixed(4),

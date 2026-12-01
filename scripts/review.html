@@ -191,6 +191,23 @@
         >轮廓重合率是各帧键盘上方前景的交集像素总数除以并集像素总数。虹膜偏差以原始演示像素计算，纳入两边都能看见相应虹膜的帧。两项指标覆盖的都是画面的一部分。</small
       >
     </p>
+    <h2>换班时的四爪与背线</h2>
+    <p>
+      选择一个阶段可跳到第一帧。脚掌重合率按键盘上方约 5–57
+      像素内的毛色区域计算。对峙时两只猫都站定，可以逐列量出背线的高度差。<span
+        id="backSummary"
+      ></span>
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>阶段</th>
+          <th>参考帧数</th>
+          <th>脚掌重合率<br />__METRIC_LABEL__</th>
+        </tr>
+      </thead>
+      <tbody id="gaitMetrics"></tbody>
+    </table>
     <h2>摆尾与眨眼</h2>
     <p>
       从推鼠标片段的 94 帧中单独提取尾尖和虹膜。<span id="idleSummary"></span
@@ -471,6 +488,42 @@
       ])
         row.insertCell().textContent = x
     }
+    const handover = data.handover
+    const phases = {
+      seated: '旧猫坐定',
+      enter: '新猫进场',
+      rise: '起身靠近',
+      brace: '碰头拱背',
+      pivot: '松开转身',
+      exit: '旧猫退场',
+      arrive: '新猫走向键盘',
+      sit: '转正坐下',
+      rest: '恢复待机'
+    }
+    for (const [phase, sample] of Object.entries(handover.current.phases)) {
+      const row = el('#gaitMetrics').insertRow()
+      row.insertCell().append(
+        btn(phases[phase], null, () => {
+          select('handover')
+          show(handover.frames.findIndex((f) => f.handover.phase === phase))
+        })
+      )
+      row.insertCell().textContent = sample.frames
+      row.insertCell().textContent = [
+        handover.previous?.phases?.[phase],
+        sample
+      ]
+        .filter(Boolean)
+        .map((p) => (p.footIoU * 100).toFixed(1) + '%')
+        .join(' → ')
+    }
+    el('#backSummary').textContent =
+      '对峙帧的平均背线偏差为 ' +
+      [handover.previous?.phases?.brace, handover.current.phases.brace]
+        .filter(Boolean)
+        .map((p) => p.meanBackErrorPx + ' px')
+        .join(' → ') +
+      '。'
     const strikeInfo = el('#strikeInfo')
     const strikeRows = data.typing.current.strikes
     const tipFrames = Object.fromEntries(

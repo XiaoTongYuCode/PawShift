@@ -23,6 +23,7 @@ const root = path.resolve(__dirname, '..')
 const { measure, keyboardBounds } = require('./silhouette.cjs')
 const { compareMotion } = require('./motion-study.cjs')
 const { createReplay, typingEvents } = require('./comparison-input.cjs')
+const { handoverDetail, handoverSummary } = require('./handover-study.cjs')
 const { landmarks, landmarkSummary } = require('./landmarks.cjs')
 const { pathToFileURL } = require('node:url')
 const clips = [
@@ -61,7 +62,11 @@ async function main() {
         ';globalThis.PawLandmarks=' +
         landmarks.toString() +
         ';globalThis.PawLandmarkSummary=' +
-        landmarkSummary.toString()
+        landmarkSummary.toString() +
+        ';globalThis.PawHandoverDetail=' +
+        handoverDetail.toString() +
+        ';globalThis.PawHandoverSummary=' +
+        handoverSummary.toString()
     })
     for (const name of ['skins', 'illustration', 'rig', 'keyboard', 'scene'])
       await page.addScriptTag({ path: path.join(root, 'ui', name + '.js') })

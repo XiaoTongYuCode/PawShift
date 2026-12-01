@@ -3,7 +3,7 @@
     cinder: {
       pattern: 'solid',
       tufts: false,
-      build: 1,
+      build: 0.96,
       en: 'Cinder',
       zh: '墨团',
       breed: ['Black cat', '黑猫'],
@@ -13,7 +13,7 @@
       bib: '#302e30',
       ear: '#cf9e9c',
       eye: '#ffed89',
-      nose: '#c68482'
+      nose: '#171419'
     },
     miso: {
       pattern: 'point',

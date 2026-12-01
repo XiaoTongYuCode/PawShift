@@ -192,6 +192,16 @@ async function main() {
         }
         return { gold, eyeY: eyeY / eyes }
       }
+      const pivot = PawRig.handover(6.12, center).outgoing
+      const headLeadsTurn = pivot.turnHead > 0.65 && pivot.yaw < 0
+      capsScene.input({ type: 'gaze', x: -0.65, y: 0.42 }, 500)
+      capsScene.change('cinder', 600)
+      capsScene.paint(600)
+      const switchPreservesInput = capsScene.caps && capsScene.gaze[0] === -0.65
+      capsScene.paint(11000)
+      capsScene.configure({ exchange: false, cat: 'miso' }, 11100)
+      capsScene.clear()
+      capsScene.setCaps(true, 0, true)
       const initiallyOn = capsFrame(1000)
       capsScene.input({ type: 'caps', caps: false }, 1100)
       const duringOff = capsFrame(1200)
@@ -218,6 +228,8 @@ async function main() {
       capsScene.observer.disconnect()
       return {
         capsVisual,
+        headLeadsTurn,
+        switchPreservesInput,
         buttonFeedback,
         capsOn,
         capsOff,
@@ -238,6 +250,7 @@ async function main() {
       }
     })
     console.log(JSON.stringify(metrics, null, 2))
+    assert.ok(metrics.headLeadsTurn && metrics.switchPreservesInput)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)
     assert.ok(cv.off === 0 && cv.private === 0 && cv.onMid > 0)
