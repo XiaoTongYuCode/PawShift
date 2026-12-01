@@ -1,5 +1,5 @@
 // Runs in Chromium. Decode every GIF frame with its actual display time.
-async function compareMotion({ encoded, times, name }) {
+async function compareMotion({ encoded, times, name, includeSprites }) {
   const source = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))
   const decoder = new ImageDecoder({ data: source, type: 'image/gif' })
   const pet = document.querySelector('canvas')
@@ -22,6 +22,8 @@ async function compareMotion({ encoded, times, name }) {
   }
   const rgb = (c) => c.getImageData(0, 0, c.canvas.width, c.canvas.height)
   const replica = make(pet.clientWidth, pet.clientHeight)
+  const sprites = []
+  let sheet
   let art,
     aligned,
     baseline,
@@ -104,6 +106,16 @@ async function compareMotion({ encoded, times, name }) {
         replica.canvas.width * scale,
         replica.canvas.height * scale
       )
+      if (includeSprites) {
+        const slot = i % 8
+        if (!slot)
+          sheet = make(w * 2, art.canvas.height * Math.min(8, times.length - i))
+        const top = slot * art.canvas.height
+        sheet.drawImage(art.canvas, 0, top)
+        sheet.drawImage(aligned.canvas, w, top)
+        if (slot === 7 || i === times.length - 1)
+          sprites.push(sheet.canvas.toDataURL('image/png'))
+      }
       // The published clip has side margins. Keep the same aperture for both cats.
       const top = original.top - Math.round(original.width * 0.015),
         margin = Math.round(w * 0.023)
@@ -137,6 +149,9 @@ async function compareMotion({ encoded, times, name }) {
           KeyK: 0.394,
           Space: 0.573
         }
+        // Top of each visible key face, measured from the bottom case edge.
+        const surface = (code) =>
+          code === 'Space' ? 58 / 303 : code === 'KeyC' ? 51 / 303 : 42 / 303
         const index =
           name === 'typing'
             ? PawTypingEvents.findLastIndex(([start]) => start <= t)
@@ -144,7 +159,7 @@ async function compareMotion({ encoded, times, name }) {
         const event = PawTypingEvents[index]
         const code = event && t < event[0] + 0.196 ? event[1] : null
         const pair = [pixels, replicaPixels].map((p) =>
-          PawLandmarks(p, w, original, columns[code])
+          PawLandmarks(p, w, original, columns[code], surface(code))
         )
         detail.tail = pair.map((p) => p.tail)
         if (code)
@@ -171,7 +186,8 @@ async function compareMotion({ encoded, times, name }) {
         ),
         pairedIrisFrames: distances.map((v) => v.length)
       },
-      frames
+      frames,
+      ...(includeSprites ? { sprites } : {})
     }
   } finally {
     decoder.close()

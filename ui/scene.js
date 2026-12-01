@@ -240,13 +240,15 @@
       if (!p) return base
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
-      const landing = age <= 64
-      const u = landing ? smooth(age / 64) : smooth((age - 86) / 110)
+      const landing = age <= 78
+      const u = landing ? smooth(age / 78) : smooth((age - 117) / 105)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
+      // Reach laterally just ahead of pressing down on the cap.
+      const across = landing ? smooth(age / 70) : u
       const bend = Math.sin(Math.PI * u)
       return [
-        lerp(from[0], to[0], u) - (i ? 1 : -1) * bend * (landing ? 2 : 6),
+        lerp(from[0], to[0], across) - (i ? 1 : -1) * bend * (landing ? 2 : 6),
         lerp(from[1], to[1], u) -
           bend * (this.conf.privacy ? 4 : landing ? 8 : 11)
       ]
@@ -338,11 +340,16 @@
         'M98 282 Q100 278 106 278 L416 278 Q424 278 426 284 L443 339 Q445 343 438 343 L84 343 Q78 343 80 337Z',
         '#353539'
       )
+      path(
+        c,
+        'M103 281 L419 281 Q421 281 422 285 L435 338 Q435 340 432 340 L91 340 Q88 340 89 337 L101 285Z',
+        '#b6aea4'
+      )
       c.restore()
       for (const k of keys) {
         const hit = this.paws.some((p) => p?.code === k.code && t - p.t < 132)
         const fill = hit
-          ? '#ffd081'
+          ? '#cbb394'
           : k.code === 'Escape' || k.code === 'Enter'
             ? '#dfad65'
             : '#f9f6ef'

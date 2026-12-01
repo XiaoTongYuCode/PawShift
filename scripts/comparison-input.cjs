@@ -1,17 +1,18 @@
 // Reconstruct the visible events in the public 0.2.37 demonstration. These
 // inputs are solely for the comparison tool. The desktop app reads live events.
+// First warm key face in the GIF, with one 60 Hz tick allowed for capture.
 const typingEvents = [
   [0.433, 'KeyC'],
-  [0.683, 'KeyL'],
+  [0.633, 'KeyL'],
   [0.883, 'KeyA'],
   [1.133, 'KeyC'],
-  [1.383, 'KeyK'],
+  [1.333, 'KeyK'],
   [1.583, 'Space'],
-  [1.833, 'KeyC'],
-  [2.083, 'KeyL'],
+  [1.783, 'KeyC'],
+  [2.033, 'KeyL'],
   [2.283, 'KeyA'],
-  [2.533, 'KeyC'],
-  [2.783, 'KeyK']
+  [2.483, 'KeyC'],
+  [2.733, 'KeyK']
 ]
 function createReplay(
   scene,

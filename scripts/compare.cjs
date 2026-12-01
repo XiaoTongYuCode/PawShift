@@ -5,6 +5,19 @@ const fs = require('node:fs'),
   os = require('node:os'),
   path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { values: options } = require('node:util').parseArgs({
+  options: {
+    viewer: { type: 'string' },
+    baseline: { type: 'string' },
+    references: { type: 'string' }
+  }
+})
+const hashes = {
+  typing: '73cd977325197aa170b1d933f60c0db331658a16e405786c1f29850971cf3929',
+  mouse: 'e36a363bb107e19dce02fdc60cdb4768f41a00d10d1f83b59a34538281e8364a',
+  handover: '9c46ebfed6a9029639df357ad3a1110b3bc8a68e20134c08f5c5ff381d3d5988'
+}
+const { saveReview } = require('./review.cjs')
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pawshift-compare-'))
 const root = path.resolve(__dirname, '..')
 const { measure, keyboardBounds } = require('./silhouette.cjs')
@@ -52,21 +65,35 @@ async function main() {
     })
     for (const name of ['skins', 'illustration', 'rig', 'keyboard', 'scene'])
       await page.addScriptTag({ path: path.join(root, 'ui', name + '.js') })
-    const report = {}
+    const report = {},
+      reviewClips = {}
+    const saved = options.baseline
+      ? JSON.parse(fs.readFileSync(options.baseline, 'utf8'))
+      : null
+    const previous = saved?.samples ?? saved
     for (const clip of clips) {
       const ref = path.join(dir, clip.name + '.gif')
-      execFileSync('curl', [
-        '-fsSL',
-        '--retry',
-        '2',
-        '--max-time',
-        '50',
-        '-o',
-        ref,
-        'https://raw.githubusercontent.com/Chingyim/Clack-Clack/v0.2.37/' +
-          clip.name +
-          '.gif'
-      ])
+      if (options.references)
+        fs.copyFileSync(path.join(options.references, clip.name + '.gif'), ref)
+      else
+        execFileSync('curl', [
+          '-fsSL',
+          '--retry',
+          '2',
+          '--max-time',
+          '50',
+          '-o',
+          ref,
+          'https://raw.githubusercontent.com/Chingyim/Clack-Clack/v0.2.37/' +
+            clip.name +
+            '.gif'
+        ])
+      const digest = require('node:crypto')
+        .createHash('sha256')
+        .update(fs.readFileSync(ref))
+        .digest('hex')
+      if (digest !== hashes[clip.name])
+        throw Error('Reference differs from v0.2.37: ' + clip.name)
       const source = JSON.parse(
         execFileSync('ffprobe', [
           '-v',
@@ -176,8 +203,22 @@ async function main() {
       const study = await page.evaluate(compareMotion, {
         name: clip.name,
         encoded: fs.readFileSync(ref).toString('base64'),
-        times: frames
+        times: frames,
+        includeSprites: Boolean(options.viewer)
       })
+      if (options.viewer) {
+        reviewClips[clip.name] = {
+          w: source.width,
+          h: source.height,
+          times: frames,
+          length: Number(source.duration),
+          frames: study.frames,
+          sprites: study.sprites,
+          previous: previous?.[clip.name]?.fullClip,
+          current: study.summary
+        }
+        delete study.sprites
+      }
       report[clip.name].fullClip = study.summary
       fs.writeFileSync(
         path.join(dir, clip.name + '-motion.json'),
@@ -198,6 +239,7 @@ async function main() {
       path.join(dir, 'samples.json'),
       JSON.stringify(report, null, 2)
     )
+    if (options.viewer) saveReview(path.resolve(options.viewer), reviewClips)
     console.log(JSON.stringify({ directory: dir, samples: report }, null, 2))
   } finally {
     await browser.close()

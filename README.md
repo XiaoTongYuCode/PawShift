@@ -33,11 +33,19 @@ npm run package
 node tests/smoke.cjs --packaged
 ```
 
-Windows 安装程序由 Inno Setup 6 读取 `scripts/installer.iss` 构建。Mac 本地构建使用 ad-hoc 签名。GitHub Actions 会在两个平台启动已打包的应用，检查渲染、换班、皮肤导入导出和设置恢复；Windows 还会发送 F8，验证系统事件到桌宠的完整路径。
+Windows 安装程序由 Inno Setup 6 读取 `scripts/installer.iss` 构建。Mac 本地构建使用 ad-hoc 签名。GitHub Actions 会在两个平台启动已打包的应用，检查渲染、换班、皮肤导入导出和设置恢复；Windows 还会通过系统输入发送 F8、开启再关闭 Caps Lock，验证真实事件到桌宠的完整路径。
 
 ## 动作对照
 
 参照版本为 Clack Clack 0.2.37。安装 Chrome、FFmpeg 后，可在仓库根目录运行 `npm run compare`，生成敲键、推鼠标、换班三组上下画面对照。终端输出本轮临时目录。上排是官方演示的采样帧，下排是 PawShift 实际渲染的帧。原版演示只保存在该次比较的系统临时目录。
+
+需要查看全部 407 帧时，运行以下命令生成单文件离线对照页。它支持原速或慢速回放、逐帧定位、放大脸部和爪子、标出触键位置，以及播放由当前版本绘制的 Caps Lock 演示。
+
+```sh
+npm run compare -- --viewer ./review.html
+```
+
+可用 `--references <上次比较的临时目录>` 复用固定版本的三段 GIF，程序会先校验各文件的 SHA-256。传入 `--baseline <上轮的 samples.json>` 可以在表中显示两次结果。用相同输入回放对比版本。
 
 [观察记录与验证范围](docs/behavior.md) · [参照项目](https://github.com/Chingyim/Clack-Clack)
 

@@ -82,7 +82,7 @@ async function main() {
         for (const k of PawKeys.layout(layout)) {
           for (let i = 0; i < 2; i++) {
             s.input({ type: 'key', code: k.code }, t)
-            const contact = s.pawAt(s.lastPaw, t + 72)
+            const contact = s.pawAt(s.lastPaw, t + 95)
             maxError = Math.max(
               maxError,
               Math.hypot(
@@ -90,6 +90,16 @@ async function main() {
                 base + contact[1] - (k.y + k.h / 2)
               )
             )
+            const heldContact = s.pawAt(s.lastPaw, t + 116)
+            if (
+              Math.hypot(
+                heldContact[0] - contact[0],
+                heldContact[1] - contact[1]
+              ) > 0.05
+            )
+              throw Error(
+                'Paw lifted before the key contact completed: ' + k.code
+              )
             if (
               s.lastPaw !==
               (k.code === 'Space' || k.x + k.w / 2 >= 303.5 ? 1 : 0)
