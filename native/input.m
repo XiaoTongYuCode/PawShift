@@ -1,5 +1,6 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include <node_api.h>
+#include <IOKit/hidsystem/IOLLEvent.h>
 #import <AppKit/AppKit.h>
 
 /* The listen-only tap lives on Electron's main run loop. Only physical key
@@ -8,8 +9,34 @@ static CFMachPortRef tap;
 static CFRunLoopSourceRef source;
 static napi_env env;
 static napi_ref listener;
+// flagsChanged describes the transition in this event. The current hardware
+// state can already differ when queued events arrive at the main run loop.
+static CGEventFlags heldModifierSides;
+static bool modifier_down(CGKeyCode code, CGEventFlags flags) {
+    static const struct {
+        CGKeyCode left, right;
+        CGEventFlags family, leftBit, rightBit;
+    } pairs[] = {
+        {56, 60, kCGEventFlagMaskShift, NX_DEVICELSHIFTKEYMASK, NX_DEVICERSHIFTKEYMASK},
+        {59, 62, kCGEventFlagMaskControl, NX_DEVICELCTLKEYMASK, NX_DEVICERCTLKEYMASK},
+        {58, 61, kCGEventFlagMaskAlternate, NX_DEVICELALTKEYMASK, NX_DEVICERALTKEYMASK},
+        {55, 54, kCGEventFlagMaskCommand, NX_DEVICELCMDKEYMASK, NX_DEVICERCMDKEYMASK}
+    };
+    if (code == 63) return (flags & kCGEventFlagMaskSecondaryFn) != 0;
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        if (code != pairs[i].left && code != pairs[i].right) continue;
+        CGEventFlags sides = pairs[i].leftBit | pairs[i].rightBit;
+        CGEventFlags side = code == pairs[i].left ? pairs[i].leftBit : pairs[i].rightBit;
+        if (!(flags & pairs[i].family)) heldModifierSides &= ~sides;
+        else if (flags & sides) heldModifierSides = (heldModifierSides & ~sides) | (flags & sides);
+        else heldModifierSides ^= side; // Some input sources send only the family flag.
+        return (heldModifierSides & side) != 0;
+    }
+    return CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState, code);
+}
 static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef event, void *info) {
     if (type == kCGEventTapDisabledByTimeout || type == kCGEventTapDisabledByUserInput) {
+        heldModifierSides = 0;
         if (tap) CGEventTapEnable(tap, true);
         return event;
     }
@@ -23,7 +50,7 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
             kind=6; a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode); break;
         case kCGEventFlagsChanged:
             a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode);
-            kind=(a == 57 || CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState,(CGKeyCode)a)) ? 1 : 6; break;
+            kind=(a == 57 || modifier_down((CGKeyCode)a, CGEventGetFlags(event))) ? 1 : 6; break;
         case kCGEventMouseMoved: case kCGEventLeftMouseDragged: case kCGEventRightMouseDragged: case kCGEventOtherMouseDragged:
             kind=2; a=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaX);
             b=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaY); break;
@@ -46,6 +73,7 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
     return event;
 }
 static void tear_down(void) {
+    heldModifierSides = 0;
     if (tap) {
         CGEventTapEnable(tap,false);
         CFRunLoopRemoveSource(CFRunLoopGetMain(),source,kCFRunLoopCommonModes);
