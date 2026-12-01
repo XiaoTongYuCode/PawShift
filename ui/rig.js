@@ -145,8 +145,8 @@
     if (rounded > 0) {
       // At the mouse the wrist narrows and ends in a vertical half-circle.
       // Keep its lowest point on the shell while the elbow changes angle.
-      const depth = r * (1 + 0.12 * reaching)
-      const equator = ey - mix(4, depth - 5.6, reaching)
+      const depth = r * (1 + 0.04 * reaching)
+      const equator = ey - mix(4, depth - 4.35, reaching)
       const lowerControl = mix(ey + 11, equator + (4 / 3) * depth, reaching)
       const left = mix(ex + nx * r, ex - r, rounded)
       const right = mix(ex - nx * r, ex + r, rounded)
@@ -609,7 +609,9 @@
     const bodyNeckY = folding ? neckY - stand * 79 : neckY
     const bodyWidth = folding ? build * 83 : breadth
     const left = Math.min(bodyHipX - bodyWidth, bodyNeckX - bodyWidth * 0.62),
-      right = Math.max(bodyHipX + bodyWidth, bodyNeckX + bodyWidth * 0.62)
+      right =
+        Math.max(bodyHipX + bodyWidth, bodyNeckX + bodyWidth * 0.62) -
+        8 * reach * (1 - stand)
     const bottom = bodyHipY + mix(25 - typing * 1.5, 20, folding ? 0 : stand),
       top = Math.min(bodyNeckY - 14, bodyHipY - 30 - arch * 34)
     const faceDir = yaw < 0 ? -1 : 1,
@@ -619,6 +621,15 @@
     // Preserve the order of the front, belly, rump and back landmarks throughout the turn.
     const rightX = faceDir > 0 ? right : left,
       leftX = faceDir > 0 ? left : right
+    // When an arm extends to the mouse the shoulder follows it, while the
+    // chest curves back to the planted hind paw. Anchor the underside to
+    // the hip so the torso cannot cover the space behind the elbow.
+    const chestEdge = (offset, hipDistance) =>
+      mix(
+        rightX + faceDir * offset,
+        bodyHipX + (faceDir * hipDistance * build) / 0.96,
+        reach * (1 - stand)
+      )
     const [frontX, frontY] = feet[2 + nearIndex],
       [rearX, rearY] = feet[nearIndex]
     const fore = frontX * faceDir,
@@ -635,9 +646,9 @@
       ' ' +
       (mix(y0, y1, blendPose) + heelDy * influence)
     const d = `M${P(bodyNeckX, bodyNeckY - 40, 45, -106)}
- C${P(bodyNeckX + faceDir * 49, bodyNeckY - 40, 71, -108)} ${P(bodyNeckX + faceDir * 47, bodyNeckY - 5, 72, -70)} ${P(rightX - 3 * faceDir, bodyHipY - 43, 61, -78)}
- Q${P(rightX + faceDir * 5, bodyHipY - 5, 72 - arch * 14, -60)} ${P(rightX - 4 * faceDir, bodyHipY + 5, fore + 11, frontY - 10)}
- Q${P(rightX - 8 * faceDir, bottom - 1, fore + 20, frontY + 8)} ${P(bodyHipX + faceDir * 50, bottom + 4, fore, frontY + 8)}
+ C${P(bodyNeckX + faceDir * 49, bodyNeckY - 40, 71, -108)} ${P(bodyNeckX + faceDir * 47, bodyNeckY - 5, 72, -70)} ${P(chestEdge(-3, 98), bodyHipY - 43, 61, -78)}
+ Q${P(chestEdge(5, 85), bodyHipY - 5, 72 - arch * 14, -60)} ${P(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)}
+ Q${P(chestEdge(-8, 60), bottom - 1, fore + 20, frontY + 8)} ${P(bodyHipX + faceDir * 50, bottom + 4, fore, frontY + 8)}
  Q${P(bodyHipX + faceDir * 39, bottom + 6, fore - 18, frontY + 8)} ${P(bodyHipX + faceDir * 25, bottom + 5, fore - 12, frontY - 5)}
  Q${P(bodyHipX + faceDir * 8, bottom + 7, 18 + arch * 12, -45)} ${P(bodyHipX, bottom + 6, 19 - arch * 3, -64 + arch * 5)}
  Q${P(bodyHipX - 22 * faceDir, bottom + 4, 2 - arch * 17, -64 - arch * 11)} ${P(bodyHipX - 35 * faceDir, bottom + 4, -18 - arch * 10, -70)}
