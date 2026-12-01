@@ -39,6 +39,9 @@
       this.lastTap = -1e4
       this.dip = 0
       this.buttons = new Set()
+      this.heldKeys = new Map()
+      this.lastActivity = -Infinity
+      this.sleepiness = 0
       this.mouse = { x: 0, y: 0, t: -1e4, button: 0, click: -1e4 }
       this.caps = Boolean(options.initialCaps)
       this.capsFrom = Number(this.caps)
@@ -80,6 +83,7 @@
       this.particles = []
       this.paws = [null, null]
       this.buttons.clear()
+      this.heldKeys.clear()
       this.mouse.t = this.mouse.click = -1e4
       this.caps = false
       this.capsFrom = 0
@@ -114,6 +118,7 @@
         return
       }
       if (cat === this.cat) return
+      this.lastActivity = now
       const previous = this.cat
       this.shift =
         this.conf.exchange && previous !== cat
@@ -127,10 +132,27 @@
       if (this.conf.paused && !demo) return
       if (e.type === 'gaze') {
         if (this.conf.privacy) return
+        if (Math.abs(this.gaze[0] - e.x) + Math.abs(this.gaze[1] - e.y) > 0.003)
+          this.lastActivity = t
         this.gaze = [e.x, e.y]
         this.wake()
         return
       }
+      if (e.type === 'demoEnd') {
+        for (const [code, held] of this.heldKeys)
+          if (held.sources.has(true)) this.releaseKey(code, t, true)
+        this.wake()
+        return
+      }
+      if (e.type === 'keyUp') {
+        if (this.heldKeys.has(e.code)) {
+          this.releaseKey(e.code, t, demo)
+          this.lastActivity = t
+          this.wake()
+        }
+        return
+      }
+      if (!e.initial) this.lastActivity = t
       if (e.type === 'caps') {
         this.setCaps(e.caps, t, e.initial === true)
         this.wake()
@@ -143,6 +165,10 @@
             ? keys.find((k) => k.code === e.code)
             : null
         this.setCaps(e.caps, t)
+        if (e.held && this.heldKeys.has(e.code)) {
+          this.heldKeys.get(e.code).sources.add(demo)
+          return
+        }
         this.lastTap = t
         const center = key ? key.x + key.w / 2 : CX
         const index = key
@@ -156,6 +182,14 @@
           y = key ? key.y + key.h / 2 : CY + 12
         const from = this.pawAt(index, t)
         this.paws[index] = { x, y, t, from, code: key?.code }
+        if (key && e.held && !this.conf.privacy)
+          this.heldKeys.set(key.code, {
+            index,
+            x,
+            y,
+            sources: new Set([demo]),
+            at: t
+          })
         if (this.conf.privacy) {
           this.paws = [
             { x: CX - 30, y: CY + 2, t },
@@ -233,6 +267,33 @@
       this.particles = this.particles.slice(-7)
       this.wake()
     }
+    releaseKey(code, t, demo) {
+      const held = this.heldKeys.get(code)
+      if (!held) return
+      if (
+        demo !== undefined &&
+        (!held.sources.delete(demo) || held.sources.size)
+      )
+        return
+      if (t - held.at > 185) this.lastTap = t
+      this.heldKeys.delete(code)
+      const p = this.paws[held.index]
+      if (p?.code !== code) return
+      p.released = t
+      const remaining = [...this.heldKeys].findLast(
+        ([, v]) => v.index === held.index
+      )
+      if (remaining) {
+        const [old, v] = remaining
+        this.paws[held.index] = {
+          x: v.x,
+          y: v.y,
+          t,
+          code: old,
+          from: this.pawAt(held.index, t)
+        }
+      }
+    }
     pawAt(i, t) {
       const lift = this.conf.privacy ? 0 : this.dip
       const base = [(i ? 1 : -1) * (30 - lift * 6), -3 - lift * 87],
@@ -241,7 +302,10 @@
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
       const landing = age <= 78
-      const u = landing ? smooth(age / 78) : smooth((age - 117) / 105)
+      const releaseAt = this.heldKeys.has(p.code)
+        ? Infinity
+        : Math.max(p.t + 117, p.released ?? -Infinity)
+      const u = landing ? smooth(age / 78) : smooth((t - releaseAt) / 105)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
       // Reach laterally just ahead of pressing down on the cap.
@@ -254,7 +318,11 @@
       ]
     }
     setVisible(value) {
-      if (!value) this.buttons.clear()
+      if (!value) {
+        this.buttons.clear()
+        for (const code of this.heldKeys.keys())
+          this.releaseKey(code, performance.now())
+      }
       this.visible = value
       clearTimeout(this.sleep)
       cancelAnimationFrame(this.frame)
@@ -347,7 +415,9 @@
       )
       c.restore()
       for (const k of keys) {
-        const hit = this.paws.some((p) => p?.code === k.code && t - p.t < 132)
+        const hit =
+          this.heldKeys.has(k.code) ||
+          this.paws.some((p) => p?.code === k.code && t - p.t < 132)
         const fill = hit
           ? '#cbb394'
           : k.code === 'Escape' || k.code === 'Enter'
@@ -454,21 +524,34 @@
           pressed(4 + i) ? '#e59460' : '#b8b0a6'
         )
       c.restore()
+      const quietFor = t - Math.max(this.started, this.lastActivity)
+      const sleeping =
+        quietFor >= 25000 &&
+        !this.shift &&
+        !this.heldKeys.size &&
+        !this.buttons.size
+      this.sleepiness = lerp(
+        this.sleepiness,
+        Number(sleeping),
+        1 - Math.exp(-dt / (sleeping ? 10 : 42))
+      )
       const blink = this.conf.reducedMotion
         ? 1
         : eyelids((t - this.started) / 1000)
       const strikeAge = t - this.lastTap
-      const ready = 1 - smooth((strikeAge - 450) / 565)
+      const ready = this.heldKeys.size ? 1 : 1 - smooth((strikeAge - 450) / 565)
       this.dip = lerp(
         this.dip,
         ready,
         1 - Math.exp(-dt / (ready > this.dip ? 112 : 105))
       )
-      this.keyAim = lerp(
-        this.keyAim,
-        this.keyDirection * (1 - smooth((strikeAge - 95) / 320)),
-        1 - Math.exp(-dt / 94)
-      )
+      let keyFocus = this.keyDirection * (1 - smooth((strikeAge - 95) / 320))
+      if (this.heldKeys.size) {
+        let total = 0
+        for (const key of this.heldKeys.values()) total += (key.x - CX) / 143
+        keyFocus = clamp(total / this.heldKeys.size, -1, 1)
+      }
+      this.keyAim = lerp(this.keyAim, keyFocus, 1 - Math.exp(-dt / 94))
       const paws = [this.pawAt(0, t), this.pawAt(1, t)]
       paws[0] = [
         lerp(paws[0][0], mx - CX, reach),
@@ -489,7 +572,8 @@
           lerp(this.aim[1], 0.82, this.dip)
         ],
         paws,
-        blink: lerp(blink, 1, this.dip),
+        blink: lerp(lerp(blink, 1, this.dip), 0, this.sleepiness),
+        sleeping: this.sleepiness,
         capsAlpha: this.capsOpacity(t),
         capsLift: this.conf.reducedMotion
           ? 0
@@ -531,6 +615,7 @@
                 lerp(i ? 30 : -30, x, atRest),
                 lerp(-3, y, atRest)
               ]),
+              sleeping: rest.sleeping * atRest,
               blink: lerp(q.arch > 0.4 ? 1 : blink, rest.blink, atRest),
               look: [
                 lerp(q.yaw * 0.75, rest.look[0], atRest),

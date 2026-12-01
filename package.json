@@ -1,7 +1,7 @@
 {
   "name": "pawshift",
   "productName": "PawShift",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "An illustrated keyboard and mouse companion",
   "main": "desktop/main.cjs",

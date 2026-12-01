@@ -3,8 +3,7 @@ let state,
   scene,
   tab = 'cat',
   lang = 'en',
-  rendered = '',
-  timers = []
+  rendered = ''
 const tx = (zh, en) => (lang === 'zh' ? zh : en)
 function node(tag, props = {}) {
   const el = document.createElement(tag)
@@ -108,6 +107,8 @@ function render(s) {
   $('catname').textContent = cat[lang]
   $('breed').textContent = cat.breed[lang === 'zh' ? 1 : 0]
   $('typeDemo').textContent = tx('试敲键盘', 'Try typing')
+  $('holdDemo').textContent = tx('组合长按', 'Hold keys')
+  $('pettingDemo').textContent = tx('摸摸脑袋', 'Pet the cat')
   $('mouseDemo').textContent = tx('试推鼠标', 'Try mouse')
   const status = s.quiet
     ? tx('全屏时已收起', 'Hidden for fullscreen')
@@ -236,47 +237,31 @@ function render(s) {
     )
   }
 }
-function demo(type) {
-  timers.forEach(clearTimeout)
-  timers = []
-  const seq =
-    type === 'key'
-      ? [
-          'KeyP',
-          'KeyA',
-          'KeyW',
-          'Space',
-          'KeyS',
-          'KeyH',
-          'KeyI',
-          'KeyF',
-          'KeyT'
-        ].map((code) => ({ type: 'key', code }))
-      : [
-          { type: 'move', x: -18, y: -6 },
-          { type: 'move', x: 14, y: 9 },
-          { type: 'button', button: 1 },
-          { type: 'move', x: -20, y: 8 },
-          { type: 'button', button: 4 }
-        ]
-  for (const [i, e] of seq.entries())
-    timers.push(
-      setTimeout(() => {
-        scene.input(e, performance.now(), true)
-      }, i * 135)
-    )
-  desk.act(type === 'key' ? 'demoKey' : 'demoMouse')
-}
-$('typeDemo').onclick = () => demo('key')
-$('mouseDemo').onclick = () => demo('mouse')
+$('typeDemo').onclick = () => desk.act('demoKey')
+$('mouseDemo').onclick = () => desk.act('demoMouse')
+$('holdDemo').onclick = () => desk.act('demoHold')
+$('pettingDemo').onclick = () => desk.act('demoPetting')
 window.addEventListener('keydown', (e) => {
   if (!e.repeat && e.target === document.body && !state?.active)
     scene?.input(
-      { type: 'key', code: e.code, caps: e.getModifierState('CapsLock') },
+      {
+        type: 'key',
+        code: e.code,
+        held: e.code !== 'CapsLock',
+        caps: e.getModifierState('CapsLock')
+      },
       performance.now(),
       true
     )
 })
+window.addEventListener('keyup', (e) => {
+  if (!state?.active)
+    scene?.input({ type: 'keyUp', code: e.code }, performance.now(), true)
+})
+window.addEventListener('blur', () =>
+  scene?.input({ type: 'demoEnd' }, performance.now(), true)
+)
+desk.on('demo', (e) => scene?.input(e, performance.now(), true))
 desk.on('state', render)
 desk.on('gesture', (e) => scene?.input(e))
 desk.state().then(render)

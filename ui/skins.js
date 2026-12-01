@@ -12,7 +12,7 @@
       light: '#1a171b',
       bib: '#302e30',
       ear: '#cf9e9c',
-      eye: '#ffed89',
+      eye: '#e5f672',
       nose: '#171419'
     },
     miso: {

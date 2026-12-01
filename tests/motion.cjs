@@ -192,6 +192,36 @@ async function main() {
         }
         return { gold, eyeY: eyeY / eyes }
       }
+      const extra = new PawScene(el, {
+        cat: 'cinder',
+        sync: true,
+        framing: 'desktop'
+      })
+      extra.setVisible(false)
+      extra.started = 0
+      for (let ms = 24800; ms < 25400; ms += 16) extra.paint(ms)
+      const longIdle = extra.sleepiness
+      const codes = ['ShiftLeft', 'KeyA', 'KeyL']
+      for (const code of codes)
+        extra.input({ type: 'key', code, held: true }, 25600)
+      for (let ms = 25600; ms < 29500; ms += 16) extra.paint(ms)
+      const wakeAfterInput = extra.sleepiness
+      const heldAtContact = [0, 1].every(
+        (i) =>
+          Math.hypot(
+            extra.pawAt(i, 29500)[0] - (extra.paws[i].x - center),
+            extra.pawAt(i, 29500)[1] - (extra.paws[i].y - base)
+          ) < 0.01
+      )
+      extra.input({ type: 'keyUp', code: 'KeyA' }, 29501)
+      const restoredModifier =
+        extra.paws[1].code === 'ShiftLeft' && extra.heldKeys.size === 2
+      extra.input({ type: 'key', code: 'KeyL', held: true }, 29520, true)
+      extra.input({ type: 'demoEnd' }, 29550, true)
+      const physicalHoldSurvives = extra.heldKeys.has('KeyL')
+      for (const code of codes) extra.input({ type: 'keyUp', code }, 29600)
+      const keysReleased = extra.heldKeys.size === 0
+      extra.observer.disconnect()
       const pivot = PawRig.handover(6.12, center).outgoing
       const headLeadsTurn = pivot.turnHead > 0.65 && pivot.yaw < 0
       capsScene.input({ type: 'gaze', x: -0.65, y: 0.42 }, 500)
@@ -228,6 +258,12 @@ async function main() {
       capsScene.observer.disconnect()
       return {
         capsVisual,
+        longIdle,
+        wakeAfterInput,
+        heldAtContact,
+        restoredModifier,
+        physicalHoldSurvives,
+        keysReleased,
         headLeadsTurn,
         switchPreservesInput,
         buttonFeedback,
@@ -250,6 +286,13 @@ async function main() {
       }
     })
     console.log(JSON.stringify(metrics, null, 2))
+    assert.ok(metrics.longIdle > 0.98 && metrics.wakeAfterInput < 0.01)
+    assert.ok(
+      metrics.heldAtContact &&
+        metrics.restoredModifier &&
+        metrics.physicalHoldSurvives &&
+        metrics.keysReleased
+    )
     assert.ok(metrics.headLeadsTurn && metrics.switchPreservesInput)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)

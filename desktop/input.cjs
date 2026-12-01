@@ -72,8 +72,17 @@ function createInput(emit, current) {
     emit(
       current().privacy
         ? { type: 'tap' }
-        : { type: 'key', code: code || 'Other', caps }
+        : {
+            type: 'key',
+            code: code || 'Other',
+            held: Boolean(code && code !== 'CapsLock'),
+            caps
+          }
     )
+  }
+  function releaseKey(code) {
+    if (code && code !== 'CapsLock' && !current().privacy)
+      emit({ type: 'keyUp', code })
   }
   function mouse(button) {
     emit(
@@ -105,6 +114,7 @@ function createInput(emit, current) {
           emit({ type: 'caps', caps: flag })
         caps = flag
         if (kind === 1) key(macKeys[a])
+        if (kind === 6) releaseKey(macKeys[a])
         if (kind === 2) move(a, b)
         if (kind === 3) mouse(a)
         if (kind === 5) release(a)
@@ -140,7 +150,9 @@ function createInput(emit, current) {
         if (c === 'CapsLock') caps = !caps
         key(c)
       })
-      hook.on('keyup', (e) => held.delete(e.keycode))
+      hook.on('keyup', (e) => {
+        if (held.delete(e.keycode)) releaseKey(codes.get(e.keycode))
+      })
       hook.on('mousemove', (e) => {
         if (prev) move(e.x - prev.x, e.y - prev.y)
         prev = { x: e.x, y: e.y }

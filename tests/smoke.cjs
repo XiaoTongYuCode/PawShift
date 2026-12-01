@@ -82,7 +82,11 @@ async function main() {
     await pet.waitForFunction(() =>
       pet.particles.some((p) => p.label === 'P' || p.label === 'A')
     )
+    await studio.getByRole('button', { name: '组合长按' }).click()
+    await pet.waitForFunction(() => pet.heldKeys.size === 3)
+    await studio.waitForFunction(() => scene.heldKeys.size === 3)
     await studio.getByRole('button', { name: '试推鼠标' }).click()
+    await pet.waitForFunction(() => pet.heldKeys.size === 0)
     await pet.waitForFunction(() => performance.now() - pet.mouse.t < 300)
     // The dialog is replaced only in this process. The normal import/export
     // handlers still read, validate, save and render the real JSON file.
@@ -145,6 +149,7 @@ async function main() {
         window.f8Seen = false
         pet.input = (e, ...args) => {
           if (e.type === 'key' && e.code === 'F8') window.f8Seen = true
+          if (e.type === 'keyUp' && e.code === 'F8') window.f8Released = true
           return previous(e, ...args)
         }
       })
@@ -154,7 +159,14 @@ async function main() {
         "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{F8}')"
       ])
       await pet.waitForFunction(() => window.f8Seen, true, { timeout: 7000 })
-      console.log('PASS: Windows native input delivered F8 to the desktop cat.')
+      await pet.waitForFunction(
+        () => window.f8Released && !pet.heldKeys.has('F8'),
+        true,
+        { timeout: 7000 }
+      )
+      console.log(
+        'PASS: Windows native F8 down and up reached the desktop cat.'
+      )
       const { execFileSync } = require('node:child_process')
       const getCaps = () =>
         execFileSync(

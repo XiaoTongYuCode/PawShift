@@ -255,7 +255,8 @@
         bounce -
         arch * 7 +
         typing * 10 +
-        reach * (20 + propY * 0.31)
+        reach *
+          (15.5 + 4.5 * ease(((q.look?.[1] || 0) + 0.1) / 0.65) + propY * 0.31)
     const headX =
         neckX +
         yaw * (10 + arch) -
@@ -578,6 +579,23 @@
         fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
       }
     )
+    if (q.sleeping > 0.03) {
+      c.save()
+      // The small letters hover just outside the cheek while the eyelids rest.
+      c.fillStyle = '#719176'
+      c.font = 'bold 10px Georgia, serif'
+      c.textAlign = 'center'
+      for (let i = 0; i < 2; i++) {
+        const cycle = q.t * 2.1 + i * 1.4
+        c.globalAlpha = q.sleeping * (0.55 + 0.19 * Math.sin(cycle))
+        c.fillText(
+          'z',
+          64 + i * 13 + Math.sin(cycle) * 2,
+          12 - i * 15 + Math.cos(cycle) * 3
+        )
+      }
+      c.restore()
+    }
     if (q.capsAlpha > 0.001) {
       c.globalAlpha *= q.capsAlpha
       c.shadowColor = '#f5d36f'

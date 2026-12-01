@@ -288,38 +288,24 @@ function run() {
       }, 16)
     }
   }
+  function demoEvent(e) {
+    send(pet, 'demo', e)
+    send(panel, 'demo', e)
+  }
   function cancelDemo() {
     for (const t of pending) clearTimeout(t)
     pending.clear()
+    demoEvent({ type: 'demoEnd' })
   }
-  function demo(mouse) {
+  function demo(kind) {
     cancelDemo()
-    const seq = mouse
-      ? [
-          { type: 'move', x: -18, y: -6 },
-          { type: 'move', x: 14, y: 9 },
-          { type: 'button', button: 1 },
-          { type: 'move', x: -20, y: 8 },
-          { type: 'button', button: 4 }
-        ]
-      : [
-          'KeyP',
-          'KeyA',
-          'KeyW',
-          'Space',
-          'KeyS',
-          'KeyH',
-          'KeyI',
-          'KeyF',
-          'KeyT'
-        ].map((code) => ({ type: 'key', code }))
-    seq.forEach((e, i) => {
-      const t = setTimeout(() => {
-        pending.delete(t)
-        send(pet, 'demo', e)
-      }, i * 135)
-      pending.add(t)
-    })
+    for (const [after, event] of require('../ui/demos.js').demoSequence(kind)) {
+      const id = setTimeout(() => {
+        pending.delete(id)
+        demoEvent(event)
+      }, after)
+      pending.add(id)
+    }
   }
   function authorize(event) {
     return [pet, panel].some(
@@ -445,10 +431,16 @@ function run() {
         setHidden(false)
         break
       case 'demoKey':
-        demo(false)
+        demo('key')
+        break
+      case 'demoHold':
+        demo('hold')
+        break
+      case 'demoPetting':
+        demo('petting')
         break
       case 'demoMouse':
-        demo(true)
+        demo('mouse')
         break
     }
   })

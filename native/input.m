@@ -19,10 +19,11 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
         case kCGEventKeyDown:
             if (CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat)) return event;
             kind=1; a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode); break;
+        case kCGEventKeyUp:
+            kind=6; a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode); break;
         case kCGEventFlagsChanged:
             a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode);
-            if (a != 57 && !CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState,(CGKeyCode)a)) return event;
-            kind=1; break;
+            kind=(a == 57 || CGEventSourceKeyState(kCGEventSourceStateCombinedSessionState,(CGKeyCode)a)) ? 1 : 6; break;
         case kCGEventMouseMoved: case kCGEventLeftMouseDragged: case kCGEventRightMouseDragged: case kCGEventOtherMouseDragged:
             kind=2; a=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaX);
             b=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaY); break;
@@ -61,7 +62,7 @@ static napi_value start(napi_env e,napi_callback_info i) {
     napi_value fn; size_t argc=1; napi_get_cb_info(e,i,&argc,&fn,NULL,NULL);
     napi_valuetype t; if (argc!=1 || napi_typeof(e,fn,&t)!=napi_ok || t!=napi_function) return boolean(e,false);
     tear_down();
-    CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventLeftMouseUp,kCGEventRightMouseUp,kCGEventOtherMouseUp,kCGEventScrollWheel};
+    CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventKeyUp,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventLeftMouseUp,kCGEventRightMouseUp,kCGEventOtherMouseUp,kCGEventScrollWheel};
     for (size_t j=0;j<sizeof(events)/sizeof(*events);j++) mask|=CGEventMaskBit(events[j]);
     tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,mask,on_event,NULL);
     if (!tap) return boolean(e,false);
