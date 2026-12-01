@@ -140,7 +140,6 @@ async function main() {
         })
         s.setVisible(false)
         s.started = 1000
-        if (name === 'handover') s.change('miso', 1000)
         const advance = PawCreateReplay(s, name)
         let j = 0
         for (let tick = 0; j < times.length; tick++) {

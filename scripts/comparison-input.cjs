@@ -72,6 +72,8 @@ function createReplay(
     while (tick / 60 <= time + 1e-7) {
       const seconds = tick / 60,
         at = origin + seconds * 1000
+      // The breed selection in the recording follows about 360 ms of pre-roll.
+      if (name === 'handover' && tick === 22) scene.change('miso', at)
       if (name === 'typing') {
         while (nextKey < keys.length && keys[nextKey][0] <= seconds) {
           const [stamp, code] = keys[nextKey++]

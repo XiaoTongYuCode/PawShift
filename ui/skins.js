@@ -37,13 +37,13 @@
       en: 'Maple',
       zh: '糖枫',
       breed: ['Tabby', '橘白虎斑'],
-      fur: '#d79b57',
-      shadow: '#aa6a37',
-      light: '#e0a665',
-      bib: '#fff2dd',
-      ear: '#db9e8d',
-      eye: '#c6c779',
-      nose: '#b57571'
+      fur: '#d79754',
+      shadow: '#aa632f',
+      light: '#efc394',
+      bib: '#fff4df',
+      ear: '#e9ac83',
+      eye: '#b7be73',
+      nose: '#bd8068'
     },
     atlas: {
       pattern: 'tabby',

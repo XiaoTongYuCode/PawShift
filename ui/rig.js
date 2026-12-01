@@ -14,6 +14,10 @@
     const headTurn = phase(time, 5.93, 6.15)
     const lookOver = phase(time, 1.26, 1.96) * 0.47
     const exit = phase(time, 6.43, 8.42)
+    // After the first step the departing cat crosses the stage at walking speed.
+    const walking = Math.max(0, time - 6.42)
+    const travel =
+      234 * (walking < 0.2 ? (walking * walking) / 0.4 : walking - 0.1)
     const arrive = phase(time, 8.55, 9.64)
     const sit = phase(time, 9.58, 10.07)
     const left = center - 164,
@@ -24,7 +28,7 @@
       sit * 8
     return {
       outgoing: {
-        x: mix(mix(center, right - turn * 9, rise), 900, exit),
+        x: mix(center, right - turn * 9, rise) + travel,
         stand: rise,
         pivot: 4 * turn * (1 - turn),
         neckDip:
@@ -64,7 +68,7 @@
     c.restore()
   }
   function coat(c, p, top, bottom) {
-    if (p.pattern === 'point' || p.pattern === 'solid') return p.fur
+    if (p.pattern !== 'tuxedo') return p.fur
     const g = c.createLinearGradient(-45, top, 43, bottom)
     g.addColorStop(0, p.light)
     g.addColorStop(0.38, p.fur)
@@ -85,6 +89,30 @@
       )
     )
     return 'rgb(' + rgb.join(',') + ')'
+  }
+  // The rings lie across the limb. Rotating the local cross-section with
+  // the wrist keeps their width and the cuff boundary continuous on contact.
+  function tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, far) {
+    const wristX = mix(ex, ex + 0.68 * (sx - ex) - direction * 8.5, curl)
+    const wristY = ey + curl * 11
+    const angle =
+      Math.atan2(wristX - sx, wristY - sy) * (1 - stand) * (1 - curl)
+    const length = Math.max(8, Math.hypot(wristX - sx, wristY - sy))
+    const band = blend(p.fur, p.shadow, far ? 0.75 : 0.54)
+    c.save()
+    c.translate(wristX, wristY)
+    c.rotate(-angle)
+    c.fillStyle = band
+    for (const [f, offset] of [
+      [0.66, 33],
+      [0.45, 21]
+    ]) {
+      const y = -mix(length * f, offset, stand)
+      c.fillRect(-70, y - 2, 140, mix(Math.max(2.5, length * 0.063), 4, stand))
+    }
+    c.fillStyle = far ? blend(p.bib, p.shadow, 0.16) : p.bib
+    c.fillRect(-70, -mix(length * 0.22, 5, stand), 140, 160)
+    c.restore()
   }
   function limb(
     c,
@@ -173,7 +201,17 @@
           : skin
       ]
     ])
-    path(c, d, fill)
+    path(
+      c,
+      d,
+      p.pattern === 'tabby'
+        ? gradient(c, sx, sy, ex, ey, [
+            [0, stand > 0.85 ? skin : transparent(skin)],
+            [0.18, blend(p.fur, p.shadow, far ? 0.51 : 0)],
+            [1, blend(p.fur, p.shadow, far ? 0.51 : 0)]
+          ])
+        : fill
+    )
     const contour = d.slice(0, -1),
       edge =
         p.pattern === 'solid'
@@ -192,18 +230,10 @@
       p.pattern === 'solid' ? 1.25 + (1 - stand) * 0.65 : 1.25
     )
     clipped(c, d, () => {
-      if (!far && p.pattern === 'tabby')
-        for (const f of [0.45, 0.64]) {
-          const x = mix(sx, ex, f),
-            y = mix(sy, ey, f)
-          path(
-            c,
-            `M${x + nx * 21} ${y + ny * 21} Q${x} ${y + 5} ${x - nx * 12} ${y - ny * 12}`,
-            null,
-            p.shadow,
-            4
-          )
-        }
+      if (p.pattern === 'tabby') {
+        tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, far)
+        return
+      }
       const sock =
         p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
       if (!far && p.pattern === 'point') {
@@ -250,7 +280,9 @@
       const pad = far
         ? p.pattern === 'point'
           ? blend(p.shadow, p.fur, 0.16)
-          : blend(p.fur, p.shadow, 0.2)
+          : p.pattern === 'tabby'
+            ? blend(p.bib, p.shadow, 0.16)
+            : blend(p.fur, p.shadow, 0.2)
         : foot
       PawArt.round(
         c,
@@ -267,7 +299,17 @@
       )
       c.restore()
     }
-    if (p.pattern === 'point') {
+    if (p.pattern === 'point' || p.pattern === 'tabby') {
+      c.save()
+      if (p.pattern === 'tabby' && stand > 0.55 && far) {
+        c.beginPath()
+        c.rect(-400, -520, 800, 520 + ey - 3)
+        c.clip()
+      }
+      const outline =
+        p.pattern === 'tabby'
+          ? blend(p.shadow, '#473d39', 0.39)
+          : pointTone(p, 0.97)
       path(
         c,
         contour,
@@ -275,11 +317,12 @@
         gradient(c, 0, sy, 0, ey, [
           [0, 'rgba(0,0,0,0)'],
           [0.18, 'rgba(0,0,0,0)'],
-          [0.66, pointTone(p, 0.63)],
-          [1, pointTone(p, 0.97)]
+          [0.66, p.pattern === 'point' ? pointTone(p, 0.63) : outline],
+          [1, outline]
         ]),
         1.3
       )
+      c.restore()
     }
     if (!far && p.tufts) {
       path(
@@ -397,13 +440,45 @@
     )
     if (p.pattern === 'tabby') {
       c.save()
-      const curve = new Path2D(tail)
-      c.strokeStyle = p.shadow
+      // Split the tail's own Bézier at each marking. The tip and rings
+      // follow the same moving control points as its outline.
+      const pts = [
+        [tx, ty],
+        [t1x, t1y],
+        [t2x, t2y],
+        [endX, endY]
+      ]
+      const at = (t) =>
+        [0, 1].map((i) => {
+          const a = mix(pts[0][i], pts[1][i], t)
+          const b = mix(pts[1][i], pts[2][i], t)
+          const d = mix(pts[2][i], pts[3][i], t)
+          return [mix(mix(a, b, t), mix(b, d, t), t), 3 * mix(b - a, d - b, t)]
+        })
       c.lineWidth = p.tufts ? 23 : 18
       c.lineCap = 'butt'
-      c.setLineDash([13, 19])
-      c.lineDashOffset = 6
-      c.stroke(curve)
+      for (const [a, b, color] of [
+        [0.47, 0.57, p.shadow],
+        [0.72, 0.81, p.shadow],
+        [0.86, 1, p.light]
+      ]) {
+        const u = at(a),
+          v = at(b),
+          h = (b - a) / 3
+        c.beginPath()
+        c.moveTo(u[0][0], u[1][0])
+        c.bezierCurveTo(
+          u[0][0] + h * u[0][1],
+          u[1][0] + h * u[1][1],
+          v[0][0] - h * v[0][1],
+          v[1][0] - h * v[1][1],
+          v[0][0],
+          v[1][0]
+        )
+        c.strokeStyle = color
+        c.stroke()
+      }
+      ellipse(c, endX, endY, c.lineWidth / 2, c.lineWidth / 2, p.light)
       c.restore()
     }
     const stepWeight = weight * (q.stepScale || 1)
@@ -595,7 +670,7 @@
       c.restore()
     }
     clipped(c, d, () => {
-      if (blendPose && p.pattern !== 'solid') {
+      if (blendPose && p.pattern !== 'solid' && p.pattern !== 'tabby') {
         c.save()
         c.globalAlpha *= blendPose
         const color = p.pattern === 'point' ? pointTone(p, 0.67) : p.bib
@@ -618,7 +693,7 @@
         c.restore()
       }
       const bx = neckX + yaw * 18
-      if (p.pattern !== 'solid' && p.pattern !== 'point') {
+      if (p.pattern === 'tuxedo') {
         const end = hipX + yaw * 15,
           margin = 33 * p.build
         path(
@@ -628,20 +703,87 @@
         )
       }
       if (p.pattern === 'tabby') {
-        for (const k of [-1, 1])
+        const k = faceDir
+        const throat = (x, y, u, v) => P(x, y, u + arch * 3, v + arch * 28)
+        const hx = headX,
+          hy = headY
+        // The chin moves with the face; the lower bib stays over the belly.
+        // The upper chest passes behind the raised shoulder at a mouse reach.
+        const midX = mix(hipX + neckX * 0.22, hipX - 27, reach)
+        path(
+          c,
+          `M${throat(hx - 52 * k, hy + 22, 60, -145)}
+          Q${throat(hx, hy + 13, 87, -149)} ${throat(hx + 52 * k, hy + 22, 89, -122)}
+          Q${throat(hx + 62 * k, hy + 47, 92, -97)} ${throat(hx + 27 * k + reach * 21, hy + 55, 80, -81)}
+          C${throat(midX + 5 * k + reach * 3, hy + 85, 79, -75)} ${throat(midX + 24 * k + reach * 3, bottom - 78, 73, -75)} ${throat(hipX + (38 - 27 * reach) * k, bottom + 7, 69, -74)}
+          L${throat(hipX - (31 + 5 * reach) * k, bottom + 8, 66, -77)}
+          C${throat(midX - 11 * k, bottom - 47, 60, -81)} ${throat(midX - 8 * k, hy + 88, 55, -86)} ${throat(hx - 26 * k + reach * 19, hy + 55, 60, -99)}
+          Q${throat(hx - 62 * k, hy + 48, 54, -116)} ${throat(hx - 52 * k, hy + 22, 60, -145)}Z`,
+          p.bib
+        )
+        const stripe = blend(p.fur, p.shadow, 0.53)
+        // Seen head-on the flank stripes wrap off the edge of the body.
+        // As the cat turns, their roots travel around the rump.
+        for (const k of [-1, 1]) {
           for (let i = 0; i < 3; i++) {
-            const edge = k < 0 ? left : right,
-              xx = mix(hipX, edge, mix(0.78 + i * 0.075, 1, stand)),
-              yy = hipY - mix(89 - i * 26, 24 - i * 15, stand)
+            const x =
+              mix(neckX, hipX, 0.47 + i * 0.18) + k * (58 + 8 * i) * build
+            const y = hipY - 88 + i * 25
+            const f = (dx, dy) =>
+              P(
+                x + k * dx,
+                y + dy,
+                -82 - arch * 8 - i * 3 + dx * 0.12,
+                -121 + i * 13 + dy
+              )
             path(
               c,
-              `M${xx - k * 4} ${yy} Q${xx - k * 10} ${yy + 4} ${xx - k * 24} ${yy + 1} Q${xx - k * 15} ${yy + 10} ${xx} ${yy + 10}Z`,
-              p.shadow,
-              null
+              `M${f(28, -5)} Q${f(6, 0)} ${f(-11, 2)} Q${f(-7, 10)} ${f(22, 8)}Z`,
+              stripe
             )
           }
+        }
+        for (let i = 0; i < 6; i++) {
+          const spine = -54 + i * 12.5
+          const y = -142 - arch * (16 + 8 * Math.sin((i * Math.PI) / 5))
+          const depth = 48 + 8 * Math.sin((i * Math.PI) / 5) - arch * 4
+          const f = (x, v) =>
+            P(
+              bodyNeckX + (spine + x) * 0.65,
+              top - 66 + v * 0.22,
+              spine + x,
+              y + v
+            )
+          path(
+            c,
+            `M${f(-6, -34)} L${f(6, -34)} Q${f(5, 20)} ${f(3, depth)} Q${f(-8, depth - 18)} ${f(-6, -34)}Z`,
+            stripe
+          )
+        }
+        if (blendPose > 0) {
+          // The near legs share the torso silhouette. Paint inside each leg
+          // below the belly so its markings cannot cross onto the other leg.
+          c.save()
+          c.globalAlpha *= phase(blendPose, 0.25, 0.88)
+          for (const i of [nearIndex, 2 + nearIndex]) {
+            const [fx, fy] = feet[i]
+            c.save()
+            c.beginPath()
+            c.rect(fx - 31, fy - 38, 62, 56)
+            c.clip()
+            tabbyFoot(c, p, ...shoulders[i], fx, fy, 0, 1, 1, false)
+            c.restore()
+          }
+          c.restore()
+        }
       }
     })
+    if (p.pattern === 'tabby' && blendPose > 0) {
+      c.save()
+      c.globalAlpha *= blendPose
+      path(c, d, null, blend(p.shadow, '#473d39', 0.39), 1.35)
+      c.restore()
+    }
     if (p.pattern === 'point') {
       path(
         c,
@@ -680,16 +822,18 @@
         fy,
         12.3,
         8.9,
-        gradient(c, fx, fy - 8.7, fx, fy + 4, [
-          [0, p.pattern === 'point' ? p.fur : blend(p.fur, p.shadow, 0.22)],
-          [
-            0.38,
-            p.pattern === 'point'
-              ? pointTone(p, 0.55)
-              : blend(p.fur, p.bib, 0.38)
-          ],
-          [1, color]
-        ]),
+        p.pattern === 'tabby'
+          ? p.bib
+          : gradient(c, fx, fy - 8.7, fx, fy + 4, [
+              [0, p.pattern === 'point' ? p.fur : blend(p.fur, p.shadow, 0.22)],
+              [
+                0.38,
+                p.pattern === 'point'
+                  ? pointTone(p, 0.55)
+                  : blend(p.fur, p.bib, 0.38)
+              ],
+              [1, color]
+            ]),
         p.pattern === 'point'
           ? gradient(c, fx, fy - 9, fx, fy + 8, [
               [0, 'rgba(0,0,0,0)'],

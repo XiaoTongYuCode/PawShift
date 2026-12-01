@@ -148,13 +148,10 @@
         )
       }
       const pts = front.map((v, i) => point(v, profile[i], true))
-      path(
-        c,
-        `M${pts[0]} Q${pts[1]} ${pts[2]} Q${pts[3]} ${pts[4]} Q${pts[5]} ${pts[6]} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}Z`,
-        p.pattern === 'point' ? p.shadow : p.fur,
-        edge,
-        1 + sideEar * 0.4
-      )
+      const outside = `M${pts[0]} Q${pts[1]} ${pts[2]} Q${pts[3]} ${pts[4]} Q${pts[5]} ${pts[6]}`
+      const earShape = `${outside} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}Z`
+      path(c, earShape, p.pattern === 'point' ? p.shadow : p.fur)
+      path(c, nearSide ? outside : earShape, null, edge, 1 + sideEar * 0.4)
       if (p.pattern !== 'point' && p.pattern !== 'solid') {
         const inner = nearSide
           ? [
@@ -184,7 +181,7 @@
     const pt = (ax, ay, bx, by) => interp(ax, bx) + ' ' + interp(ay, by)
     const face = `M${pt(-64, -9, -23, -24)} C${pt(-60, -34 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)} C${pt(29, -53 + crownDrop, 36 - brace * 4, -59 + brace)} ${pt(56, -35 + crownDrop * 0.64, 53 - brace * 8, -50 + brace * 3)} ${pt(62, -14, 59 - brace * 9, -36 + brace * 4)} Q${pt(66, -3, 66 - brace * 7, -25)} ${pt(66, 6, 65 - 8 * brace, -8)} Q${pt(69, 31, 65 - 11 * brace, 16)} ${pt(56, 45, 44 + brace * 3, 29)} Q${pt(45, 58, 44, 44 - brace * 10)} ${pt(14, 60, 26 - brace * 4, 52 - brace * 12)} Q${pt(-31, 64, 11, 58 - brace * 14)} ${pt(-53, 49, -7, 46 - brace * 5)} Q${pt(-69, 30, -26, 34)} ${pt(-64, -9, -23, -24)}Z`
     const faceColor =
-      p.pattern === 'point' || p.pattern === 'solid'
+      p.pattern !== 'tuxedo'
         ? p.fur
         : gradient(c, -60, -38, 61, 48, [
             [0, p.light],
@@ -252,35 +249,41 @@
       c.restore()
       c.restore()
     } else if (p.pattern === 'tabby') {
-      for (const [offset, len, bend] of [
-        [-20, 27, 5],
-        [-6, 36, 3],
-        [9, 32, -2],
-        [23, 22, -4]
-      ]) {
-        const x = center * 0.7 + offset * (1 - 0.35 * s)
+      for (const [i, [x, depth]] of [
+        [-20, 21],
+        [-7, 31],
+        [6, 32],
+        [20, 22]
+      ].entries()) {
+        const sx = 22 + i * 7.2
+        const tip = sx + 10 - i * 0.9
         path(
           c,
-          `M${x - 4} -58 Q${x - 6} -43 ${x + bend} ${-54 + len} Q${x + bend + 5} ${-51 + len} ${x + 6} -56Z`,
+          `M${pt(x - 4, -57, sx - 2.3, -48)} Q${pt(x - 6, -42, sx + 1, -39)} ${pt(x - 1, -53 + depth, tip, -23 + 5 * Math.abs(i - 1.5))}
+          Q${pt(x + 4, -38, tip + 1, -32)} ${pt(x + 4, -57, sx + 1.6, -48)}Z`,
           p.shadow
         )
       }
       for (const k of [-1, 1]) {
-        c.save()
-        c.scale(k, 1)
-        path(
-          c,
-          'M70 -6 Q57 6 40 14 Q58 13 70 5Z M70 10 Q57 20 43 22 Q55 25 68 19Z',
-          p.shadow
-        )
-        c.restore()
+        const cheek = (x, y, u, v) => pt(k * x, y, k === -1 ? u : 118 - u, v)
+        for (const [i, y] of [-12, 2].entries()) {
+          const dy = i * 12
+          path(
+            c,
+            `M${cheek(77, y - 3, -7, -6 + dy)} Q${cheek(56, y + 11, 8, 4 + dy)} ${cheek(38, y + 13, 23, 8 + dy)}
+            Q${cheek(44, y + 21, 13, 12 + dy)} ${cheek(63, y + 12, -7, 3 + dy)} L${cheek(75, y + 6, -7, -1 + dy)}Z`,
+            p.shadow
+          )
+        }
       }
     }
     if (p.pattern === 'tabby' || p.pattern === 'tuxedo') {
       const cx = center * 0.9
       path(
         c,
-        `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
+        p.pattern === 'tabby'
+          ? `M${pt(-72, 42, -13, 35)} Q${pt(-47, 30, 10, 34)} ${pt(-22, 28, 32, 29)} Q${pt(-8, 28, 45, 35)} ${pt(3, 25, 54, 23)} Q${pt(24, 33, 64, 27)} ${pt(77, 37, 76, 18)} L${pt(86, 85, 70, 68)} L${pt(-83, 85, 24, 65)} Q${pt(-83, 59, 14, 44)} ${pt(-72, 43, 10, 42)} L${pt(-72, 43, -3, 40)}Z`
+          : `M-81 52 Q-53 43 ${cx - 21} 42 Q${cx - 4} 40 ${cx + 4} 35 Q${cx + 25} 44 82 40 L84 77 L-85 76Z`,
         p.bib
       )
     }
@@ -337,8 +340,9 @@
       }
       c.restore()
     }
-    const noseX = 1 + (51 - 6 * brace) * s,
-      noseY = 15 + s * (5 + brace * 2)
+    const tabbySide = p.pattern === 'tabby' ? s : 0
+    const noseX = 1 + (51 - 6 * brace) * s - 6 * tabbySide,
+      noseY = 15 + s * (5 + brace * 2) - 6 * tabbySide
     if (brace > 0 && s > 0.3) {
       c.save()
       c.globalAlpha *= brace * s
@@ -375,10 +379,10 @@
       c.globalAlpha *= opacity
       const start = noseX + k * (34 - 11 * s),
         end = noseX + k * (58 - 2 * s),
-        rootY = 28 + s * (-14 + brace * 18)
+        rootY = 28 + s * (-14 + brace * 18) + 2 * tabbySide
       for (let j = 0; j < 3; j++) {
-        const root = rootY + j * (5 - s * 2.6)
-        const tip = rootY + j * (10 - s * 1.4) - s * 7
+        const root = rootY + j * (5 - s * 2.6 + tabbySide * 3)
+        const tip = rootY + j * (10 - s * 1.4) - s * 7 + tabbySide * 2
         path(
           c,
           `M${start} ${root} Q${(start + end) / 2} ${(root + tip) / 2} ${end} ${tip}`,

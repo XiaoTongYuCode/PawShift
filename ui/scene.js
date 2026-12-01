@@ -611,7 +611,8 @@
       }
       if (this.shift) {
         const h = this.shift,
-          u = (t - h.at) / 1000
+          age = (t - h.at) / 1000,
+          u = age + 0.36
         if (u >= 10.32) {
           this.shift = null
           PawRig.draw(c, this.cat, CX, CY, rest)
@@ -619,6 +620,13 @@
           this.queued = null
           if (next) this.change(next, t)
         } else {
+          c.save()
+          if (floating) {
+            // The sprite stage is inset from the transparent desktop window.
+            c.beginPath()
+            c.rect(-95, -450, 750, 1200)
+            c.clip()
+          }
           const poses = PawRig.handover(u, CX)
           for (const [id, q] of [
             [h.from, poses.outgoing],
@@ -627,7 +635,7 @@
             // Join the live pose at both ends, including a held mouse,
             // cursor gaze and Caps Lock that are already active during the exchange.
             const atRest =
-              id === h.from ? 1 - smooth(u / 0.42) : smooth((u - 9.67) / 0.65)
+              id === h.from ? 1 - smooth(age / 0.42) : smooth((u - 9.67) / 0.65)
             PawRig.draw(c, id, q.x, CY, {
               ...q,
               t: secs,
@@ -658,6 +666,7 @@
               capsLift: rest.capsLift * atRest
             })
           }
+          c.restore()
           if (u >= 2.84 && !h.voiced) {
             h.voiced = true
             if (

@@ -12,7 +12,6 @@ async function compareMotion({ encoded, times, name, includeSprites }) {
   })
   scene.setVisible(false)
   scene.started = 1000
-  if (name === 'handover') scene.change('miso', 1000)
   const advance = PawCreateReplay(scene, name)
   const make = (width, height) => {
     const c = document.createElement('canvas')
