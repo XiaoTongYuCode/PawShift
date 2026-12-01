@@ -147,12 +147,15 @@
         g = offset(mx, my, -width * 0.8),
         h = offset(sx, sy, -width)
       const point = (v, x, y) => mix(v[0], x, curl) + ' ' + mix(v[1], y, curl)
+      // The lifted palm travels with the shoulder while the toes roll in.
+      // At contact the paw still resolves to the absolute key position.
+      const wrist = ex + 0.68 * (sx - ex) - k * 8.5
       d = `M${point(a, sx + k * width, sy)}
-       Q${point(mid(a, b), sx + k * 24, sy + 22)} ${point(mid(mid(a, b), mid(b, e)), ex + k * 28, ey - 1)}
-       Q${point(mid(b, e), ex + k * 27, ey + 17)} ${point(e, ex + k * 6, ey + 18)}
-       Q${point([ex + (dx / len) * tipLength, ey + (dy / len) * tipLength], ex - k * 19, ey + 16)} ${point(f, ex - k * 13, ey - 2)}
-       Q${point(mid(f, g), ex - k * 10, ey - 16)} ${point(mid(mid(f, g), mid(g, h)), ex + k * 5, ey - 9)}
-       Q${point(mid(g, h), ex + k * 14, ey - 7)} ${point(h, sx - k * width, sy)}Z`
+       Q${point(mid(a, b), sx + k * 20, sy + 11)} ${point(mid(mid(a, b), mid(b, e)), wrist + k * 30, ey - 3)}
+       Q${point(mid(b, e), wrist + k * 27, ey + 18)} ${point(e, wrist + k * 8, ey + 14)}
+       Q${point([ex + (dx / len) * tipLength, ey + (dy / len) * tipLength], wrist - k * 19, ey + 9)} ${point(f, wrist - k * 13, ey - 6)}
+       Q${point(mid(f, g), wrist - k * 9, ey - 20)} ${point(mid(mid(f, g), mid(g, h)), wrist + k * 7, ey - 12)}
+       Q${point(mid(g, h), wrist + k * 8, ey - 27)} ${point(h, sx - k * width, sy)}Z`
     }
     const solidReach = p.pattern === 'solid' ? reaching : 0
     const skin = blend(p.fur, p.shadow, far ? 0.3 : 0.23 * solidReach)
@@ -208,12 +211,12 @@
           c,
           sx,
           sy,
-          sx + direction * 5 * curl,
-          ey + 7 * curl,
+          sx - direction * 15 * curl,
+          ey + 4 * curl,
           [
             [0, transparent(blend(p.shadow, p.shadow, 0))],
             [0.2, transparent(blend(p.shadow, p.shadow, 0))],
-            [0.6, pointTone(p, 0.54 - 0.32 * stand)],
+            [0.6, pointTone(p, 0.54 - 0.32 * stand - 0.08 * curl)],
             [0.92, pointTone(p, 1 - 0.48 * stand)],
             [1, pointTone(p, 1 - 0.36 * stand)]
           ]
@@ -323,7 +326,7 @@
     const headX =
         neckX +
         yaw * (10 + arch) -
-        reach * 12 -
+        reach * (14 + propX * 0.3) -
         (q.turnHead !== undefined
           ? (headYaw - yaw) * 32 * (q.turnInfluence ?? 1)
           : 0),
@@ -332,6 +335,10 @@
         mix(-60.8, -24, stand) +
         arch * 37 +
         stand * (2.5 + arch * 2.7 + 10 * (q.pivot || 0)) +
+        // The shoulder follows the mouse on the desk. The face tracks the
+        // cursor above it, with its own smaller lateral and vertical travel.
+        reach *
+          (1 - propY * 0.31 + (q.look?.[1] || 0) * 6 - (q.look?.[0] || 0) * 2) +
         (q.neckDip || 0) +
         typing * 31 +
         (q.look?.[1] || 0) * (q.headYaw !== undefined ? 3.2 : 0) -

@@ -80,7 +80,7 @@ async function main() {
     }
     await studio.getByRole('button', { name: '试敲键盘' }).click()
     await pet.waitForFunction(() =>
-      pet.particles.some((p) => p.label === 'P' || p.label === 'A')
+      pet.particles.some((p) => p.label === 'M' || p.label === 'O')
     )
     await studio.getByRole('button', { name: '组合长按' }).click()
     await pet.waitForFunction(() => pet.heldKeys.size === 3)

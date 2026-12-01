@@ -11,50 +11,53 @@ function demoSequence(kind) {
     const events = []
     let prevX = 0,
       prevY = 0
-    for (let i = 0; i < 90; i++) {
+    for (let i = 0; i < 86; i++) {
       const t = i * 0.034
       const ramp = Math.min(1, t / 0.42)
       // The hand strokes across the crown several times while moving slowly
       // to one side. The prop follows the deltas, the eyes follow the cursor.
       const x = (21 * t - 30 * Math.sin(12.05 * (t + 0.145) - 3.07)) * ramp
       const y = (7 * Math.sin(8.8 * t + 2.3) - 8 * Math.sin(3 * t + 0.5)) * ramp
-      const gazeX = 47 * Math.sin(t / 0.0865)
-      const gazeY = 10 * Math.cos(t / 0.1143)
+      const gx = Math.tanh((25 * Math.sin(12.1 * t + 1.5) - 1) / 106)
+      const gy = Math.tanh((5.5 * Math.cos(8.75 * t + 1.1) - 28) / 98)
       events.push([
         145 + i * 34,
-        {
-          type: 'move',
-          x: x - prevX,
-          y: y - prevY,
-          gx: Math.tanh((gazeX - 1) / 106),
-          gy: Math.tanh((gazeY - 15) / 98)
-        }
+        i < 80
+          ? { type: 'move', x: x - prevX, y: y - prevY, gx, gy }
+          : { type: 'gaze', x: gx, y: gy }
       ])
       prevX = x
       prevY = y
     }
     return events
   }
-  const actions =
-    kind === 'mouse'
-      ? [
-          { type: 'move', x: -18, y: -6 },
-          { type: 'move', x: 14, y: 9 },
-          { type: 'button', button: 1 },
-          { type: 'move', x: -20, y: 8 },
-          { type: 'button', button: 4 }
-        ]
-      : [
-          'KeyP',
-          'KeyA',
-          'KeyW',
-          'Space',
-          'KeyS',
-          'KeyH',
-          'KeyI',
-          'KeyF',
-          'KeyT'
-        ].map((code) => ({ type: 'key', code }))
-  return actions.map((e, i) => [i * 135, e])
+  if (kind === 'mouse') {
+    const events = []
+    let lastX = 90,
+      lastY = -55
+    for (let i = 0; i < 70; i++) {
+      const x = 170 * Math.cos(i / 12)
+      const y = 120 * Math.sin(i / 10)
+      const t = i * 35
+      events.push([
+        t,
+        {
+          type: 'move',
+          x: x - lastX,
+          y: y - lastY,
+          gx: 0.68 * Math.tanh(x / 106),
+          gy: 0.75 * Math.tanh(y / 98)
+        }
+      ])
+      if (i % 14 === 0) events.push([t, { type: 'button', button: 1 }])
+      lastX = x
+      lastY = y
+    }
+    return events
+  }
+  return Array.from('MOSSLING ASD', (ch, i) => [
+    i * 165,
+    { type: 'key', code: ch === ' ' ? 'Space' : 'Key' + ch }
+  ])
 }
 module.exports = { demoSequence }

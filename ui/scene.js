@@ -30,6 +30,7 @@
       this.lastPaint = 0
       this.aim = [0, 0]
       this.pointer = [0, 0]
+      this.labelSequence = 0
       this.particles = []
       this.paws = [null, null]
       this.lastPaw = 0
@@ -198,17 +199,16 @@
         }
         this.mouse.t = -1e4
         if (this.conf.labels && e.code && !this.conf.privacy)
-          this.particles.push({
+          this.floatLabel(
             x,
-            y,
+            Math.min(0, y - 340),
             t,
-            label:
-              (e.code === 'Space'
-                ? this.conf.lang === 'zh'
-                  ? '空格'
-                  : 'Space'
-                : key?.label) || e.code.replace('Numpad', 'Num ')
-          })
+            (e.code === 'Space'
+              ? this.conf.lang === 'zh'
+                ? '空格'
+                : 'Space'
+              : key?.label) || e.code.replace('Numpad', 'Num ')
+          )
         if (this.audio && !this.conf.privacy)
           PawSound.play(
             this.conf.keySound,
@@ -219,8 +219,8 @@
         if (e.type === 'move') {
           if (Number.isFinite(e.gx)) this.gaze = [e.gx, e.gy]
           const m = this.mouse
-          m.x = clamp(m.x - e.x * 0.27, -43, 24)
-          m.y = clamp(m.y - e.y * 0.27, -31, 34)
+          m.x = clamp(m.x - e.x * 0.27, -32, 14)
+          m.y = clamp(m.y - e.y * 0.27, -22, 24)
           m.t = t
         }
         if (e.type === 'buttonUp') {
@@ -233,33 +233,32 @@
           m.t = m.click = t
           m.button = e.button
           if (this.conf.labels)
-            this.particles.push({
-              x: 89 + this.pointer[0],
-              y: 342 + this.pointer[1],
+            this.floatLabel(
+              89 + this.pointer[0],
+              Math.min(0, this.pointer[1]),
               t,
-              label:
-                (this.conf.lang === 'zh'
-                  ? [
-                      '',
-                      '左键',
-                      '右键',
-                      '中键',
-                      '后退键',
-                      '前进键',
-                      '上滚',
-                      '下滚'
-                    ]
-                  : [
-                      '',
-                      'Left',
-                      'Right',
-                      'Middle',
-                      'Back',
-                      'Forward',
-                      'Scroll ↑',
-                      'Scroll ↓'
-                    ])[e.button] || '•'
-            })
+              (this.conf.lang === 'zh'
+                ? [
+                    '',
+                    '左键',
+                    '右键',
+                    '中键',
+                    '后退键',
+                    '前进键',
+                    '上滚',
+                    '下滚'
+                  ]
+                : [
+                    '',
+                    'Left',
+                    'Right',
+                    'Middle',
+                    'Back',
+                    'Forward',
+                    'Scroll ↑',
+                    'Scroll ↓'
+                  ])[e.button] || '•'
+            )
           if (this.audio && e.button <= 5)
             PawSound.play(this.conf.mouseSound, this.conf.mouseVolume, e.button)
         }
@@ -294,6 +293,13 @@
         }
       }
     }
+    floatLabel(x, rise, t, label) {
+      // Each new key or mouse label takes the next direction in the drift
+      // cycle, even when a chord launches several labels in the same frame.
+      this.labelSequence++
+      const drift = 12 * Math.sin(this.labelSequence * 2.4)
+      this.particles.push({ x, y: CY - 20 + rise, t, label, drift })
+    }
     pawAt(i, t) {
       const lift = this.conf.privacy ? 0 : this.dip
       const base = [lerp(i ? 24 : -29, i ? 24 : -24, lift), -3 - lift * 87],
@@ -301,20 +307,25 @@
       if (!p) return base
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
-      const landing = age <= 78
+      const landing = age <= 94
       const releaseAt = this.heldKeys.has(p.code)
         ? Infinity
         : Math.max(p.t + 117, p.released ?? -Infinity)
-      const u = landing ? smooth(age / 78) : smooth((t - releaseAt) / 105)
+      // Release has a fast middle stroke and a soft settle into the curl.
+      const elapsed = Math.max(0, t - releaseAt) / 49
+      const press = (fraction) => 1 - Math.pow(1 - clamp(fraction), 2.85)
+      const u = landing
+        ? press(age / 94)
+        : 1 - (1 + elapsed) * Math.exp(-elapsed)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
       // Reach laterally just ahead of pressing down on the cap.
-      const across = landing ? smooth(age / 70) : u
+      const across = landing ? press(age / 85) : u
       const bend = Math.sin(Math.PI * u)
       return [
         lerp(from[0], to[0], across) - (i ? 1 : -1) * bend * (landing ? 2 : 6),
         lerp(from[1], to[1], u) -
-          bend * (this.conf.privacy ? 4 : landing ? 8 : 11)
+          bend * (this.conf.privacy ? 4 : landing ? 6 : 11)
       ]
     }
     setVisible(value) {
@@ -355,7 +366,7 @@
           this.particles.length ||
           t - this.lastTap < 1550 ||
           t - this.capsChanged < 620 ||
-          t - this.mouse.t < 700 ||
+          t - this.mouse.t < 1100 ||
           following ||
           blinkSoon
         if (active) this.wake()
@@ -390,7 +401,7 @@
         dt = Math.min(64, Math.max(0, t - this.lastPaint))
       this.lastPaint = t
       const follow = 1 - Math.exp(-dt / 66),
-        target = this.buttons.size ? 1 : 1 - smooth((t - m.t - 175) / 195)
+        target = this.buttons.size ? 1 : 1 - smooth((t - m.t - 445) / 220)
       this.reach = lerp(this.reach, target, follow)
       this.lean = lerp(this.lean, this.reach, 1 - Math.exp(-dt / 142))
       for (let i = 0; i < 2; i++) {
@@ -659,21 +670,22 @@
           }
         }
       } else PawRig.draw(c, this.cat, CX, CY, rest)
-      this.particles = this.particles.filter((v) => t - v.t < 1130)
+      this.particles = this.particles.filter((v) => t - v.t < 1150)
       if (!this.shift)
         for (const p of this.particles) {
-          const a = clamp((t - p.t) / 1130),
-            x = clamp(p.x + (p.x - CX) * 0.11 * a, 45, 535),
-            y = p.y - 23 - 142 * a
+          const age = Math.max(0, (t - p.t) / 1000)
+          const x = clamp(p.x + p.drift * age, 45, 535)
+          const y = p.y - 87 * age
           c.save()
-          c.globalAlpha = smooth(a / 0.055) * (1 - smooth((a - 0.64) / 0.36))
-          c.font = '600 19px sans-serif'
-          const w = Math.max(34, c.measureText(p.label).width + 16)
-          round(c, x - w / 2, y - 12, w, 31, 9, '#605a50')
-          round(c, x - w / 2, y - 17, w, 32, 9, '#fcfaf4', '#827b70', 1.3)
-          c.fillStyle = ink
+          c.globalAlpha = clamp(age / 0.1) * clamp((1.15 - age) * 3)
+          c.font = '600 18.75px -apple-system, sans-serif'
+          const w = Math.max(37.5, c.measureText(p.label).width + 22)
+          round(c, x - w / 2, y - 12, w, 33.5, 10.7, '#595459')
+          round(c, x - w / 2, y - 16, w, 33.5, 10.7, '#fffdf6', '#b0aaab', 1.3)
+          c.fillStyle = '#302d32'
           c.textAlign = 'center'
-          c.fillText(p.label, x, y + 3)
+          c.textBaseline = 'middle'
+          c.fillText(p.label, x, y)
           c.restore()
         }
     }

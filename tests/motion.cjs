@@ -127,6 +127,27 @@ async function main() {
       const regionalKeys = cPaw === 1 && aPaw === 1 && lPaw === 0
       t += 500
       s.conf.labels = true
+      // Sample the text as rendered. A, L and the mouse each float from the
+      // keyboard plane, and consecutive labels can drift in opposite directions.
+      const badges = new PawScene(el, { cat: 'miso', sync: true, labels: true })
+      badges.setVisible(false)
+      badges.input({ type: 'key', code: 'KeyA' }, 1000)
+      badges.input({ type: 'key', code: 'KeyL' }, 1000)
+      const badgePositions = []
+      const drawText = badges.ctx.fillText
+      badges.ctx.fillText = function (text, x, y, ...args) {
+        if (this.textBaseline === 'middle' && this.font.includes('18.75px'))
+          badgePositions.push([text, x, y, this.globalAlpha])
+        return drawText.call(this, text, x, y, ...args)
+      }
+      try {
+        badges.paint(1200)
+        badges.paint(1700)
+        badges.paint(2100)
+      } finally {
+        badges.ctx.fillText = drawText
+        badges.observer.disconnect()
+      }
       const buttonFeedback = []
       for (let button = 1; button <= 7; button++) {
         s.input({ type: 'button', button, held: button <= 5 }, t)
@@ -314,6 +335,7 @@ async function main() {
         keysReleased,
         headLeadsTurn,
         switchPreservesInput,
+        badgePositions,
         buttonFeedback,
         capsOn,
         capsOff,
@@ -343,6 +365,12 @@ async function main() {
     const [tip, lower, upper, wrist] = metrics.pawTip
     assert.ok(tip.width < lower.width && lower.width < wrist.width)
     assert.ok(Math.abs(tip.center - upper.center) <= 2)
+    const [a0, l0, a1, l1, fading] = metrics.badgePositions
+    assert.deepEqual([a0[0], l0[0], a1[0], l1[0]], ['A', 'L', 'A', 'L'])
+    assert.equal(a0[2], l0[2])
+    assert.ok(a1[1] > a0[1] && l1[1] < l0[1])
+    assert.ok(Math.abs(a0[2] - a1[2] - 43.5) < 0.05)
+    assert.ok(a1[3] === 1 && fading[3] > 0 && fading[3] < 0.2)
     assert.ok(metrics.longIdle > 0.98 && metrics.wakeAfterInput < 0.01)
     assert.ok(
       metrics.heldAtContact &&
