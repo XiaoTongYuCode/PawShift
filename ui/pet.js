@@ -11,7 +11,9 @@ function setGeometry(g) {
     'scene-y': g.y,
     'scene-width': g.width,
     'scene-height': g.height,
-    'ink-right': g.right,
+    'grip-x': g.gripX,
+    'grip-y': g.gripY,
+    'glass-size': g.glassSize,
     'ink-bottom': g.bottom
   }))
     style.setProperty('--' + key, value + 'px')

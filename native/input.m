@@ -1,5 +1,6 @@
 #include <ApplicationServices/ApplicationServices.h>
 #include <node_api.h>
+#include <string.h>
 #include <IOKit/hidsystem/IOLLEvent.h>
 #import <AppKit/AppKit.h>
 
@@ -152,10 +153,49 @@ static napi_value settings_window(napi_env e, napi_callback_info info) {
         return result;
     }
 }
+// Only the resize grip samples the desktop behind the transparent pet window.
+static napi_value resize_glass(napi_env e, napi_callback_info info) {
+    napi_value args[4];
+    size_t count = 4, length = 0;
+    void *buffer = NULL;
+    int32_t x, y, size;
+    if (napi_get_cb_info(e, info, &count, args, NULL, NULL) != napi_ok || count != 4 ||
+        napi_get_buffer_info(e, args[0], &buffer, &length) != napi_ok || length != sizeof(void *) ||
+        napi_get_value_int32(e, args[1], &x) != napi_ok || napi_get_value_int32(e, args[2], &y) != napi_ok ||
+        napi_get_value_int32(e, args[3], &size) != napi_ok) return boolean(e, false);
+    void *pointer;
+    memcpy(&pointer, buffer, sizeof(pointer));
+    NSView *root = [(__bridge NSView *)pointer window].contentView;
+    if (!root) return boolean(e, false);
+    static __weak NSVisualEffectView *lastGlass;
+    NSVisualEffectView *glass = lastGlass;
+    if (!size) {
+        [glass removeFromSuperview];
+        return boolean(e, true);
+    }
+    if (!glass || glass.superview != root) {
+        glass = [[NSVisualEffectView alloc] init];
+        glass.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        glass.material = NSVisualEffectMaterialPopover;
+        glass.state = NSVisualEffectStateActive;
+        glass.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+        glass.maskImage = [NSImage imageWithSize:NSMakeSize(size, size) flipped:NO drawingHandler:^BOOL(NSRect rect) {
+            [[NSColor whiteColor] setFill];
+            [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:5 yRadius:5] fill];
+            return YES;
+        }];
+        [root addSubview:glass positioned:NSWindowBelow relativeTo:nil];
+        lastGlass = glass;
+    }
+    CGFloat centerY = root.isFlipped ? y : NSHeight(root.bounds) - y;
+    glass.frame = NSMakeRect(x - size / 2.0, centerY - size / 2.0, size, size);
+    return boolean(e, true);
+}
 static napi_value init(napi_env e,napi_value exports) {
     napi_property_descriptor props[]={
         {"allowed",0,allowed,0,0,0,napi_default,0},{"request",0,request,0,0,0,napi_default,0},
         {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
+        {"resizeGlass",0,resize_glass,0,0,0,napi_default,0},
         {"settingsWindow",0,settings_window,0,0,0,napi_default,0},
         {"fullscreenApp",0,fullscreen_app,0,0,0,napi_default,0},{"caps",0,caps_state,0,0,0,napi_default,0}};
     napi_define_properties(e,exports,sizeof(props)/sizeof(*props),props); return exports;

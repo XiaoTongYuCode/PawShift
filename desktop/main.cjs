@@ -130,14 +130,35 @@ function run() {
   const currentFrame = () =>
     petFrame(config.scale, extras[config.cat] || skins.cats[config.cat])
   function viewGeometry({ scene, window, ink }) {
+    const right = ink.x + ink.width - window.x
+    const bottom = ink.y + ink.height - window.y
+    const halfTarget = 12
     return {
       x: scene.x - window.x,
       y: scene.y - window.y,
       width: scene.width,
       height: scene.height,
-      right: ink.x + ink.width - window.x,
-      bottom: ink.y + ink.height - window.y
+      bottom,
+      gripX: Math.max(
+        halfTarget,
+        Math.min(window.width - halfTarget, right + 2 + halfTarget)
+      ),
+      gripY: Math.max(
+        halfTarget,
+        Math.min(window.height - halfTarget, bottom - halfTarget)
+      ),
+      glassSize: 18
     }
+  }
+  function updateGripMaterial(geometry) {
+    if (!isMac) return
+    const { gripX, gripY, glassSize } = geometry
+    require('../native/pawinput.node').resizeGlass(
+      pet.getNativeWindowHandle(),
+      gripX,
+      gripY,
+      config.passThrough ? 0 : glassSize
+    )
   }
   function applyPlacement(frame, requested, area) {
     const next = positionPet(frame, requested, area)
@@ -161,7 +182,9 @@ function run() {
       )
     )
       pet.setBounds(next.window)
-    send(pet, 'geometry', viewGeometry(next))
+    const geometry = viewGeometry(next)
+    updateGripMaterial(geometry)
+    send(pet, 'geometry', geometry)
   }
   function dragArea(display) {
     if (!isMac) return display.workArea
@@ -217,6 +240,7 @@ function run() {
     if (key === 'passThrough') {
       endDrag()
       pet.setIgnoreMouseEvents(value)
+      updateGripMaterial(viewGeometry(placement))
     }
     if (key === 'paused' || key === 'sync' || key === 'privacy') cancelDemo()
     reconcile()
