@@ -113,7 +113,7 @@ async function main() {
             )
               throw Error('Wrong physical side for ' + k.code)
             targets++
-            t += 150
+            t += 270
           }
         }
       }
@@ -501,6 +501,50 @@ async function main() {
         return bend
       }
       const neckBends = ['cinder', 'maple'].map(neckBend)
+      const busy = new PawScene(el, { cat: 'cinder', sync: true })
+      busy.setVisible(false)
+      busy.dip = 1
+      busy.input({ type: 'key', code: 'KeyJ', held: true }, 1000)
+      busy.input({ type: 'keyUp', code: 'KeyJ' }, 1060)
+      busy.input({ type: 'key', code: 'KeyJ', held: true }, 1100)
+      const strike = busy.paws[0]
+      const toe = [strike.x - center, strike.y - base]
+      const lift = strike.from[1] - busy.pawAt(0, 1122)[1]
+      const contact = busy.pawAt(0, 1155)
+      busy.input({ type: 'keyUp', code: 'KeyJ' }, 1160)
+      const rebound = toe[1] - busy.pawAt(0, 1200)[1]
+      busy.input({ type: 'button', button: 1, held: true }, 1600)
+      for (let at = 1600; at < 2300; at += 16) busy.paint(at)
+      busy.input({ type: 'key', code: 'KeyJ', held: true }, 2300)
+      const freePaw = busy.lastPaw === 1 && busy.reach > 0.98
+      busy.input({ type: 'keyUp', code: 'KeyJ' }, 2370)
+      busy.input({ type: 'buttonUp', button: 1 }, 2400)
+      for (let at = 2400; at < 3500; at += 25) {
+        busy.input(
+          {
+            type: 'move',
+            x: 0,
+            y: 0,
+            gx: -0.5 + 0.1 * Math.sin(at / 100),
+            gy: -0.34
+          },
+          at
+        )
+        busy.paint(at)
+      }
+      const stroked = busy.softEyes
+      busy.input({ type: 'gaze', x: 0.85, y: -0.85 }, 3500)
+      for (let at = 3500; at < 4100; at += 20) busy.paint(at)
+      const reopened = busy.softEyes
+      busy.observer.disconnect()
+      const busyInput = {
+        lift,
+        rebound,
+        freePaw,
+        stroked,
+        reopened,
+        error: Math.hypot(toe[0] - contact[0], toe[1] - contact[1])
+      }
       const crossings = []
       const epsilon = 0.00001
       for (const id of Object.keys(PawSkins.cats)) {
@@ -612,6 +656,7 @@ async function main() {
         maxTurnPixels,
         maxSettledPixels,
         neckBends,
+        busyInput,
         maxCrossingPixels: Math.max(...crossings),
         capsVisual,
         chordBlink,
@@ -681,6 +726,9 @@ async function main() {
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.deepEqual(metrics.noseVisible, [false, false, true, false, false])
+    const busy = metrics.busyInput
+    assert.ok(busy.lift > 14 && busy.rebound > 13 && busy.error < 0.01)
+    assert.ok(busy.freePaw && busy.stroked > 0.92 && busy.reopened < 0.02)
     assert.ok(metrics.neckBends.every((degrees) => degrees < 35))
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)

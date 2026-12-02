@@ -523,8 +523,18 @@
       // Pitch changes the socket position while an open iris stays round.
       if (view) c.scale(1, 1 / (1 + view.depth))
       c.rotate((farEye ? -1 : 1) * (0.095 - 0.05 * s))
-      if (blink < 0.065) path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
-      else {
+      if (blink < 0.065) {
+        const soft = view?.softEyes || 0
+        path(c, `M${-rx} 1 Q0 5 ${rx} 0`, null, p.eye, 1.7)
+        if (soft > 0) {
+          // A stroked cat holds a broad, tapered crescent between the tips.
+          path(
+            c,
+            `M${-rx} 1 Q0 ${5 - 3 * soft} ${rx} 0 Q0 ${5 + 5 * soft} ${-rx} 1Z`,
+            p.eye
+          )
+        }
+      } else {
         c.scale(1, blink)
         const lidLeft = -ry - 2 + brace * ry * (farEye ? 1.77 : 0.08),
           lidRight = farEye

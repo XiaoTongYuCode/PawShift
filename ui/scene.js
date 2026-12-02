@@ -39,7 +39,11 @@
       this.lastPaw = 0
       this.keyAim = 0
       this.keyDirection = 0
-      this.lastTap = -1e4
+      this.lastTap = this.lastPressAt = -1e4
+      this.keyEyeAim = 0
+      this.lastGazeMove = -Infinity
+      this.strokeTime = 0
+      this.softEyes = 0
       this.dip = 0
       this.buttons = new Set()
       this.heldKeys = new Map()
@@ -75,7 +79,11 @@
       this.wake()
     }
     clear() {
-      this.lastTap = -1e4
+      this.lastTap = this.lastPressAt = -1e4
+      this.keyEyeAim = 0
+      this.lastGazeMove = -Infinity
+      this.strokeTime = 0
+      this.softEyes = 0
       this.dip = 0
       this.reach = 0
       this.lean = 0
@@ -139,7 +147,7 @@
       if (e.type === 'gaze') {
         if (this.conf.privacy) return
         if (Math.abs(this.gaze[0] - e.x) + Math.abs(this.gaze[1] - e.y) > 0.003)
-          this.lastActivity = t
+          this.lastActivity = this.lastGazeMove = t
         this.gaze = [e.x, e.y]
         this.wake()
         return
@@ -175,10 +183,17 @@
           this.heldKeys.get(e.code).sources.add(demo)
           return
         }
+        const quick =
+          this.conf.privacy || this.conf.reducedMotion
+            ? 0
+            : 1 - smooth((t - this.lastPressAt - 85) / 125)
+        this.lastPressAt = t
+        const usingMouse =
+          this.buttons.size > 0 || (this.reach > 0.35 && t - this.mouse.t < 145)
         this.lastTap = t
         const center = key ? key.x + key.w / 2 : CX
         const index = key
-          ? key.code === 'Space' || center >= 303.5
+          ? usingMouse || key.code === 'Space' || center >= 303.5
             ? 1
             : 0
           : 1 - this.lastPaw
@@ -187,7 +202,7 @@
         const x = key ? center : CX + (index ? 31 : -31),
           y = key ? key.y + key.h / 2 : CY + 12
         const from = this.pawAt(index, t)
-        this.paws[index] = { x, y, t, from, code: key?.code }
+        this.paws[index] = { x, y, t, from, code: key?.code, quick }
         if (key && e.held && !this.conf.privacy)
           this.heldKeys.set(key.code, {
             index,
@@ -202,7 +217,7 @@
             { x: CX + 30, y: CY + 2, t }
           ]
         }
-        this.mouse.t = -1e4
+        if (!usingMouse) this.mouse.t = -1e4
         if (this.conf.labels && e.code && !this.conf.privacy)
           this.floatLabel(
             x,
@@ -222,7 +237,14 @@
           )
       } else if (!this.conf.privacy) {
         if (e.type === 'move') {
-          if (Number.isFinite(e.gx)) this.gaze = [e.gx, e.gy]
+          if (Number.isFinite(e.gx) && Number.isFinite(e.gy)) {
+            if (
+              Math.abs(this.gaze[0] - e.gx) + Math.abs(this.gaze[1] - e.gy) >
+              0.003
+            )
+              this.lastGazeMove = t
+            this.gaze = [e.gx, e.gy]
+          }
           const m = this.mouse
           m.x = clamp(m.x - e.x * 0.27, -32, 14)
           m.y = clamp(m.y - e.y * 0.27, -22, 24)
@@ -312,25 +334,36 @@
       if (!p) return base
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
-      const landing = age <= 94
+      const quick = p.quick || 0
+      const travel = lerp(94, 48, quick)
+      const landing = age <= travel
       const releaseAt = this.heldKeys.has(p.code)
         ? Infinity
-        : Math.max(p.t + 117, p.released ?? -Infinity)
+        : Math.max(p.t + lerp(117, 65, quick), p.released ?? -Infinity)
       // Release has a fast middle stroke and a soft settle into the curl.
-      const elapsed = Math.max(0, t - releaseAt) / 49
+      const elapsed = Math.max(0, t - releaseAt) / lerp(49, 29, quick)
       const press = (fraction) => 1 - Math.pow(1 - clamp(fraction), 2.85)
       const u = landing
-        ? press(age / 94)
+        ? press(age / travel)
         : 1 - (1 + elapsed) * Math.exp(-elapsed)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
       // Reach laterally just ahead of pressing down on the cap.
-      const across = landing ? press(age / 85) : u
+      const across = landing ? press(age / (travel * 0.9)) : u
       const bend = Math.sin(Math.PI * u)
+      // Two quick strokes on the same side still clear the previous cap.
+      // Most of the lift happens before the toe settles onto the new key.
+      const clearance = landing
+        ? quick *
+          24 *
+          smooth((from[1] + 65) / 60) *
+          Math.sin(Math.PI * clamp(age / travel))
+        : 0
       return [
         lerp(from[0], to[0], across) - (i ? 1 : -1) * bend * (landing ? 2 : 6),
         lerp(from[1], to[1], u) -
-          bend * (this.conf.privacy ? 4 : landing ? 6 : 11)
+          bend * (this.conf.privacy ? 4 : landing ? 6 : 11) -
+          clearance
       ]
     }
     setVisible(value) {
@@ -373,6 +406,8 @@
           t - this.capsChanged < 620 ||
           t - this.mouse.t < 1100 ||
           following ||
+          this.strokeTime > 0 ||
+          this.softEyes > 0.001 ||
           blinkSoon
         if (active) this.wake()
         else if (!this.conf.reducedMotion)
@@ -528,28 +563,56 @@
         keyFocus = clamp(total / this.heldKeys.size, -1, 1)
       }
       this.keyAim = lerp(this.keyAim, keyFocus, 1 - Math.exp(-dt / 94))
+      this.keyEyeAim = lerp(this.keyEyeAim, keyFocus, 1 - Math.exp(-dt / 36))
       const paws = [this.pawAt(0, t), this.pawAt(1, t)]
+      // A key held before grabbing the mouse can pass to the free paw.
+      if (
+        reach &&
+        this.heldKeys.has(this.paws[0]?.code) &&
+        !this.heldKeys.has(this.paws[1]?.code) &&
+        t - (this.paws[1]?.t ?? -Infinity) > 180
+      ) {
+        paws[1] = paws[1].map((position, axis) =>
+          lerp(position, paws[0][axis], reach)
+        )
+      }
       paws[0] = [
         lerp(paws[0][0], mx - CX, reach),
         lerp(paws[0][1], my - CY - 6, reach)
       ]
+      const keyboardFocus = this.dip * (1 - this.lean)
+      const movingGaze =
+        t - this.lastGazeMove < 140 &&
+        !this.shift &&
+        !this.conf.privacy &&
+        !this.conf.reducedMotion &&
+        Math.abs(this.gaze[0]) < 1 &&
+        Math.abs(this.gaze[1]) < 1
       const rest = {
-        typing: this.dip,
+        typing: keyboardFocus,
+        keyPaws: this.dip,
+        softEyes: this.softEyes,
+        cursor: movingGaze
+          ? [
+              CX + 165 * Math.atanh(this.gaze[0]),
+              CY - 250 + 155 * Math.atanh(this.gaze[1])
+            ]
+          : null,
         t: this.conf.reducedMotion ? 0 : secs,
         tailTime: this.conf.reducedMotion ? 0 : elapsed,
         reach: this.lean,
         armReach: reach,
         yaw: -0.16 * this.lean,
-        headYaw: this.aim[0] * 0.37 * (1 - this.dip),
+        headYaw: this.aim[0] * 0.37 * (1 - keyboardFocus),
         keyAim: this.keyAim,
         propOffset: [this.shoulderX, this.pointer[1]],
         look: this.aim,
         eyeTarget: [
-          lerp(this.eyeAim[0], this.keyAim, this.dip),
-          lerp(this.eyeAim[1], 0.82, this.dip)
+          lerp(this.eyeAim[0], this.keyEyeAim, keyboardFocus),
+          lerp(this.eyeAim[1], 0.98, keyboardFocus)
         ],
         paws,
-        blink: lerp(blink, 0, this.sleepiness),
+        blink: blink * (1 - this.softEyes) * (1 - this.sleepiness),
         sleeping: this.sleepiness,
         capsAlpha: this.capsOpacity(t),
         capsLift: this.conf.reducedMotion
@@ -557,6 +620,7 @@
           : smooth((t - this.capsChanged) / 120) *
             (1 - smooth((t - this.capsChanged - 175) / 370))
       }
+      let overCrown = false
       if (this.shift) {
         const h = this.shift,
           age = (t - h.at) / 1000,
@@ -598,6 +662,8 @@
               turnInfluence: 1 - atRest,
               headYaw: rest.headYaw * atRest,
               typing: rest.typing * atRest,
+              keyPaws: rest.keyPaws * atRest,
+              softEyes: rest.softEyes * atRest,
               keyAim: rest.keyAim * atRest,
               reach: rest.reach * atRest,
               armReach: rest.armReach * atRest,
@@ -632,7 +698,16 @@
               PawSound.play('exchange', 48)
           }
         }
-      } else PawRig.draw(c, this.cat, CX, CY, rest)
+      } else overCrown = PawRig.draw(c, this.cat, CX, CY, rest)
+      // A stroke continues across multiple gaze samples. A passing or
+      // parked pointer lets the independently timed blink resume.
+      this.strokeTime = overCrown ? Math.min(410, this.strokeTime + dt) : 0
+      const softened = smooth((this.strokeTime - 145) / 185)
+      this.softEyes = lerp(
+        this.softEyes,
+        softened,
+        1 - Math.exp(-dt / (softened > this.softEyes ? 62 : 88))
+      )
       this.particles = this.particles.filter((v) => t - v.t < 1150)
       if (!this.shift)
         for (const p of this.particles) {

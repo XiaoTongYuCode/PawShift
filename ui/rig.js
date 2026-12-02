@@ -275,7 +275,8 @@
     planted = 0,
     reaching = 0,
     yaw = 0,
-    hind = false
+    hind = false,
+    keyPaw = 0
   ) {
     const [sx, sy] = start,
       [ex, ey] = end,
@@ -287,16 +288,17 @@
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
       shaft = width - 0.9 * reaching,
-      r = (width + 1.1 * reaching) * 0.78
+      r = (width + 1.1 * reaching) * (0.78 + 0.24 * keyPaw)
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
-    let elbowEdge, outerArm
-    const rounded = 1 - (1 - planted) * (1 - reaching)
+    let elbowEdge, outerArm, palm
+    const rounded = 1 - (1 - planted) * (1 - reaching) * (1 - keyPaw)
     if (rounded > 0) {
       // At the mouse the wrist narrows and ends in a vertical half-circle.
       // Keep its lowest point on the shell while the elbow changes angle.
       const depth = r * (1 + 0.1 * reaching)
-      const equator = ey - mix(4, depth - 3.0, reaching)
-      const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, reaching)
+      const roundTip = Math.max(reaching, keyPaw)
+      const equator = ey - mix(4, depth - 3, roundTip)
+      const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, roundTip)
       const left = mix(ex + nx * r, ex - r - 0.6 * reaching, rounded)
       const right = mix(ex - nx * r, ex + r - 0.6 * reaching, rounded)
       const ly = mix(ey + ny * r, equator, rounded)
@@ -336,9 +338,56 @@
         reaching > 0
           ? `Q${sx - (dx / len) * width * reaching} ${sy - (dy / len) * width * reaching} ${sx + nx * width} ${sy + ny * width}`
           : ''
-      d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r - 0.6 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 3.1 * reaching)} ${cap(ex - nx * r, cx, ex + r - 0.6 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 3.1 * reaching)} ${right} ${ry}
-        ${inner} ${root}Z`
+      palm = [
+        [left, ly],
+        [
+          cap(ex + nx * r, cx, ex - r - 0.6 * reaching),
+          cap(ey + ny * r, cy, lowerControl - 3.1 * reaching)
+        ],
+        [
+          cap(ex - nx * r, cx, ex + r - 0.6 * reaching),
+          cap(ey - ny * r, cy, lowerControl + 3.1 * reaching)
+        ],
+        [right, ry]
+      ]
+      let outer = `Q${mx + nx * shaft} ${my + ny * shaft} ${palm[0]}`
+      const pad = keyPaw * phase(ey, -16, 1)
+      if (pad > 0) {
+        // Narrow the wrist just above the key, then flare into the round
+        // pad. Its vertical tangent continues through the semicircular toe.
+        function wrist(start, control, tip, side, reverse) {
+          const base = Math.max(0.35, Math.min(0.88, 1 - (1.55 * r) / len))
+          const t = reverse ? mix(base, 0.9, phase(reaching, 0, 0.12)) : base
+          const a = between(start, control, t)
+          const b = between(control, tip, t)
+          const joint = between(a, b, t)
+          joint[0] -= side * r * 0.29 * pad
+          const lead = between(joint, a, (-2 * (1 - t)) / (3 * t))
+          const toe = between(
+            between(tip, b, 2 / 3),
+            [tip[0], tip[1] - r * 0.58],
+            pad
+          )
+          if (reverse) {
+            const elbow = between(start, a, 2 / 3)
+            elbow[0] += 42 * reaching
+            return `C${toe} ${lead} ${joint} C${between(joint, a, 2 / 3)} ${elbow} ${start}`
+          }
+          return `Q${a} ${joint} C${lead} ${toe} ${tip}`
+        }
+        outer = wrist(
+          [sx + nx * width, sy + ny * width],
+          [mx + nx * shaft, my + ny * shaft],
+          palm[0],
+          -1,
+          false
+        )
+        // As the keyboard paw gives way to the mouse, keep the original
+        // elbow bend. The key pad vanishes as the reach comes forward.
+        inner = wrist([upperX, upperY], [innerX, innerY], palm[3], 1, true)
+      }
+      d = `M${sx + nx * width} ${sy + ny * width} ${outer}
+        C${palm[1]} ${palm[2]} ${palm[3]} ${inner} ${root}Z`
     }
     if (curl > 0) {
       // Split each quadratic at its midpoint so the extended and folded paws
@@ -348,21 +397,25 @@
       const normal = [nx * side, ny * side]
       const offset = (x, y, n) => [x + normal[0] * n, y + normal[1] * n]
       const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2]
+      const end = palm && (side > 0 ? palm : palm.slice().reverse())
       const a = offset(sx, sy, width),
         b = offset(mx, my, width),
-        e = offset(ex, ey, r)
-      const f = offset(ex, ey, -r),
+        e = end?.[0] ?? offset(ex, ey, r)
+      const f = end?.[3] ?? offset(ex, ey, -r),
         g = offset(mx, my, -width * 0.8),
         h = offset(sx, sy, -width)
       const point = (v, x, y) => mix(v[0], x, curl) + ' ' + mix(v[1], y, curl)
       // The lifted palm travels with the shoulder while the toes roll in.
       // At contact the paw still resolves to the absolute key position.
       const wrist = ex + 0.68 * (sx - ex) - k * 8.5
+      const tip = [ex + (dx / len) * tipLength, ey + (dy / len) * tipLength]
+      const outerToe = end?.[1] ?? between(e, tip, 2 / 3)
+      const innerToe = end?.[2] ?? between(f, tip, 2 / 3)
       d = `M${point(a, sx + k * width, sy)}
-       Q${point(mid(a, b), sx + k * 20, sy + 11)} ${point(mid(mid(a, b), mid(b, e)), wrist + k * 30, ey - 3)}
-       Q${point(mid(b, e), wrist + k * 27, ey + 18)} ${point(e, wrist + k * 8, ey + 14)}
-       Q${point([ex + (dx / len) * tipLength, ey + (dy / len) * tipLength], wrist - k * 19, ey + 9)} ${point(f, wrist - k * 13, ey - 6)}
-       Q${point(mid(f, g), wrist - k * 9, ey - 20)} ${point(mid(mid(f, g), mid(g, h)), wrist + k * 7, ey - 12)}
+       Q${point(mid(a, b), sx + k * 20, sy + 11)} ${point(mid(mid(a, b), mid(b, e)), wrist + k * 24, ey - 4)}
+       Q${point(mid(b, e), wrist + k * 24, ey + 9)} ${point(e, wrist + k * 11, ey + 14)}
+       C${point(outerToe, wrist - k * 1, ey + 19)} ${point(innerToe, wrist - k * 14, ey + 12)} ${point(f, wrist - k * 14, ey)}
+       Q${point(mid(f, g), wrist - k * 14, ey - 13)} ${point(mid(mid(f, g), mid(g, h)), wrist + k * 7, ey - 12)}
        Q${point(mid(g, h), wrist + k * 8, ey - 27)} ${point(h, sx - k * width, sy)}Z`
     }
     // The heel, sole and instep belong to the same contour as the calf.
@@ -674,6 +727,7 @@
     const floorDrop = (q.settle || 0) * stand * 7
     const bounce = weight * Math.cos(stride * 2) * 2.3
     const typing = q.typing || 0
+    const keyPaws = q.keyPaws ?? typing
     const [propX, propY] = q.propOffset || [0, 0]
     const headYaw = q.turnHead ?? q.headYaw ?? yaw
     const [lookX, lookY] = q.look || [0, 0]
@@ -1009,7 +1063,12 @@
               1.55 * (1 - stand) * (1 - typing) * (1 - reach),
         shade,
         legStand,
-        i >= 2 ? typing * phase(-feet[i][1], 16, 67) * (1 - stand) : 0,
+        i >= 2
+          ? keyPaws *
+              phase(-feet[i][1], 16, 67) *
+              (1 - stand) *
+              (i === 2 ? 1 - armReach : 1)
+          : 0,
         i % 2 ? 1 : -1,
         i >= 2 ? 12 + 10 * typing * (1 - stand) : 12,
         i >= 2
@@ -1021,7 +1080,8 @@
           : 0,
         i === 2 ? armReach : 0,
         yaw,
-        i < 2
+        i < 2,
+        i < 2 ? 0 : keyPaws * (1 - stand) * (i === 2 ? 1 - armReach : 1)
       )
     }
     const nearLayer =
@@ -1324,6 +1384,7 @@
       attention,
       pitch: lookY,
       keyBow: typing,
+      softEyes: q.softEyes || 0,
       eyeSlope:
         attention *
         (lookX * (0.006 + 0.037 * lookY * (1 + reach)) - reach * lookY * 0.017),
@@ -1616,7 +1677,8 @@
         ])
         if (cheekRims) {
           const frontSide = k < 0 ? 0 : 1
-          const [left, right] = frontSide === 0 ? [breast, back] : [back, breast]
+          const [left, right] =
+            frontSide === 0 ? [breast, back] : [back, breast]
           joinNeck(left, cheekRims[0], 2.33, 0.31, neckWeight)
           joinNeck(right, cheekRims[1], 2.04, 0.3, neckWeight)
         }
@@ -1809,6 +1871,19 @@
     }
     c.restore()
     c.restore()
+    if (q.cursor) {
+      // Test the forehead in the local frame of the cat currently on screen.
+      const cursor = new DOMPoint(
+        (q.cursor[0] - x) / magnify,
+        (q.cursor[1] - ground + stand * 20 - floorDrop) / magnify
+      )
+      const point = headPose
+        .multiply(geometry.transform)
+        .inverse()
+        .transformPoint(cursor)
+      return (point.x / 43) ** 2 + ((point.y + 32) / 24) ** 2 <= 1
+    }
+    return false
   }
   globalThis.PawRig = { draw, handover }
 })()

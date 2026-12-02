@@ -18,8 +18,8 @@ function demoSequence(kind) {
       // to one side. The prop follows the deltas, the eyes follow the cursor.
       const x = (21 * t - 30 * Math.sin(12.05 * (t + 0.145) - 3.07)) * ramp
       const y = (7 * Math.sin(8.8 * t + 2.3) - 8 * Math.sin(3 * t + 0.5)) * ramp
-      const gx = Math.tanh((25 * Math.sin(12.1 * t + 1.5) - 1) / 106)
-      const gy = Math.tanh((5.5 * Math.cos(8.75 * t + 1.1) - 28) / 98)
+      const gx = Math.tanh((26 * Math.sin(12.1 * t + 1.5) - 89 * ramp) / 165)
+      const gy = Math.tanh((6 * Math.cos(8.75 * t + 1.1) - 48) / 155)
       events.push([
         145 + i * 34,
         i < 80
@@ -55,9 +55,15 @@ function demoSequence(kind) {
     }
     return events
   }
-  return Array.from('MOSSLING ASD', (ch, i) => [
-    i * 165,
-    { type: 'key', code: ch === ' ' ? 'Space' : 'Key' + ch }
-  ])
+  let at = 0
+  return Array.from('MOSSLING ASD', (ch, i) => {
+    const code = ch === ' ' ? 'Space' : 'Key' + ch
+    const down = at
+    at += [164, 98, 86, 125, 92, 175][i % 6]
+    return [
+      [down, { type: 'key', code, held: true }],
+      [down + 52, { type: 'keyUp', code }]
+    ]
+  }).flat()
 }
 module.exports = { demoSequence }
