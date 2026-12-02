@@ -1,0 +1,202 @@
+:root {
+  color-scheme: light;
+  font:
+    13px/1.45 'DM Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color: #283f35;
+  background: #faf8f1;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+button:focus-visible,
+[draggable]:focus-visible {
+  outline: 3px solid #b67e44;
+  outline-offset: 2px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 13px 4px 20px;
+  background: #e6ecde;
+  -webkit-app-region: drag;
+}
+.wordmark {
+  font-family: 'Baskerville', 'Georgia', serif;
+  font-weight: 600;
+  font-size: 16px;
+  letter-spacing: -0.5px;
+  color: #445b4a;
+}
+#close {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 50%;
+  background: #d8e1d2;
+  color: #405547;
+  font:
+    19px/1 -apple-system,
+    sans-serif;
+}
+#close:hover {
+  background: #cbd8c6;
+}
+.illustration {
+  height: 78px;
+  flex: none;
+  position: relative;
+  background: linear-gradient(135deg, #e6ecde, #e9eedf);
+  border-bottom: 1px solid #cfd9c9;
+  overflow: hidden;
+}
+.illustration canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 15px 21px 14px;
+  min-height: 0;
+}
+h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.7px;
+  font-weight: 680;
+}
+#copy {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #526357;
+  margin: 7px 0 10px;
+}
+#tile,
+#privacy {
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  padding: 8px 11px;
+  gap: 10px;
+  min-height: 48px;
+}
+#tile {
+  background: #f0f2e8;
+  border: 1px dashed #8fa78b;
+  cursor: grab;
+  user-select: none;
+}
+#tile:hover {
+  border-color: #4c7658;
+  background: #e9efdf;
+}
+#tile:active {
+  cursor: grabbing;
+}
+#icon {
+  height: 32px;
+  width: 32px;
+  object-fit: contain;
+}
+#appname,
+#dragLabel {
+  display: block;
+  line-height: 1.25;
+}
+#appname {
+  font-size: 13px;
+}
+#dragLabel {
+  color: #5b6b5e;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.grip {
+  margin-left: auto;
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(
+      circle at 2px 2px,
+      #8c9c89 1.4px,
+      transparent 1.55px
+    )
+    0 0/6px 6px;
+}
+#privacy {
+  background: #eeefe5;
+  color: #526454;
+}
+#privacy span {
+  font-size: 20px;
+  color: #75876d;
+}
+#privacy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.controls {
+  margin-top: auto;
+  padding-top: 10px;
+}
+#primary {
+  width: 100%;
+  min-height: 36px;
+  background: #315e4c;
+  border: 1px solid #2e5847;
+  border-radius: 9px;
+  color: #fffdf5;
+  font-size: 13px;
+  font-weight: 600;
+}
+#primary:hover {
+  background: #284e3f;
+}
+.links {
+  min-height: 23px;
+  display: flex;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 3px;
+}
+.links button {
+  border: 0;
+  background: none;
+  color: #536c5a;
+  font-size: 11.5px;
+  padding: 2px 4px;
+}
+.links button:hover {
+  text-decoration: underline;
+}
+.links button + button:not([hidden]) {
+  border-left: 1px solid #d4dace;
+  padding-left: 12px;
+}

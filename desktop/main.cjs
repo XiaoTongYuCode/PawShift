@@ -29,6 +29,7 @@ if (!app.requestSingleInstanceLock()) {
 function run() {
   let pet,
     panel,
+    permission,
     tray,
     input,
     config,
@@ -105,9 +106,15 @@ function run() {
   function reconcile() {
     if (!input) return
     const enabled =
-      config.sync && !config.paused && !hidden && !quiet && !locked && !closing
+      config.sync &&
+      !config.paused &&
+      !hidden &&
+      !quiet &&
+      !locked &&
+      !closing &&
+      input.allowed()
     if (!enabled && input.active) input.stop()
-    if (enabled && !input.active && input.allowed()) input.start()
+    if (enabled && !input.active) input.start()
   }
   function layout(reset = false) {
     const size = {
@@ -139,6 +146,7 @@ function run() {
     if (key === 'launchAtLogin')
       app.setLoginItemSettings({ openAtLogin: value })
     config[key] = value
+    if (key === 'sync' && !value) permission?.close()
     if (key === 'scale') layout()
     if (key === 'quietApps') watchApps()
     if (key === 'top') pet.setAlwaysOnTop(value, 'floating')
@@ -331,18 +339,20 @@ function run() {
     }
     switch (act) {
       case 'connect':
-        if (!input.allowed()) input.request()
         config.sync = true
         config.paused = false
         reconcile()
         broadcast()
         save()
+        if (
+          isMac &&
+          (!input.allowed() || (!input.active && !locked && !quiet && !hidden))
+        )
+          permission.show(true)
         break
       case 'permission':
         if (isMac)
-          shell.openExternal(
-            'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent'
-          )
+          permission.show(config.sync && !input.active && !config.paused)
         break
       case 'addQuietApp': {
         const file = await dialog.showOpenDialog(panel, {
@@ -459,6 +469,7 @@ function run() {
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     closing = true
+    permission?.close()
     stopWatching()
     endDrag()
     cancelDemo()
@@ -582,6 +593,27 @@ function run() {
       },
       () => config
     )
+    if (isMac) {
+      permission = require('./permission.cjs').createPermissionGuide({
+        parent: () => panel,
+        getState: state,
+        guard,
+        refresh: () => {
+          reconcile()
+          broadcast()
+        },
+        request: () => {
+          flush()
+          input.request()
+        },
+        settingsWindow: require('../native/pawinput.node').settingsWindow,
+        restart: () => {
+          flush()
+          app.relaunch()
+          app.quit()
+        }
+      })
+    }
     const icon = nativeImage
       .createFromPath(
         path.join(base, 'assets', isMac ? 'trayTemplate.png' : 'icon.png')

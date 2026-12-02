@@ -119,10 +119,44 @@ static napi_value fullscreen_app(napi_env e,napi_callback_info i) {
         napi_value output;napi_create_string_utf8(e,result.UTF8String,NAPI_AUTO_LENGTH,&output);return output;
     }
 }
+// Window-server bounds use the same top-left desktop coordinates as Electron.
+// Read the Settings process and its public window geometry without requesting AX access.
+static napi_value settings_window(napi_env e, napi_callback_info info) {
+    @autoreleasepool {
+        napi_value result, value;
+        napi_create_object(e, &result);
+        NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+        NSString *identifier = @"com.apple.systempreferences";
+        const char *owner = [front.bundleIdentifier isEqualToString:identifier] ? "settings" :
+            front.processIdentifier == NSProcessInfo.processInfo.processIdentifier ? "self" : "other";
+        napi_create_string_utf8(e, owner, NAPI_AUTO_LENGTH, &value);
+        napi_set_named_property(e, result, "front", value);
+        NSRunningApplication *settings = [NSRunningApplication runningApplicationsWithBundleIdentifier:identifier].firstObject;
+        if (!settings || settings.hidden) return result;
+        NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+        for (NSDictionary *window in windows) {
+            if ([window[(id)kCGWindowOwnerPID] intValue] != settings.processIdentifier || [window[(id)kCGWindowLayer] intValue] != 0) continue;
+            CGRect rect;
+            if (!CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)window[(id)kCGWindowBounds], &rect) || rect.size.width < 380 || rect.size.height < 300) continue;
+            napi_value bounds;
+            napi_create_object(e, &bounds);
+            const char *keys[] = {"x", "y", "width", "height"};
+            const double values[] = {rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+            for (int i = 0; i < 4; i++) {
+                napi_create_int32(e, (int32_t)round(values[i]), &value);
+                napi_set_named_property(e, bounds, keys[i], value);
+            }
+            napi_set_named_property(e, result, "bounds", bounds);
+            break;
+        }
+        return result;
+    }
+}
 static napi_value init(napi_env e,napi_value exports) {
     napi_property_descriptor props[]={
         {"allowed",0,allowed,0,0,0,napi_default,0},{"request",0,request,0,0,0,napi_default,0},
         {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
+        {"settingsWindow",0,settings_window,0,0,0,napi_default,0},
         {"fullscreenApp",0,fullscreen_app,0,0,0,napi_default,0},{"caps",0,caps_state,0,0,0,napi_default,0}};
     napi_define_properties(e,exports,sizeof(props)/sizeof(*props),props); return exports;
 }

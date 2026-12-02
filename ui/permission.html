@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'"
+    />
+    <link rel="stylesheet" href="permission.css" />
+    <title>PawShift</title>
+  </head>
+  <body>
+    <header>
+      <span class="wordmark">PawShift</span
+      ><button id="close" aria-label="关闭">×</button>
+    </header>
+    <div class="illustration" aria-hidden="true">
+      <canvas id="cat" width="640" height="164"></canvas>
+    </div>
+    <main>
+      <h1 id="heading"></h1>
+      <p id="copy"></p>
+      <div id="tile" draggable="true" hidden>
+        <img id="icon" draggable="false" alt="" />
+        <div><strong id="appname"></strong><small id="dragLabel"></small></div>
+        <span class="grip" aria-hidden="true"></span>
+      </div>
+      <div id="privacy" hidden>
+        <span aria-hidden="true">⌘</span>
+        <p id="privacyCopy"></p>
+      </div>
+      <div class="controls">
+        <button id="primary"></button>
+        <div class="links">
+          <button id="secondary" hidden></button
+          ><button id="extra" hidden></button>
+        </div>
+      </div>
+    </main>
+    <script src="skins.js"></script>
+    <script src="illustration.js"></script>
+    <script src="permission.js"></script>
+  </body>
+</html>

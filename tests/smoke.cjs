@@ -78,6 +78,26 @@ async function main() {
         omitBackground: true
       })
     }
+    if (process.platform === 'darwin') {
+      await studio.getByRole('button', { name: '键鼠', exact: true }).click()
+      await studio.getByRole('button', { name: '输入监控权限指南' }).click()
+      const guide = await windowBy(app, 'permission')
+      const state = await studio.evaluate(() => desk.state())
+      await guide
+        .getByRole('heading', {
+          name: state.allowed ? '输入监控已开启' : '让猫咪跟着你敲键'
+        })
+        .waitFor()
+      await Promise.all([
+        guide.waitForEvent('close', { timeout: 5000 }),
+        guide.getByRole('button', { name: '关闭', exact: true }).dispatchEvent('click')
+      ])
+      assert.equal(
+        (await studio.evaluate(() => desk.state())).prefs.sync,
+        false
+      )
+      await studio.getByRole('button', { name: '伙伴', exact: true }).click()
+    }
     await studio.getByRole('button', { name: '试敲键盘' }).click()
     await pet.waitForFunction(() =>
       pet.particles.some((p) => p.label === 'M' || p.label === 'O')

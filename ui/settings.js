@@ -167,8 +167,8 @@ function render(s) {
         'Connect to follow keyboard and mouse activity in other apps.'
       )
     }
-    if (s.prefs.sync && !s.allowed)
-      action('打开系统输入监控设置', 'Open Input Monitoring settings', () =>
+    if (s.platform === 'darwin')
+      action('输入监控权限指南', 'Input Monitoring guide', () =>
         desk.act('permission')
       )
     row('隐私模式', 'Privacy mode', 'privacy')
