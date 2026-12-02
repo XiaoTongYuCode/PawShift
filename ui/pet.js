@@ -2,6 +2,20 @@ const canvas = document.querySelector('canvas')
 const notice = document.querySelector('#disconnected')
 const connect = document.querySelector('#connect')
 const dismiss = document.querySelector('#dismiss')
+const resize = document.querySelector('#resize')
+function setGeometry(g) {
+  if (!g) return
+  const style = document.documentElement.style
+  for (const [key, value] of Object.entries({
+    'scene-x': g.x,
+    'scene-y': g.y,
+    'scene-width': g.width,
+    'scene-height': g.height,
+    'ink-right': g.right,
+    'ink-bottom': g.bottom
+  }))
+    style.setProperty('--' + key, value + 'px')
+}
 let dismissed = false
 connect.onclick = () => desk.act('connect')
 dismiss.onclick = () => {
@@ -10,6 +24,10 @@ dismiss.onclick = () => {
 }
 let pet
 function sync(s) {
+  setGeometry(s.geometry)
+  resize.title = s.lang === 'zh' ? '拖动调整大小' : 'Drag to resize'
+  resize.setAttribute('aria-label', resize.title)
+  resize.hidden = s.prefs.passThrough
   notice.hidden = dismissed || s.active || s.prefs.paused || s.quiet || s.hidden
   document.documentElement.lang = s.lang
   canvas.setAttribute(
@@ -36,6 +54,7 @@ function sync(s) {
   } else pet.configure({ ...s.prefs, lang: s.lang, listening: s.active })
   if (s.active) pet.setCaps(s.caps, performance.now(), true)
 }
+desk.on('geometry', setGeometry)
 desk.on('state', sync)
 desk.state().then(sync)
 desk.on('gesture', (e) => pet?.input(e))
@@ -49,12 +68,14 @@ window.addEventListener('dblclick', (e) => {
   if (e.target === canvas) desk.act('settings')
 })
 window.addEventListener('pointerdown', (e) => {
-  if (e.button === 0 && e.target === canvas) {
-    canvas.setPointerCapture(e.pointerId)
-    desk.act('dragStart')
+  if (e.button === 0 && (e.target === canvas || resize.contains(e.target))) {
+    const target = e.target === canvas ? canvas : resize
+    target.setPointerCapture(e.pointerId)
+    desk.act(target === canvas ? 'dragStart' : 'resizeStart')
   }
 })
 window.addEventListener('pointerup', () => desk.act('dragStop'))
+window.addEventListener('pointercancel', () => desk.act('dragStop'))
 window.addEventListener('lostpointercapture', () => desk.act('dragStop'))
 
 document.addEventListener('visibilitychange', () =>

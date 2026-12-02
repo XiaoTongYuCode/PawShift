@@ -2,7 +2,7 @@ const defaults = Object.freeze({
   cat: 'maple',
   language: 'auto',
   layout: 'us',
-  scale: 100,
+  scale: 80,
   privacy: false,
   sync: false,
   paused: false,
@@ -78,4 +78,44 @@ function place(rect, area) {
     height: rect.height
   }
 }
-module.exports = { defaults, normalize, preferences, place, systemLanguage }
+// Bounds of the seated cat, mouse and keyboard in the desktop scene (888 × 756).
+// The canvas keeps its extra room for cats walking in and out during a handover.
+function petFrame(scale, skin) {
+  const width = Math.round((564 * scale) / 100)
+  const height = Math.round((480 * scale) / 100)
+  const k = Math.min(width / 888, height / 756)
+  const x = (p) => Math.round((width - 888 * k) / 2 + p * k)
+  const y = (p) => Math.round((height - 756 * k) / 2 + p * k)
+  const left = x(146),
+    top = y(skin?.tufts ? 158 : 179)
+  return {
+    width,
+    height,
+    ink: { x: left, y: top, width: x(576) - left, height: y(615) - top }
+  }
+}
+
+function positionPet(frame, requested, area) {
+  const ink = place({ ...frame.ink, ...requested }, area)
+  const scene = {
+    x: ink.x - frame.ink.x,
+    y: ink.y - frame.ink.y,
+    width: frame.width,
+    height: frame.height
+  }
+  // macOS constrains a panel to its work area. Scroll the transparent margins
+  // inside that panel so the artwork can still reach every edge.
+  const window = place(scene, area)
+  window.width = Math.min(window.width, area.width)
+  window.height = Math.min(window.height, area.height)
+  return { ink, scene, window }
+}
+module.exports = {
+  defaults,
+  normalize,
+  preferences,
+  place,
+  petFrame,
+  positionPet,
+  systemLanguage
+}

@@ -43,3 +43,48 @@ test('auto selects the first supported system language in preference order', () 
   assert.equal(systemLanguage(['ja-JP']), 'en')
   assert.equal(systemLanguage([]), 'en')
 })
+
+test('the seated artwork and resize corner can reach every work-area edge', () => {
+  const { petFrame, positionPet } = require('../desktop/model.cjs')
+  const area = { x: -1440, y: -90, width: 1440, height: 875 }
+  for (const scale of [40, 80, 100, 140]) {
+    for (const tufts of [false, true]) {
+      const frame = petFrame(scale, { tufts })
+      for (const dx of [-1e4, 1e4]) {
+        for (const dy of [-1e4, 1e4]) {
+          const { ink, scene, window } = positionPet(
+            frame,
+            { x: dx, y: dy },
+            area
+          )
+          assert.equal(
+            dx < 0 ? ink.x : ink.x + ink.width,
+            area.x + (dx < 0 ? 0 : area.width)
+          )
+          assert.equal(
+            dy < 0 ? ink.y : ink.y + ink.height,
+            area.y + (dy < 0 ? 0 : area.height)
+          )
+          assert.deepEqual(window, place(window, area))
+          assert.equal(scene.x + frame.ink.x, ink.x)
+          assert.equal(scene.y + frame.ink.y, ink.y)
+        }
+      }
+    }
+  }
+})
+
+test('resizing away from an edge holds the visible upper-left corner still', () => {
+  const { petFrame, positionPet } = require('../desktop/model.cjs')
+  const area = { x: 0, y: 24, width: 1440, height: 870 }
+  for (const scale of [40, 80, 140]) {
+    const { ink, scene, window } = positionPet(
+      petFrame(scale),
+      { x: 390, y: 285 },
+      area
+    )
+    assert.equal(ink.x, 390)
+    assert.equal(ink.y, 285)
+    assert.deepEqual(scene, window)
+  }
+})

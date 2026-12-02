@@ -240,8 +240,8 @@ function render(s) {
     action('选择应用', 'Choose application', () => desk.act('addQuietApp'))
     action('版本与下载', 'Releases', () => desk.act('releases'))
     note(
-      '拖动猫咪可以移动位置。右键猫咪或点击菜单栏图标可打开菜单。',
-      'Drag the cat to move it. Right-click it or open its tray icon for more controls.'
+      '拖动猫咪可贴到桌面边缘，拖动键盘右下角的箭头可调整大小。右键猫咪或点击菜单栏图标可打开菜单。',
+      'Drag the cat to the desktop edge or drag the arrow at the keyboard’s lower right to resize it. Right-click it or open its tray icon for more controls.'
     )
   }
 }

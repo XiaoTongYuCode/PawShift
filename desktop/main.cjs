@@ -13,7 +13,13 @@ const {
 } = require('electron')
 const fs = require('node:fs'),
   path = require('node:path')
-const { normalize, preferences, place, systemLanguage } = require('./model.cjs')
+const {
+  normalize,
+  preferences,
+  petFrame,
+  positionPet,
+  systemLanguage
+} = require('./model.cjs')
 const { createInput } = require('./input.cjs')
 const skins = require('../ui/skins.js')
 const base = path.join(__dirname, '..')
@@ -39,6 +45,7 @@ function run() {
     config,
     filename,
     location,
+    placement,
     hidden = false,
     locked = false,
     closing = false,
@@ -79,7 +86,8 @@ function run() {
     platform: process.platform,
     hidden,
     quiet,
-    skins: extras
+    skins: extras,
+    geometry: placement && viewGeometry(placement)
   })
   function send(win, topic, value) {
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed())
@@ -119,23 +127,67 @@ function run() {
     if (!enabled && input.active) input.stop()
     if (enabled && !input.active) input.start()
   }
+  const currentFrame = () =>
+    petFrame(config.scale, extras[config.cat] || skins.cats[config.cat])
+  function viewGeometry({ scene, window, ink }) {
+    return {
+      x: scene.x - window.x,
+      y: scene.y - window.y,
+      width: scene.width,
+      height: scene.height,
+      right: ink.x + ink.width - window.x,
+      bottom: ink.y + ink.height - window.y
+    }
+  }
+  function applyPlacement(frame, requested, area) {
+    const next = positionPet(frame, requested, area)
+    const prev = placement
+    if (
+      prev &&
+      ['x', 'y', 'width', 'height'].every(
+        (k) =>
+          next.scene[k] === prev.scene[k] &&
+          next.window[k] === prev.window[k] &&
+          next.ink[k] === prev.ink[k]
+      )
+    )
+      return
+    placement = next
+    location = { x: next.scene.x, y: next.scene.y }
+    if (
+      !prev ||
+      ['x', 'y', 'width', 'height'].some(
+        (k) => next.window[k] !== prev.window[k]
+      )
+    )
+      pet.setBounds(next.window)
+    send(pet, 'geometry', viewGeometry(next))
+  }
+  function dragArea(display) {
+    if (!isMac) return display.workArea
+    // Corners next to the Dock are usable. macOS reserves the menu bar at the top.
+    const { x, width, y, height } = display.bounds
+    const top = display.workArea.y
+    return { x, y: top, width, height: y + height - top }
+  }
   function layout(reset = false) {
-    const size = {
-      width: Math.round((564 * config.scale) / 100),
-      height: Math.round((480 * config.scale) / 100)
+    const frame = currentFrame()
+    const ink = location && {
+      ...frame.ink,
+      x: location.x + frame.ink.x,
+      y: location.y + frame.ink.y
     }
-    const area = (
-      !reset && location
-        ? screen.getDisplayMatching({ ...size, ...location })
+    const current = placement?.ink || ink
+    const display =
+      !reset && current
+        ? screen.getDisplayMatching(current)
         : screen.getPrimaryDisplay()
-    ).workArea
-    const pos = (!reset && location) || {
-      x: area.x + area.width - size.width - 20,
-      y: area.y + area.height - size.height - 22
+    const area = display.workArea
+    const requested = (!reset && current) || {
+      x: area.x + area.width - frame.ink.width - 20,
+      y: area.y + area.height - frame.ink.height - 22
     }
-    const bounds = place({ ...pos, ...size }, area)
-    pet.setBounds(bounds)
-    location = { x: bounds.x, y: bounds.y }
+    applyPlacement(frame, { x: requested.x, y: requested.y }, dragArea(display))
   }
   function setPref(key, incoming) {
     const value = normalize(key, incoming)
@@ -154,7 +206,7 @@ function run() {
       permission?.refreshLanguage()
     }
     if (key === 'sync' && !value) permission?.close()
-    if (key === 'scale') layout()
+    if (key === 'scale' || key === 'cat') layout()
     if (key === 'quietApps') watchApps()
     if (key === 'top') pet.setAlwaysOnTop(value, 'floating')
     if (key === 'spaces' && isMac)
@@ -221,13 +273,19 @@ function run() {
     hidden = h
     visibility()
   }
+  function showPet() {
+    pet.showInactive()
+    // AppKit can move a newly shown panel above the Dock. Restore the user's
+    // placement after the panel is on screen.
+    if (isMac && placement) pet.setBounds(placement.window)
+  }
   function visibility() {
     const h = hidden || quiet
     if (h) {
       endDrag()
       cancelDemo()
       pet.hide()
-    } else pet.showInactive()
+    } else showPet()
     send(pet, 'visible', !h)
     reconcile()
     broadcast()
@@ -289,30 +347,46 @@ function run() {
     ])
     tray.setContextMenu(menu)
   }
-  function endDrag() {
-    if (drag) clearInterval(drag.timer)
+  function endDrag(sample = false) {
+    if (!drag) return
+    if (sample) drag.update()
+    clearInterval(drag.timer)
+    const resized = drag.startScale !== config.scale
     drag = null
+    save()
+    if (resized) broadcast()
   }
-  function startDrag() {
+  function startDrag(resize = false) {
     endDrag()
     if (config.passThrough) return
-    const anchor = screen.getCursorScreenPoint(),
-      start = pet.getBounds()
-    drag = {
-      timer: setInterval(() => {
-        const p = screen.getCursorScreenPoint(),
-          x = start.x + p.x - anchor.x,
-          y = start.y + p.y - anchor.y
-        if (Math.abs(p.x - anchor.x) + Math.abs(p.y - anchor.y) < 3) return
-        const b = place(
-          { ...start, x, y },
-          screen.getDisplayNearestPoint(p).workArea
+    const anchor = screen.getCursorScreenPoint()
+    const start = placement.ink
+    const startScale = config.scale
+    const display = screen.getDisplayMatching(start)
+    function update() {
+      const p = screen.getCursorScreenPoint()
+      const dx = p.x - anchor.x,
+        dy = p.y - anchor.y
+      if (resize) {
+        // Project the diagonal drag onto the artwork's original diagonal.
+        const delta =
+          (dx * start.width + dy * start.height) /
+          (start.width ** 2 + start.height ** 2)
+        config.scale = normalize('scale', startScale * (1 + delta))
+        applyPlacement(
+          currentFrame(),
+          { x: start.x, y: start.y },
+          dragArea(display)
         )
-        pet.setPosition(b.x, b.y)
-        location = { x: b.x, y: b.y }
-        save()
-      }, 16)
+      } else {
+        applyPlacement(
+          currentFrame(),
+          { x: start.x + dx, y: start.y + dy },
+          dragArea(screen.getDisplayNearestPoint(p))
+        )
+      }
     }
+    drag = { startScale, update, timer: setInterval(update, 16) }
   }
   function demoEvent(e) {
     send(pet, 'demo', e)
@@ -346,6 +420,7 @@ function run() {
     const id = 'skin-' + pack.id
     extras[id] = pack.skin
     config.cat = id
+    layout()
     save()
     broadcast()
     return id
@@ -398,7 +473,8 @@ function run() {
       if (act === 'menu') menu.popup({ window: pet })
       if (act === 'settings') showSettings()
       if (act === 'dragStart') startDrag()
-      if (act === 'dragStop') endDrag()
+      if (act === 'resizeStart') startDrag(true)
+      if (act === 'dragStop') endDrag(true)
       return
     }
     switch (act) {
@@ -612,9 +688,10 @@ function run() {
     layout()
     pet.loadFile(path.join(base, 'ui/pet.html'))
     pet.once('ready-to-show', () => {
-      if (!hidden && !quiet) pet.showInactive()
+      if (!hidden && !quiet) showPet()
     })
     screen.on('display-removed', () => {
+      endDrag()
       layout()
       save()
     })
@@ -655,7 +732,7 @@ function run() {
       )
         return
       const p = screen.getCursorScreenPoint(),
-        b = pet.getBounds(),
+        b = placement.scene,
         factor = b.width / 888
       const dx = p.x - b.x - (88 + 270) * factor,
         dy = p.y - b.y - (210 + 329 - 250) * factor

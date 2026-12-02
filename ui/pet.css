@@ -12,6 +12,11 @@ canvas {
 }
 canvas {
   display: block;
+  position: absolute;
+  left: var(--scene-x, 0px);
+  top: var(--scene-y, 0px);
+  width: var(--scene-width, 100%);
+  height: var(--scene-height, 100%);
   user-select: none;
   -webkit-app-region: no-drag;
   cursor: grab;
@@ -22,8 +27,8 @@ canvas:active {
 
 #disconnected {
   position: absolute;
-  top: 82%;
-  left: 44%;
+  top: min(calc(var(--ink-bottom, 82%) + 2px), calc(100% - 2.4em));
+  left: calc(var(--scene-x, 0px) + var(--scene-width, 100%) * 0.44);
   transform: translateX(-50%);
   display: flex;
   align-items: center;
@@ -51,4 +56,42 @@ canvas:active {
 #disconnected button:focus-visible {
   border-radius: 1em;
   outline: 2px solid #a56b32;
+}
+
+#resize {
+  position: absolute;
+  left: clamp(0px, calc(var(--ink-right, 65%) + 2px), calc(100% - 22px));
+  top: clamp(0px, calc(var(--ink-bottom, 81%) - 22px), calc(100% - 22px));
+  display: grid;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  cursor: nwse-resize;
+  touch-action: none;
+  user-select: none;
+}
+#resize span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #8e867a;
+  border-radius: 5px;
+  background: #fcfaf2;
+  color: #504c47;
+  font:
+    bold 13px/1 system-ui,
+    sans-serif;
+  opacity: 0.45;
+}
+body:hover #resize span,
+#resize:focus-visible span,
+#resize:active span {
+  opacity: 0.9;
+}
+#resize[hidden] {
+  display: none;
 }
