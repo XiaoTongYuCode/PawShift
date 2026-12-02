@@ -231,8 +231,8 @@
       ny = dx / len
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
-      shaft = width - 3 * reaching,
-      r = (width + 0.45 * reaching) * 0.78
+      shaft = width - 0.9 * reaching,
+      r = (width + 1.1 * reaching) * 0.78
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     let elbowEdge
     const rounded = 1 - (1 - planted) * (1 - reaching)
@@ -242,8 +242,8 @@
       const depth = r * (1 + 0.1 * reaching)
       const equator = ey - mix(4, depth - 3.0, reaching)
       const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, reaching)
-      const left = mix(ex + nx * r, ex - r - 3.1 * reaching, rounded)
-      const right = mix(ex - nx * r, ex + r - 3.1 * reaching, rounded)
+      const left = mix(ex + nx * r, ex - r - 0.6 * reaching, rounded)
+      const right = mix(ex - nx * r, ex + r - 0.6 * reaching, rounded)
       const ly = mix(ey + ny * r, equator, rounded)
       const ry = mix(ey - ny * r, equator, rounded)
       const cx = ex + (dx / len) * tipLength
@@ -265,16 +265,20 @@
           elbowY = mix(innerY, upperY, split),
           wristX = mix(halfX, elbowX, split),
           wristY = mix(halfY, elbowY, split),
-          elbowCurve = 48 * reaching
+          elbowCurve = 42 * reaching
         inner = `Q${halfX} ${halfY} ${wristX} ${wristY}
           C${mix(wristX, elbowX, 2 / 3)} ${mix(wristY, elbowY, 2 / 3)}
            ${mix(upperX, elbowX, 2 / 3) + elbowCurve} ${mix(upperY, elbowY, 2 / 3)}
            ${upperX} ${upperY}`
         if (p.pattern === 'solid') elbowEdge = `M${right} ${ry} ${inner}`
       }
+      const root =
+        reaching > 0
+          ? `Q${sx - (dx / len) * width * reaching} ${sy - (dy / len) * width * reaching} ${sx + nx * width} ${sy + ny * width}`
+          : ''
       d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r - 3.1 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 3.1 * reaching)} ${cap(ex - nx * r, cx, ex + r - 3.1 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 3.1 * reaching)} ${right} ${ry}
-        ${inner}Z`
+        C${cap(ex + nx * r, cx, ex - r - 0.6 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 3.1 * reaching)} ${cap(ex - nx * r, cx, ex + r - 0.6 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 3.1 * reaching)} ${right} ${ry}
+        ${inner} ${root}Z`
     }
     if (curl > 0) {
       // Split each quadratic at its midpoint so the extended and folded paws
@@ -392,7 +396,7 @@
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
     const shoulderTone = skin
       .replace('rgb(', 'rgba(')
-      .replace(')', ',' + phase(stand, 0.73, 0.97) + ')')
+      .replace(')', ',' + Math.max(reaching, phase(stand, 0.73, 0.97)) + ')')
     const fill = gradient(c, sx, sy, ex, ey, [
       [0, shoulderTone],
       [0.15, skin],
@@ -463,7 +467,11 @@
         const extension = Math.min(1, Math.max(0, (len - 109) / 72))
         const extended = 1 - (1 - extension) ** 2.25
         const straight = (1 - stand) * (1 - curl)
-        const warm = 0.3 + 0.225 * extended
+        const warm = 0.44 + 0.065 * extended
+        const warmAt = mix(0.6, warm, straight)
+        const darkAt = mix(0.92, 0.965, straight)
+        const midDepth = mix(0.54 - 0.32 * stand - 0.08 * curl, 0.16, straight)
+        const endDepth = 1 - 0.48 * stand
         const tip = gradient(
           c,
           sx,
@@ -472,18 +480,13 @@
           ey + 4 * curl,
           [
             [0, transparent(blend(p.fur, p.fur, 0))],
-            [mix(0.2, 0.01 + 0.25 * extended, straight), pointTone(p, 0)],
+            [mix(0.2, 0.12 + 0.08 * extended, straight), pointTone(p, 0)],
+            [warmAt, pointTone(p, midDepth)],
             [
-              mix(0.6, warm, straight),
-              pointTone(
-                p,
-                mix(0.54 - 0.32 * stand - 0.08 * curl, 0.14, straight)
-              )
+              mix(warmAt, darkAt, 0.5),
+              pointTone(p, mix(midDepth, endDepth, 0.5))
             ],
-            [
-              mix(0.92, 0.885 + 0.073 * extended, straight),
-              pointTone(p, 1 - 0.48 * stand)
-            ],
+            [darkAt, pointTone(p, endDepth)],
             [1, pointTone(p, 1 - 0.36 * stand)]
           ]
         )
@@ -567,10 +570,13 @@
         c,
         contour,
         null,
-        gradient(c, 0, sy, 0, ey, [
+        gradient(c, sx * reaching, sy, ex * reaching, ey, [
           [0, 'rgba(0,0,0,0)'],
-          [0.18, 'rgba(0,0,0,0)'],
-          [0.66, p.pattern === 'point' ? pointTone(p, 0.63) : outline],
+          [0.18 + 0.42 * reaching, 'rgba(0,0,0,0)'],
+          [
+            0.66 + 0.2 * reaching,
+            p.pattern === 'point' ? pointTone(p, 0.63) : outline
+          ],
           [1, outline]
         ]),
         1.3
@@ -601,6 +607,7 @@
       stride = q.stride || 0,
       weight = q.weight || 0
     const reach = q.reach || 0,
+      armReach = q.armReach ?? reach,
       build = p.build || 1,
       breathe = Math.sin(t * 1.55) * 1.3
     const floorDrop = (q.settle || 0) * stand * 7
@@ -783,7 +790,7 @@
           : (behind ? -35 : -67) - arch * (behind ? 4.5 : 6)
       const top = fore
         ? neckX * (i === 3 ? 0.75 - 0.25 * reach : 0.75) +
-          (i === 2 ? 15 * reach : 0) +
+          (i === 2 ? (10 - 0.16 * propX) * reach : 0) +
           k * typing * 6 +
           projectedZ * (0.87 + 0.12 * (1 - typing) * (1 - reach)) +
           yaw * (5 + stand * 13)
@@ -802,7 +809,7 @@
         ),
         fore
           ? mix(
-              -111 - typing * 7 - (i === 2 ? reach * 33 : reach * 3),
+              -111 - typing * 7 - (i === 2 ? reach * 26 : reach * 3),
               neckY + 18,
               stand
             )
@@ -929,7 +936,7 @@
           ? mix(4, yaw * (i === farIndex ? 22 - arch * 5 : 13), stand)
           : mix(
               (i % 2 ? -1 : 1) * (4 + typing * 9) +
-                (i === 2 ? reach * 22.5 : 0),
+                (i === 2 ? armReach * 22.5 : 0),
               yaw * 6,
               stand
             ) -
@@ -937,7 +944,7 @@
         i < 2
           ? 12
           : 15 +
-              (i === 2 ? 1.7 * reach : 0) +
+              (i === 2 ? 2.5 * armReach : 0) +
               1.55 * (1 - stand) * (1 - typing) * (1 - reach),
         shade,
         legStand,
@@ -947,11 +954,11 @@
         i >= 2
           ? (1 - stand) *
               (1 - typing) *
-              (i === 2 ? 1 - reach : 1) *
+              (i === 2 ? 1 - armReach : 1) *
               (1 - phase(-feet[i][1], 3, 16)) *
               (1 - phase(stand * side, 0, 0.15))
           : 0,
-        i === 2 ? reach : 0,
+        i === 2 ? armReach : 0,
         yaw,
         i < 2
       )
@@ -972,18 +979,26 @@
     // Projecting an already turning torso a second time would flatten its back.
     const folding = q.fold > 0 || q.unfold !== undefined
     const stanceYaw = q.fold > 0 ? stand : yaw
-    const bodyHipX = folding ? hipX + stanceYaw * 26 : hipX
+    // Desk gestures shift the neck above a planted pelvis. Handovers can turn both.
+    const seatedHip = -26 * (yaw + 0.16 * reach)
+    const bodyHipX =
+      mix(seatedHip, hipX, stand) + (folding ? stanceYaw * 26 : 0)
     const bodyHipY = folding ? hipY + stand * 19 : hipY + 21 * tucked
     const bodyNeckX = folding ? neckX - stanceYaw * (43 + arch * 6) : neckX
     const bodyNeckY = folding ? neckY - stand * 79 : neckY
     const bodyWidth = folding
       ? build * (83 + 6 * Math.abs(yaw - stanceYaw))
       : breadth + 14 * build * tucked
-    const left = Math.min(bodyHipX - bodyWidth, bodyNeckX - bodyWidth * 0.62),
+    const hipLeft = bodyHipX - bodyWidth
+    const left = mix(
+        hipLeft,
+        Math.min(hipLeft, bodyNeckX - bodyWidth * 0.62),
+        stand
+      ),
       right =
         Math.max(bodyHipX + bodyWidth, bodyNeckX + bodyWidth * 0.62) -
-        8 * reach * (1 - stand)
-    const bottom = bodyHipY + mix(25 - typing * 1.5, 20, folding ? 0 : stand),
+        13 * reach * (1 - stand)
+    const bottom = bodyHipY + mix(27.8 - typing * 1.5, 20, folding ? 0 : stand),
       top = Math.min(bodyNeckY - 14, bodyHipY - 30 - arch * 34)
     const faceDir = q.fold > 0 || yaw > 0 ? 1 : -1,
       blendPose = q.unfold ?? (q.fold > 0 ? 1 - q.fold : stand * side)
@@ -1004,6 +1019,7 @@
         phase(turnProgress, 0.52, 0.73) *
         (1 - phase(turnProgress, 0.86, 0.99)) +
       (q.fold ? 19 * Math.sin(Math.PI * q.fold) * (1 - q.fold) : 0)
+    const rump = (p.rumpWidth ?? 1) - 1
     const project = (x0, y0, x1, y1, pose = blendPose, direction = faceDir) => {
       // A seated cat carries its weight above the heels. The widest part
       // of each flank rises as the shoulders straighten away from the mouse.
@@ -1019,8 +1035,12 @@
         bodyNeckX,
         phase(bodyHipY - y0, 0, bodyHipY - bodyNeckY)
       )
+      const rumpWeight =
+        phase(y0, bodyHipY - 40, bodyHipY - 3) *
+        (1 - phase(y0, bodyHipY + 6, bottom + 4))
       const seatX =
         x0 +
+        (x0 - bodyHipX) * rump * rumpWeight +
         low *
           ((x0 - bodyHipX) * (-0.052 + 0.051 * reach) -
             1 -
@@ -1029,7 +1049,9 @@
         (x0 - axis) * upper * (0.057 - 0.095 * reach)
       const seatY = y0 - (5.6 - 2.7 * reach) * flank - (2.8 - 2 * typing) * low
       const y = mix(seatY, y1, pose)
-      const x = mix(seatX, x1 * direction, pose)
+      const rearMass =
+        phase(-x1, 28, 67) * (1 - phase(-y1, 106, 150)) * phase(-y1, 26, 61)
+      const x = mix(seatX, (x1 - 58 * rump * rearMass) * direction, pose)
       const twist = rearTwist * phase(-y, 20, 88)
       // The upper haunch rolls behind the shoulders while the lower belly
       // hangs between the two planted hind feet before opening into profile.
@@ -1110,7 +1132,7 @@
             -70 - 22 * throat
           ),
           joint(
-            chestEdge(-3, 98),
+            chestEdge(-3, 99),
             bodyHipY - 43,
             61 + 18 * throat,
             -78 + 4 * throat
@@ -1118,15 +1140,15 @@
         ],
         [
           joint(
-            chestEdge(5, 85),
+            chestEdge(5, 88),
             bodyHipY - 5,
             72 - arch * 14 - 14 * throat,
             -60 + 4 * throat
           ),
-          joint(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)
+          joint(chestEdge(-4, 74), bodyHipY + 5, fore + 11, frontY - 10)
         ],
         [
-          joint(chestEdge(-8, 60), bottom - 1, fore + 20, frontY + 8),
+          joint(chestEdge(-8, 58), bottom - 1, fore + 20, frontY + 8),
           joint(bodyHipX + direction * 50, bottom + 4, fore, frontY + 8)
         ],
         [
@@ -1161,7 +1183,12 @@
           heel(leftX + 7 * direction, bottom - 5, rear - 12, rearY - 6)
         ],
         [
-          joint(leftX - 3 * direction, bodyHipY + 4, -71 - arch * 9, -54),
+          joint(
+            leftX - (3 + 4 * reach) * direction,
+            bodyHipY + 4,
+            -71 - arch * 9,
+            -54
+          ),
           spine[0]
         ],
         [spine[1], spine[2], spine[3]],
@@ -1178,6 +1205,24 @@
       // Both flanks use seven cubics from the neck to the belly. Splitting a
       // Bézier preserves its curve and gives the opposite profile matching joints.
       const breastCurves = asCubics(crown, chest)
+      // Keep one tangent through the ribs and belly as the arm uncovers them.
+      const lean = reach * (1 - pose)
+      if (lean > 0) {
+        for (let i = 1; i < 4; i++) {
+          const incoming = breastCurves[i - 1],
+            outgoing = breastCurves[i]
+          const [x, y] = outgoing[0]
+          const a = incoming[2],
+            b = outgoing[1]
+          const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+          const dx = (b[0] - a[0]) / length,
+            dy = (b[1] - a[1]) / length
+          const back = Math.hypot(x - a[0], y - a[1]),
+            ahead = Math.hypot(b[0] - x, b[1] - y)
+          incoming[2] = between(a, [x - dx * back, y - dy * back], lean)
+          outgoing[1] = between(b, [x + dx * ahead, y + dy * ahead], lean)
+        }
+      }
       const rearCurves = asCubics(breastCurves.at(-1).at(-1), haunch)
         .reverse()
         .map((curve) => curve.reverse())

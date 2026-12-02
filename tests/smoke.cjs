@@ -139,12 +139,19 @@ async function main() {
     const custom = JSON.parse(fs.readFileSync(exported, 'utf8'))
     custom.id = 'test-lynx'
     custom.skin.zh = '雪爪'
+    assert.equal(typeof custom.skin.headRoundness, 'number')
+    assert.equal(typeof custom.skin.rumpWidth, 'number')
     custom.skin.tufts = true
+    custom.skin.headRoundness = 1.12
+    custom.skin.rumpWidth = 0.91
     fs.writeFileSync(exported, JSON.stringify(custom))
     await studio.getByRole('button', { name: '导入皮肤' }).click()
     await pet.waitForFunction(
       () =>
-        pet.conf.cat === 'skin-test-lynx' && PawArt.cats['skin-test-lynx'].tufts
+        pet.conf.cat === 'skin-test-lynx' &&
+        PawArt.cats['skin-test-lynx'].tufts &&
+        PawArt.cats['skin-test-lynx'].headRoundness === 1.12 &&
+        PawArt.cats['skin-test-lynx'].rumpWidth === 0.91
     )
     await studio.getByRole('button', { name: '糖枫', exact: true }).click()
     await studio.getByRole('button', { name: '米酥', exact: true }).click()

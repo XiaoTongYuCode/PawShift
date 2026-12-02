@@ -12,6 +12,10 @@ test('all built-in skins can be round-tripped into the common rig', () => {
 test('skin files contain bounded appearance data', () => {
   for (const patch of [
     { build: 7 },
+    { rumpWidth: 1.151 },
+    { headRoundness: 0.84 },
+    { rumpWidth: null },
+    { headRoundness: '1.0' },
     { backStripe: 'transparent' },
     { eye: 'url(https://example.com)' },
     { pattern: 'script' },
@@ -23,4 +27,10 @@ test('skin files contain bounded appearance data', () => {
   assert.throws(() =>
     validate({ version: 1, id: '../../etc', skin: cats.maple })
   )
+})
+
+test('version 1 skins retain neutral proportions when the new fields are omitted', () => {
+  const { headRoundness, rumpWidth, ...legacy } = cats.miso
+  const { skin } = validate({ version: 1, id: 'legacy', skin: legacy })
+  assert.deepEqual(skin, { ...legacy, headRoundness: 1, rumpWidth: 1 })
 })

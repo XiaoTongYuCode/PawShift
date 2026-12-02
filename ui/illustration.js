@@ -97,6 +97,8 @@
     const tracking = view?.attention || 0
     const glance = tracking * s
     const pitch = view?.pitch || 0
+    // Change the cheek arc around the fixed eyes, chin and ear tips.
+    const fullness = ((p.headRoundness ?? 1) - 1) * (1 - sideEar)
     // The muzzle foreshortens below the eyes as the cat tips its head down.
     const chinLift =
       tracking *
@@ -116,12 +118,14 @@
       const sideShift =
         ax < 0 ? -4 : 4 + 23 * Math.min(1, Math.max(0, (ay + 11) / 42))
       const fraction = Math.max(0, Math.min(1, ay / 56))
+      const cheekArc = Math.max(0, 1 - ((ay + 1) / 56) ** 2)
       const lift = chinLift * fraction * fraction * (3 - 2 * fraction)
       return [
         interp(ax, bx) +
           lower * (ax * 0.044 - dir * 7.4) +
           glance * edgeWeight * sideShift +
-          (ax / 66) * cheekWidth,
+          (ax / 66) * cheekWidth +
+          ax * fullness * cheekArc,
         interp(ay, by) + glance * (ay - by) * 0.77 + 2.7 * lower - lift
       ]
     }

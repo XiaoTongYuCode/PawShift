@@ -538,6 +538,7 @@
         t: this.conf.reducedMotion ? 0 : secs,
         tailTime: this.conf.reducedMotion ? 0 : elapsed,
         reach: this.lean,
+        armReach: reach,
         yaw: -0.16 * this.lean,
         headYaw: this.aim[0] * 0.37 * (1 - this.dip),
         keyAim: this.keyAim,
@@ -599,6 +600,7 @@
               typing: rest.typing * atRest,
               keyAim: rest.keyAim * atRest,
               reach: rest.reach * atRest,
+              armReach: rest.armReach * atRest,
               propOffset: rest.propOffset,
               paws: paws.map(([x, y], i) => [
                 lerp(i ? 24 : -29, x, atRest),

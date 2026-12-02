@@ -4,6 +4,8 @@
       pattern: 'solid',
       tufts: false,
       build: 0.96,
+      headRoundness: 1.035,
+      rumpWidth: 1.035,
       en: 'Cinder',
       zh: '墨团',
       breed: ['Black cat', '黑猫'],
@@ -19,6 +21,8 @@
       pattern: 'point',
       tufts: false,
       build: 0.96,
+      headRoundness: 1.045,
+      rumpWidth: 1.045,
       en: 'Miso',
       zh: '米酥',
       breed: ['Siamese', '暹罗猫'],
@@ -34,6 +38,8 @@
       pattern: 'tabby',
       tufts: false,
       build: 0.96,
+      headRoundness: 1.035,
+      rumpWidth: 1.04,
       en: 'Maple',
       zh: '糖枫',
       breed: ['Tabby', '橘白虎斑'],
@@ -50,6 +56,8 @@
       pattern: 'tabby',
       tufts: true,
       build: 1.08,
+      headRoundness: 1.055,
+      rumpWidth: 1.06,
       en: 'Atlas',
       zh: '云杉',
       breed: ['Maine Coon', '缅因猫'],
@@ -81,6 +89,13 @@
       p.build > 1.15
     )
       throw Error('shape')
+    for (const value of [p.headRoundness, p.rumpWidth]) {
+      if (
+        value !== undefined &&
+        (!Number.isFinite(value) || value < 0.85 || value > 1.15)
+      )
+        throw Error('shape')
+    }
     for (const key of fields)
       if (typeof p[key] !== 'string' || !/^#[a-f0-9]{6}$/i.test(p[key]))
         throw Error('color')
@@ -109,6 +124,8 @@
       ...(p.backStripe ? { backStripe: p.backStripe } : {}),
       tufts: p.tufts,
       build: p.build,
+      headRoundness: p.headRoundness ?? 1,
+      rumpWidth: p.rumpWidth ?? 1,
       zh: p.zh,
       en: p.en,
       breed: p.breed.slice()
