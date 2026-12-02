@@ -3,7 +3,11 @@ let state,
   scene,
   tab = 'cat',
   lang = 'en',
-  rendered = ''
+  rendered = '',
+  lastView = '',
+  rosterOffset = 0
+const scrollPositions = new Map()
+const rosterObserver = new ResizeObserver(updateRosterButtons)
 const tx = (zh, en) => (lang === 'zh' ? zh : en)
 function node(tag, props = {}) {
   const el = document.createElement(tag)
@@ -11,7 +15,9 @@ function node(tag, props = {}) {
   return el
 }
 function title(zh, en) {
-  $('panel').append(node('h2', { textContent: tx(zh, en) }))
+  const heading = node('h2', { textContent: tx(zh, en) })
+  $('panel').append(heading)
+  return heading
 }
 function note(zh, en) {
   $('panel').append(node('p', { className: 'note', textContent: tx(zh, en) }))
@@ -22,7 +28,9 @@ function action(zh, en, fn, primary = false) {
     textContent: tx(zh, en),
     onclick: fn
   })
+  b.dataset.focus = en
   $('panel').append(b)
+  return b
 }
 function row(zh, en, key, choices) {
   const p = state.prefs,
@@ -46,6 +54,9 @@ function row(zh, en, key, choices) {
       max: key === 'scale' ? 140 : 100,
       value: p[key]
     })
+    input.dataset.focus = key
+    label.id = key + '-label'
+    input.setAttribute('aria-labelledby', label.id)
     input.oninput = () => (out.textContent = input.value + '%')
     input.onchange = () => desk.set(key, Number(input.value))
     r.append(input, out)
@@ -56,17 +67,44 @@ function row(zh, en, key, choices) {
     input = node('input', { type: 'checkbox', checked: p[key] })
     input.onchange = () => desk.set(key, input.checked)
   }
+  input.dataset.focus = key
   wrap.append(label, input)
   $('panel').append(wrap)
 }
 function drawRoster() {
   const wrap = node('div', { className: 'roster' })
+  const heading = $('panel').querySelector('h2')
+  const tools = node('span', { className: 'roster-tools' })
+  const count = Object.keys(PawArt.cats).length
+  tools.append(
+    node('span', {
+      className: 'count',
+      textContent: tx(count + ' 只', String(count))
+    })
+  )
+  for (const [step, symbol, label] of [
+    [-1, '‹', tx('上一组猫咪', 'Previous companions')],
+    [1, '›', tx('下一组猫咪', 'Next companions')]
+  ]) {
+    const b = node('button', { className: 'roster-arrow', textContent: symbol })
+    b.type = 'button'
+    b.dataset.step = String(step)
+    b.dataset.focus = 'page-' + step
+    b.setAttribute('aria-label', label)
+    b.onclick = () => wrap.scrollBy({ left: step * wrap.clientWidth })
+    tools.append(b)
+  }
+  const head = node('div', { className: 'roster-head' })
+  heading.replaceWith(head)
+  head.append(heading, tools)
   for (const [id, p] of Object.entries(PawArt.cats)) {
     const selected = id === state.prefs.cat
     const b = node('button', {
       className: 'cat' + (selected ? ' selected' : ''),
       onclick: () => desk.set('cat', id)
     })
+    b.dataset.focus = id
+    b.title = p[lang]
     b.setAttribute('aria-pressed', String(selected))
     const portrait = node('canvas', { width: 100, height: 100 }),
       c = portrait.getContext('2d')
@@ -76,8 +114,78 @@ function drawRoster() {
     b.append(portrait, node('span', { textContent: p[lang] }))
     wrap.append(b)
   }
+  wrap.onscroll = () => {
+    rosterOffset = wrap.scrollLeft
+    updateRosterButtons()
+  }
   $('panel').append(wrap)
+  wrap.scrollLeft = rosterOffset
+  if (!lastView) {
+    const selected = wrap.querySelector('.selected')
+    if (selected && selected.offsetLeft - wrap.offsetLeft >= wrap.clientWidth)
+      wrap.scrollLeft =
+        selected.offsetLeft -
+        wrap.offsetLeft -
+        (wrap.clientWidth - selected.offsetWidth) / 2
+  }
+  rosterObserver.observe(wrap)
+  updateRosterButtons()
 }
+function updateRosterButtons() {
+  const list = document.querySelector('.roster')
+  if (!list) return
+  const end = list.scrollWidth - list.clientWidth
+  for (const b of document.querySelectorAll('.roster-arrow')) {
+    b.hidden = end < 2
+    b.setAttribute(
+      'aria-disabled',
+      String(
+        b.dataset.step === '-1'
+          ? list.scrollLeft <= 3
+          : list.scrollLeft >= end - 3
+      )
+    )
+  }
+}
+const views = [
+  ['cat', '伙伴', 'Companion'],
+  ['input', '键鼠', 'Input'],
+  ['desk', '桌面', 'Desktop']
+]
+const navButtons = Array.from($('tabs').querySelectorAll('[role="tab"]'))
+function placeIndicator(animate) {
+  const b = $('tab-' + tab)
+  const pill = $('tabs').firstElementChild
+  if (!animate) pill.style.transition = 'none'
+  pill.style.width = b.offsetWidth + 'px'
+  pill.style.transform = 'translateX(' + b.offsetLeft + 'px)'
+  if (!animate) {
+    void pill.offsetWidth
+    pill.style.removeProperty('transition')
+  }
+}
+function switchView(id, focus = false) {
+  if (!state) return
+  tab = id
+  render(state)
+  if (focus) $('tab-' + id).focus()
+}
+for (const [i, b] of navButtons.entries()) {
+  b.onclick = () => switchView(b.dataset.view)
+  b.onkeydown = (event) => {
+    const next = {
+      ArrowLeft: (i + 2) % 3,
+      ArrowRight: (i + 1) % 3,
+      Home: 0,
+      End: 2
+    }[event.key]
+    if (next === undefined) return
+    event.preventDefault()
+    switchView(views[next][0], true)
+  }
+}
+new ResizeObserver(() => placeIndicator(false)).observe($('tabs'))
+
 function render(s) {
   Object.assign(PawArt.cats, s.skins)
   state = s
@@ -113,10 +221,24 @@ function render(s) {
   )
   $('catname').textContent = cat[lang]
   $('breed').textContent = cat.breed[lang === 'zh' ? 1 : 0]
-  $('typeDemo').textContent = tx('试敲键盘', 'Try typing')
-  $('holdDemo').textContent = tx('组合长按', 'Hold keys')
-  $('pettingDemo').textContent = tx('摸摸脑袋', 'Pet the cat')
-  $('mouseDemo').textContent = tx('试推鼠标', 'Try mouse')
+  $('preview-label').textContent = tx('实时预览', 'Live preview')
+  $('tabs').setAttribute('aria-label', tx('工作台设置', 'Studio settings'))
+  document
+    .querySelector('.audition')
+    .setAttribute('aria-label', tx('动作试演', 'Try an action'))
+  document.body.classList.toggle('native-titlebar', Boolean(s.nativeTitlebar))
+  document.body.classList.toggle('reduce-motion', s.prefs.reducedMotion)
+  for (const [id, short, full] of [
+    ['typeDemo', tx('敲键', 'Type'), tx('试敲键盘', 'Try typing')],
+    ['holdDemo', tx('长按', 'Hold'), tx('组合长按', 'Hold keys')],
+    ['mouseDemo', tx('推鼠标', 'Mouse'), tx('试推鼠标', 'Try mouse')],
+    ['pettingDemo', tx('摸头', 'Pet'), tx('摸摸脑袋', 'Pet the cat')]
+  ]) {
+    const b = $(id)
+    b.lastElementChild.textContent = short
+    b.setAttribute('aria-label', full)
+    b.title = full
+  }
   const status = s.quiet
     ? tx('全屏时已收起', 'Hidden for fullscreen')
     : s.hidden
@@ -125,9 +247,10 @@ function render(s) {
         ? tx('同步已暂停', 'Sync paused')
         : s.active
           ? tx('键鼠已连接', 'Input connected')
-          : tx('启用键鼠同步', 'Connect input')
+          : tx('连接键鼠', 'Connect input')
   $('status').textContent = status
-  $('status').className = s.active ? 'live' : ''
+  $('status').className =
+    s.active && !s.quiet && !s.hidden && !s.prefs.paused ? 'live' : ''
   $('status').onclick = () => {
     if (s.hidden) desk.act('show')
     else if (s.prefs.paused) desk.set('paused', false)
@@ -137,42 +260,44 @@ function render(s) {
       render(s)
     }
   }
-  $('tabs').replaceChildren()
-  $('panel').replaceChildren()
-  for (const [id, z, e] of [
-    ['cat', '伙伴', 'Companion'],
-    ['input', '键鼠', 'Input'],
-    ['desk', '桌面', 'Desktop']
-  ]) {
-    const b = node('button', {
-      className: tab === id ? 'active' : '',
-      textContent: tx(z, e),
-      onclick: () => {
-        tab = id
-        render(state)
-      }
-    })
-    b.setAttribute('aria-pressed', String(tab === id))
-    $('tabs').append(b)
+  const scroller = document.querySelector('.controls')
+  const changedView = lastView !== tab
+  const focusKey = document.activeElement?.dataset.focus
+  if (lastView) scrollPositions.set(lastView, scroller.scrollTop)
+  rosterObserver.disconnect()
+  const roster = document.querySelector('.roster')
+  if (roster) rosterOffset = roster.scrollLeft
+  for (const [id, zh, en] of views) {
+    const b = $('tab-' + id)
+    b.lastElementChild.textContent = tx(zh, en)
+    b.setAttribute('aria-selected', String(id === tab))
+    b.tabIndex = id === tab ? 0 : -1
   }
+  placeIndicator(Boolean(lastView) && changedView)
+  $('panel').setAttribute('aria-labelledby', 'tab-' + tab)
+  $('panel').replaceChildren()
   if (tab === 'cat') {
-    title('选择当班猫咪', 'On the desk')
+    title('我的猫咪', 'My companions')
     drawRoster()
-    action('制作皮肤', 'Create skin', () => PawSkinMaker.open(lang), true)
-    action('导入皮肤', 'Import skin', () => desk.act('importSkin'))
-    action('导出皮肤', 'Export skin', () => desk.act('exportSkin'))
+    row('桌宠大小', 'Cat size', 'scale')
+    title('皮肤', 'Skins')
+    const actions = node('div', { className: 'skin-actions' })
+    actions.append(
+      action('制作皮肤', 'Create skin', () => PawSkinMaker.open(lang), true),
+      action('导入皮肤', 'Import skin', () => desk.act('importSkin')),
+      action('导出皮肤', 'Export skin', () => desk.act('exportSkin'))
+    )
+    $('panel').append(actions)
     title('换班', 'Shift change')
     row('减少动态效果', 'Reduce motion', 'reducedMotion')
     row('播放换班动画', 'Animate the handover', 'exchange')
     row('换班叫声', 'Handover chirp', 'exchangeSound')
-    row('桌宠大小', 'Cat size', 'scale')
   } else if (tab === 'input') {
     title('键鼠同步', 'Input sync')
     if (!s.active && !s.prefs.paused) {
-      action('连接键鼠', 'Connect input', () => desk.act('connect'), true)
       note(
-        '连接后，桌宠会跟随其他应用里的键鼠动作。',
-        'Connect to follow keyboard and mouse activity in other apps.'
+        '点击右上角的「连接键鼠」，让猫咪跟随其他应用里的键鼠动作。',
+        'Choose Connect input in the toolbar to follow keyboard and mouse activity in other apps.'
       )
     }
     if (s.platform === 'darwin')
@@ -244,6 +369,14 @@ function render(s) {
       'Drag the cat to the desktop edge or drag the arrow at the keyboard’s lower right to resize it. Right-click it or open its tray icon for more controls.'
     )
   }
+  if (!changedView && focusKey) {
+    const control = Array.from(
+      $('panel').querySelectorAll('[data-focus]')
+    ).find((el) => el.dataset.focus === focusKey)
+    control?.focus({ preventScroll: true })
+  }
+  scroller.scrollTop = scrollPositions.get(tab) || 0
+  lastView = tab
 }
 $('typeDemo').onclick = () => desk.act('demoKey')
 $('mouseDemo').onclick = () => desk.act('demoMouse')

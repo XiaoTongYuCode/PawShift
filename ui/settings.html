@@ -11,27 +11,182 @@
     <title>PawShift</title>
   </head>
   <body>
-    <header>
+    <header class="toolbar">
       <div class="mark">
-        <img src="../assets/icon.png" alt="" /><b>PawShift</b>
+        <span class="brand-icon"
+          ><svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="none"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <ellipse cx="5.8" cy="10" rx="2" ry="2.7" />
+            <ellipse cx="10" cy="6.4" rx="2" ry="2.8" />
+            <ellipse cx="15.1" cy="6.9" rx="2" ry="2.8" />
+            <ellipse cx="18.8" cy="11" rx="2" ry="2.5" />
+            <path
+              d="M6.8 17c.5-2 2.9-5.8 5.2-5.8 2.4 0 5 3.5 5.4 5.8.5 2.7-1.6 3.4-3.1 2.8-1.6-.7-2.8-.9-4.5-.2-2.1.7-3.6-.2-3-2.6Z"
+            /></svg></span
+        ><b>PawShift</b>
       </div>
-      <button id="status"></button>
+      <nav id="tabs" class="t-tabs" role="tablist">
+        <span class="t-tabs-pill" aria-hidden="true"></span
+        ><button
+          type="button"
+          class="t-tab"
+          role="tab"
+          id="tab-cat"
+          data-view="cat"
+          aria-controls="panel"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            stroke="none"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <ellipse cx="5.8" cy="10" rx="2" ry="2.7" />
+            <ellipse cx="10" cy="6.4" rx="2" ry="2.8" />
+            <ellipse cx="15.1" cy="6.9" rx="2" ry="2.8" />
+            <ellipse cx="18.8" cy="11" rx="2" ry="2.5" />
+            <path
+              d="M6.8 17c.5-2 2.9-5.8 5.2-5.8 2.4 0 5 3.5 5.4 5.8.5 2.7-1.6 3.4-3.1 2.8-1.6-.7-2.8-.9-4.5-.2-2.1.7-3.6-.2-3-2.6Z"
+            /></svg
+          ><span></span></button
+        ><button
+          type="button"
+          class="t-tab"
+          role="tab"
+          id="tab-input"
+          data-view="input"
+          aria-controls="panel"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="2" y="5" width="20" height="14" rx="3" />
+            <path
+              d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M7 12h.1m4 0h.1m4 0h.1M8 15h8"
+            /></svg
+          ><span></span></button
+        ><button
+          type="button"
+          class="t-tab"
+          role="tab"
+          id="tab-desk"
+          data-view="desk"
+          aria-controls="panel"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="2.5" y="4" width="19" height="13" rx="2.5" />
+            <path d="M9 21h6m-3-4v4" /></svg
+          ><span></span>
+        </button>
+      </nav>
+      <button id="status" type="button"></button>
     </header>
     <main>
-      <section class="stage">
+      <section class="stage" aria-labelledby="catname">
         <div class="caption">
+          <div class="stage-label">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M2 12h4l3-7 4 14 3-9 2 2h4" /></svg
+            ><span id="preview-label"></span>
+          </div>
           <h1 id="catname"></h1>
           <p id="breed"></p>
         </div>
         <div class="illustration"><canvas id="preview"></canvas></div>
-        <div class="audition">
-          <button id="typeDemo"></button><button id="holdDemo"></button
-          ><button id="mouseDemo"></button><button id="pettingDemo"></button>
+        <div class="audition" role="group">
+          <button type="button" id="typeDemo">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="2" y="5" width="20" height="14" rx="3" />
+              <path
+                d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M7 12h.1m4 0h.1m4 0h.1M8 15h8"
+              /></svg
+            ><span></span></button
+          ><button type="button" id="holdDemo">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M8 8H5.5a2.5 2.5 0 1 1 2.5-2.5V18a2.5 2.5 0 1 1-2.5-2.5H18a2.5 2.5 0 1 1-2.5 2.5V5.5A2.5 2.5 0 1 1 18 8H8Z"
+              /></svg
+            ><span></span></button
+          ><button type="button" id="mouseDemo">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <rect x="5.5" y="2" width="13" height="20" rx="6.5" />
+              <path d="M12 6v4" /></svg
+            ><span></span></button
+          ><button type="button" id="pettingDemo">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path
+                d="M8 13V7a1.5 1.5 0 0 1 3 0v4-6a1.5 1.5 0 0 1 3 0v6-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5c0 4-2.2 7-6.4 7H12c-2.2 0-3.6-.8-4.8-2.4l-3.7-5a1.5 1.5 0 0 1 2.3-1.9L8 14"
+              /></svg
+            ><span></span>
+          </button>
         </div>
       </section>
       <section class="controls">
-        <nav id="tabs"></nav>
-        <div id="panel"></div>
+        <div id="panel" role="tabpanel" tabindex="0"></div>
       </section>
     </main>
     <dialog id="maker" aria-labelledby="maker-title">

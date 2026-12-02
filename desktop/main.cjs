@@ -84,6 +84,7 @@ function run() {
     caps: Boolean(input?.active && !config.privacy && input.caps),
     allowed: input?.allowed() ?? false,
     platform: process.platform,
+    nativeTitlebar: isMac,
     hidden,
     quiet,
     skins: extras,
@@ -256,14 +257,21 @@ function run() {
       return
     }
     panel = new BrowserWindow({
-      width: 860,
-      height: 600,
+      width: 960,
+      height: 630,
       minWidth: 670,
       minHeight: 495,
       title: 'PawShift',
       show: false,
       autoHideMenuBar: true,
-      backgroundColor: '#fbf9f3',
+      backgroundColor: '#f8f9fb',
+      ...(isMac && {
+        titleBarStyle: 'hiddenInset',
+        trafficLightPosition: { x: 15, y: 22 },
+        vibrancy: 'under-window',
+        visualEffectState: 'active',
+        backgroundColor: '#00000000'
+      }),
       icon: path.join(base, 'assets/icon.png'),
       webPreferences: securePrefs()
     })

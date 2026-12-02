@@ -58,12 +58,12 @@ async function main() {
       () => document.querySelectorAll('.cat').length === 4
     )
     await studio.evaluate(() => desk.set('language', 'zh'))
-    await studio.getByRole('button', { name: '桌面', exact: true }).click()
+    await studio.getByRole('tab', { name: '桌面', exact: true }).click()
     await studio.getByLabel('语言', { exact: true }).selectOption('en')
-    await studio.getByRole('button', { name: 'Desktop', exact: true }).waitFor()
+    await studio.getByRole('tab', { name: 'Desktop', exact: true }).waitFor()
     await pet.getByRole('button', { name: 'Dismiss for this session' }).waitFor()
     await studio.getByLabel('Language', { exact: true }).selectOption('zh')
-    await studio.getByRole('button', { name: '伙伴', exact: true }).click()
+    await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
     await pet.getByRole('button', { name: '本次关闭提示' }).click()
     assert.equal(await pet.locator('#disconnected').isVisible(), false)
     await studio.getByRole('button', { name: '米酥', exact: true }).click()
@@ -85,7 +85,7 @@ async function main() {
       })
     }
     if (process.platform === 'darwin') {
-      await studio.getByRole('button', { name: '键鼠', exact: true }).click()
+      await studio.getByRole('tab', { name: '键鼠', exact: true }).click()
       await studio.getByRole('button', { name: '输入监控权限指南' }).click()
       const guide = await windowBy(app, 'permission')
       const state = await studio.evaluate(() => desk.state())
@@ -105,7 +105,7 @@ async function main() {
         (await studio.evaluate(() => desk.state())).prefs.sync,
         false
       )
-      await studio.getByRole('button', { name: '伙伴', exact: true }).click()
+      await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
     }
     // Observe the first rendered key label as its demo event is delivered.
     // The studio click may return after that short-lived label has faded.
@@ -175,7 +175,7 @@ async function main() {
       return { count, balanced: seen }
     })
     assert.ok(checked.count > 600 && checked.balanced)
-    await studio.getByRole('button', { name: '键鼠', exact: true }).click()
+    await studio.getByRole('tab', { name: '键鼠', exact: true }).click()
     if (process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true') {
       await studio
         .getByRole('button', { name: '连接键鼠', exact: true })
@@ -265,7 +265,7 @@ async function main() {
       await studio
         .getByRole('button', { name: '断开键鼠', exact: true })
         .click()
-    await studio.getByRole('button', { name: '桌面', exact: true }).click()
+    await studio.getByRole('tab', { name: '桌面', exact: true }).click()
     await studio.getByRole('button', { name: '隐藏桌宠', exact: true }).click()
     assert.equal((await studio.evaluate(() => desk.state())).hidden, true)
     await studio
@@ -275,7 +275,7 @@ async function main() {
     await studio.getByLabel('鼠标穿透').check()
     await studio.getByLabel('鼠标穿透').uncheck()
     await studio.getByRole('button', { name: '移回屏幕角落' }).click()
-    await studio.getByRole('button', { name: '伙伴', exact: true }).click()
+    await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
     await studio.getByLabel('桌宠大小').fill('120')
     await pet.waitForFunction(() => pet.conf.scale === 120)
     const data = await app.evaluate(({ BrowserWindow }) =>
