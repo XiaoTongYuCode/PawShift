@@ -17,7 +17,7 @@ LanguageDetectionMethod=uilanguage
 ShowLanguageDialog=auto
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "chinese"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinese"; MessagesFile: "languages\ChineseSimplified.isl"
 [Files]
 Source: "..\dist\PawShift-win32-x64\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Tasks]
