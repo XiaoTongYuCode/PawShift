@@ -109,7 +109,7 @@
     const name = (v) =>
       typeof v === 'string' &&
       v.trim() &&
-      v.length <= 35 &&
+      [...v].length <= 35 &&
       !/[\x00-\x1f]/.test(v)
     if (
       !name(p.zh) ||

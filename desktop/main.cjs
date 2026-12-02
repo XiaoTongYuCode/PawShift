@@ -342,6 +342,52 @@ function run() {
         event.senderFrame === w.webContents.mainFrame
     )
   }
+  function adoptSkin(pack) {
+    const id = 'skin-' + pack.id
+    extras[id] = pack.skin
+    config.cat = id
+    save()
+    broadcast()
+    return id
+  }
+  ipcMain.handle('create-skin', (e, skin) => {
+    if (!authorize(e) || e.sender !== panel?.webContents) return null
+    const id =
+      'cat-' +
+      require('node:crypto').randomUUID().replaceAll('-', '').slice(0, 24)
+    return adoptSkin(skins.validate({ version: 1, id, skin }))
+  })
+  ipcMain.handle('photo-landmarks', (e, bytes) => {
+    if (
+      !isMac ||
+      !authorize(e) ||
+      e.sender !== panel?.webContents ||
+      !(bytes instanceof Uint8Array) ||
+      bytes.byteLength > 1024 * 1024
+    )
+      return null
+    const helper = path.join(
+      app.getAppPath().replace(/\.asar$/, '.asar.unpacked'),
+      'native',
+      'pawphoto'
+    )
+    return new Promise((resolve) => {
+      const child = require('node:child_process').execFile(
+        helper,
+        [],
+        { timeout: 9000, maxBuffer: 16384 },
+        (error, text) => {
+          try {
+            resolve(error || !text ? null : JSON.parse(text))
+          } catch {
+            resolve(null)
+          }
+        }
+      )
+      child.stdin.on('error', () => {})
+      child.stdin.end(Buffer.from(bytes))
+    })
+  })
   ipcMain.handle('state', (e) => (authorize(e) ? state() : null))
   ipcMain.handle('set', (e, key, v) => {
     if (authorize(e) && e.sender === panel?.webContents) setPref(key, v)
@@ -402,13 +448,9 @@ function run() {
           const file = chosen.filePaths[0]
           if (fs.statSync(file).size > 32768) throw Error('size')
           const pack = skins.validate(
-              JSON.parse(await fs.promises.readFile(file, 'utf8'))
-            ),
-            id = 'skin-' + pack.id
-          extras[id] = pack.skin
-          config.cat = id
-          save()
-          broadcast()
+            JSON.parse(await fs.promises.readFile(file, 'utf8'))
+          )
+          adoptSkin(pack)
         } catch {
           dialog.showMessageBox(panel, {
             type: 'warning',

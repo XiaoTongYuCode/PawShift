@@ -20,7 +20,7 @@ async function main() {
       platform === 'win32' ? 'icon.ico' : 'icon.icns'
     ),
     overwrite: true,
-    asar: { unpack: '**/*.{node,exe}' },
+    asar: { unpack: '**/{*.node,*.exe,pawphoto}' },
     prune: true,
     osxSign: false,
     ignore: [

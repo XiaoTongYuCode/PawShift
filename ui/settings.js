@@ -82,6 +82,7 @@ function render(s) {
   Object.assign(PawArt.cats, s.skins)
   state = s
   lang = s.lang
+  PawSkinMaker.setLanguage(lang)
   document.documentElement.lang = lang
   if (!scene)
     scene = new PawScene($('preview'), {
@@ -157,6 +158,7 @@ function render(s) {
   if (tab === 'cat') {
     title('选择当班猫咪', 'On the desk')
     drawRoster()
+    action('制作皮肤', 'Create skin', () => PawSkinMaker.open(lang), true)
     action('导入皮肤', 'Import skin', () => desk.act('importSkin'))
     action('导出皮肤', 'Export skin', () => desk.act('exportSkin'))
     title('换班', 'Shift change')

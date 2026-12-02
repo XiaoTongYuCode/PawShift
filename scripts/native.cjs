@@ -32,6 +32,29 @@ if (process.platform === 'darwin') {
     ],
     { stdio: 'inherit' }
   )
+  const photo = path.resolve('native/pawphoto')
+  execFileSync(
+    'xcrun',
+    [
+      'clang',
+      '-O2',
+      '-arch',
+      'arm64',
+      '-arch',
+      'x86_64',
+      '-mmacosx-version-min=12.0',
+      '-fobjc-arc',
+      '-framework',
+      'Foundation',
+      '-framework',
+      'Vision',
+      path.resolve('native/photo.m'),
+      '-o',
+      photo
+    ],
+    { stdio: 'inherit' }
+  )
+  execFileSync('codesign', ['--force', '--sign', '-', photo])
   execFileSync('codesign', ['--force', '--sign', '-', output], {
     stdio: 'inherit'
   })

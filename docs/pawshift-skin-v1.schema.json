@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PawShift cat skin v1",
+  "type": "object",
+  "required": ["version", "id", "skin"],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
+    "skin": {
+      "type": "object",
+      "required": [
+        "pattern",
+        "tufts",
+        "build",
+        "zh",
+        "en",
+        "breed",
+        "fur",
+        "shadow",
+        "light",
+        "bib",
+        "ear",
+        "eye",
+        "nose"
+      ],
+      "properties": {
+        "pattern": {
+          "enum": ["solid", "tabby", "tuxedo", "point"]
+        },
+        "tufts": {
+          "type": "boolean"
+        },
+        "build": {
+          "$ref": "#/$defs/proportion"
+        },
+        "zh": {
+          "$ref": "#/$defs/name"
+        },
+        "en": {
+          "$ref": "#/$defs/name"
+        },
+        "breed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "English and Chinese coat or breed labels, in that order."
+        },
+        "fur": {
+          "$ref": "#/$defs/color"
+        },
+        "shadow": {
+          "$ref": "#/$defs/color"
+        },
+        "light": {
+          "$ref": "#/$defs/color"
+        },
+        "bib": {
+          "$ref": "#/$defs/color"
+        },
+        "ear": {
+          "$ref": "#/$defs/color"
+        },
+        "eye": {
+          "$ref": "#/$defs/color"
+        },
+        "nose": {
+          "$ref": "#/$defs/color"
+        },
+        "backStripe": {
+          "$ref": "#/$defs/color"
+        },
+        "headRoundness": {
+          "$ref": "#/$defs/proportion"
+        },
+        "rumpWidth": {
+          "$ref": "#/$defs/proportion"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 35,
+      "allOf": [
+        {
+          "pattern": "\\S"
+        },
+        {
+          "not": {
+            "pattern": "[\\u0000-\\u001f]"
+          }
+        }
+      ]
+    },
+    "color": {
+      "type": "string",
+      "pattern": "^#[a-fA-F0-9]{6}$"
+    },
+    "proportion": {
+      "type": "number",
+      "minimum": 0.85,
+      "maximum": 1.15,
+      "default": 1
+    }
+  }
+}
