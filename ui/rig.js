@@ -1093,19 +1093,36 @@
         )
       ]
       const crown = joint(bodyNeckX, bodyNeckY - 40, 45, -106)
+      // The chest rises behind the short muzzle and curves into the near foreleg.
+      const throat = 1 - 0.78 * arch
       const chest = [
         [
-          joint(bodyNeckX + direction * 49, bodyNeckY - 40, 71, -108),
+          joint(
+            bodyNeckX + direction * 49,
+            bodyNeckY - 40,
+            71 + 20 * throat,
+            -108 - 14 * throat
+          ),
           joint(
             bodyNeckX + direction * (47 + 9 * reach),
             bodyNeckY - 5,
-            72,
-            -70
+            72 + 31 * throat,
+            -70 - 22 * throat
           ),
-          joint(chestEdge(-3, 98), bodyHipY - 43, 61, -78)
+          joint(
+            chestEdge(-3, 98),
+            bodyHipY - 43,
+            61 + 18 * throat,
+            -78 + 4 * throat
+          )
         ],
         [
-          joint(chestEdge(5, 85), bodyHipY - 5, 72 - arch * 14, -60),
+          joint(
+            chestEdge(5, 85),
+            bodyHipY - 5,
+            72 - arch * 14 - 14 * throat,
+            -60 + 4 * throat
+          ),
           joint(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)
         ],
         [
@@ -1538,6 +1555,8 @@
                 0.0014 * propX)),
         depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
         attention,
+        pitch: lookY,
+        keyBow: typing,
         eyeSlope:
           attention *
           (lookX * (0.006 + 0.037 * lookY * (1 + reach)) -

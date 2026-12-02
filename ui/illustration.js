@@ -96,36 +96,49 @@
     }
     const tracking = view?.attention || 0
     const glance = tracking * s
+    const pitch = view?.pitch || 0
+    // The muzzle foreshortens below the eyes as the cat tips its head down.
+    const chinLift =
+      tracking *
+        (1 +
+          10.5 * pitch +
+          (2.8 * Math.abs(view?.faceAngle || 0)) / 0.59 +
+          1.8 * jaw) +
+      11 * (view?.keyBow || 0)
     // When the eyes follow the pointer, the temples stay over the cheeks.
     // A full handover turn also exposes the side of the jaw.
-    function skull(ax, ay, bx, by) {
+    function skull(ax, ay, bx, by, profileX = bx, profileY = by) {
+      bx += (profileX - bx) * sideEar
+      by += (profileY - by) * sideEar
       const lower = cheek(ay)
       const edgeWeight = Math.min(1, Math.abs(ax) / 54)
       const cheekWidth = glance * (3.1 + 8 * jaw) - 1.3 * jaw
       const sideShift =
         ax < 0 ? -4 : 4 + 23 * Math.min(1, Math.max(0, (ay + 11) / 42))
+      const fraction = Math.max(0, Math.min(1, ay / 56))
+      const lift = chinLift * fraction * fraction * (3 - 2 * fraction)
       return [
         interp(ax, bx) +
           lower * (ax * 0.044 - dir * 7.4) +
           glance * edgeWeight * sideShift +
           (ax / 66) * cheekWidth,
-        interp(ay, by) + glance * (ay - by) * 0.77 + 2.7 * lower
+        interp(ay, by) + glance * (ay - by) * 0.77 + 2.7 * lower - lift
       ]
     }
     const skullPoint = (...coordinates) => skull(...coordinates).join(' ')
     // Pair the frontal cheek and crown landmarks across the centerline.
     // Both sides approach the same outline as yaw crosses zero.
-    const cheeks = `Q${skullPoint(66.5, 0, 66 - 7 * brace, -25)} ${skullPoint(66.5, 13.5, 65 - 8 * brace, -8)}
-      Q${skullPoint(67.5, 35, 65 - 11 * brace, 16)} ${skullPoint(54.5, 47, 44 + 3 * brace, 29)}
-      Q${skullPoint(39, 61, 41, 47 - 16 * brace)} ${skullPoint(0, 61.5, 23 - 4 * brace, 51 - 12 * brace)}
-      Q${skullPoint(-39, 61, 11, 58 - 14 * brace)} ${skullPoint(-54.5, 47, -7, 46 - 5 * brace)}
-      Q${skullPoint(-67.5, 35, -16.5, 40 - 2.5 * brace)} ${skullPoint(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace)}
-      Q${skullPoint(-66.5, 0, -24.5, 5)} ${skullPoint(-63, -11.5, -23, -24)}`
+    const cheeks = `Q${skullPoint(66.5, 0, 66 - 7 * brace, -25, 71 - 16 * brace, -26)} ${skullPoint(66.5, 13.5, 65 - 8 * brace, -8, 67 - 14 * brace, -8)}
+      Q${skullPoint(67.5, 35, 65 - 11 * brace, 16, 66 - 13 * brace, 12)} ${skullPoint(54.5, 47, 44 + 3 * brace, 29, 54 - 12 * brace, 26)}
+      Q${skullPoint(39, 61, 41, 47 - 16 * brace, 42 - 11 * brace, 36)} ${skullPoint(0, 61.5, 23 - 4 * brace, 51 - 12 * brace, 7 - 18 * brace, 38 + 2 * brace)}
+      Q${skullPoint(-39, 61, 11, 58 - 14 * brace, -15 - 14 * brace, 41 + brace)} ${skullPoint(-54.5, 47, -7, 46 - 5 * brace, -23 - 12 * brace, 29 + 3 * brace)}
+      Q${skullPoint(-67.5, 35, -16.5, 40 - 2.5 * brace, -30 - 14 * brace, 18)} ${skullPoint(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace, -24 - 15 * brace, 1)}
+      Q${skullPoint(-66.5, 0, -24.5, 5, -21 - 14 * brace, -12)} ${skullPoint(-63, -11.5, -23, -24, -17 - 13 * brace, -25)}`
     // The smooth skull bounds the facial markings; the visible coat includes
     // both ears and the intervening crown in the very same perimeter.
     const crown = skullPoint(0, -53 + crownDrop, 13, -61)
     const face = `M${crown}
-      C${skullPoint(30, -53 + crownDrop, 36 - 4 * brace, -59 + brace)} ${skullPoint(58, -34.5 + crownDrop * 0.64, 53 - 8 * brace, -50 + 3 * brace)} ${skullPoint(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)}
+      C${skullPoint(30, -53 + crownDrop, 36 - 4 * brace, -59 + brace)} ${skullPoint(58, -34.5 + crownDrop * 0.64, 53 - 8 * brace, -50 + 3 * brace)} ${skullPoint(63, -11.5, 59 - 9 * brace, -36 + 4 * brace, 63 - 13 * brace, -36 + 4 * brace)}
       ${cheeks}
       C${skullPoint(-58, -34.5 + crownDrop * 0.64, -26, -48)} ${skullPoint(-30, -53 + crownDrop, -6, -66)} ${crown}Z`
     const earDepth = view?.depth || 0
@@ -146,13 +159,20 @@
         ].join(' ')
       }
       const templeLocation = near
-        ? skull(-63, -11.5, -23, -24)
-        : skull(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)
+        ? skull(-63, -11.5, -23, -24, -17 - 13 * brace, -25)
+        : skull(
+            63,
+            -11.5,
+            59 - 9 * brace,
+            -36 + 4 * brace,
+            63 - 13 * brace,
+            -36 + 4 * brace
+          )
       const temple = templeLocation.join(' ')
       const [templeX, templeY] = templeLocation
       const [cheekX, cheekY] = near
-        ? skull(-66.5, 0, -24.5, 5)
-        : skull(66.5, 0, 66 - 7 * brace, -25)
+        ? skull(-66.5, 0, -24.5, 5, -21 - 14 * brace, -12)
+        : skull(66.5, 0, 66 - 7 * brace, -25, 71 - 16 * brace, -26)
       const tangent = [
         templeX + (templeX - cheekX) * 0.79,
         templeY + (templeY - cheekY) * 0.79
@@ -278,14 +298,6 @@
     const center = s * (50 + 8 * sideEar)
     if (p.pattern === 'point') {
       c.save()
-      if (sideEar) {
-        const lower = 61 - sideEar * (34 - brace * 2)
-        const boundary = new Path2D(
-          `M-90 -110 H100 V${lower - 18} Q65 ${lower + 4} 40 ${lower + 4} Q-1 ${lower + 5} -25 ${lower - 10} L-90 ${lower - 10}Z`
-        )
-        c.clip(boundary)
-      }
-      c.save()
       c.translate(center, 6 + sideEar * (3 - brace))
       c.scale(1, 0.78 - sideEar * 0.09)
       const mask = c.createRadialGradient(0, 0, 0, 0, 0, 62)
@@ -303,7 +315,6 @@
       }
       c.fillStyle = mask
       c.fillRect(-70, -70, 140, 140)
-      c.restore()
       c.restore()
     } else if (p.pattern === 'tabby') {
       for (const [i, [stripeX, depth]] of [
@@ -344,7 +355,13 @@
     if (p.pattern === 'tabby' || p.pattern === 'tuxedo') {
       const chin = (x, y, px, py) => {
         const drop =
-          tracking * (10.6 - 3 * jaw - 15 * earDepth + (7 * s * x) / 75)
+          tracking *
+            (10.6 -
+              3 * jaw -
+              15 * earDepth +
+              (7 * s * x) / 75 -
+              Math.max(0, pitch) * (4.5 + 11 * Math.min(1, Math.abs(x) / 60))) -
+          3 * (view?.keyBow || 0)
         return pt(x, y + drop, px, py + drop)
       }
       const cx = center * 0.9
@@ -369,7 +386,7 @@
       const edgeOfEar = `Q${12 - brace * 8} ${-56 + brace * 5} ${end}`
       path(
         c,
-        `M${nearEar.temple} ${nearEar.up} ${edgeOfEar} Q-12 -36 ${nearEar.temple}Z`,
+        `M${nearEar.temple} ${nearEar.up} ${edgeOfEar} C${6 - brace * 8} ${-51 + brace * 5} ${-14 - brace * 10} ${-50 + brace * 6} ${nearEar.temple}Z`,
         p.pattern === 'point' ? p.shadow : faceColor
       )
       path(c, `M${nearEar.temple} ${nearEar.up} ${edgeOfEar}`, null, edge, 2.4)
@@ -503,11 +520,17 @@
       )
       c.restore()
     }
-    path(
-      c,
-      `M${noseX - 4.8} ${noseY} Q${noseX} ${noseY - 2} ${noseX + 4.5} ${noseY} Q${noseX + 3} ${noseY + 4} ${noseX} ${noseY + 4.8}Z`,
-      p.nose
-    )
+    const occlusion = Math.min(1, Math.max(0, (s - 0.64) / 0.29))
+    if (occlusion < 1) {
+      c.save()
+      c.globalAlpha *= 1 - occlusion * occlusion * (3 - 2 * occlusion)
+      path(
+        c,
+        `M${noseX - 4.8} ${noseY} Q${noseX} ${noseY - 2} ${noseX + 4.5} ${noseY} Q${noseX + 3} ${noseY + 4} ${noseX} ${noseY + 4.8}Z`,
+        p.nose
+      )
+      c.restore()
+    }
     const whisker =
       p.pattern === 'solid'
         ? '#938c7c'

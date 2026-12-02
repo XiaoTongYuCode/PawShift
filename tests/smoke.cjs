@@ -96,7 +96,10 @@ async function main() {
         .waitFor()
       await Promise.all([
         guide.waitForEvent('close', { timeout: 5000 }),
-        guide.getByRole('button', { name: '关闭', exact: true }).dispatchEvent('click')
+        // Let the evaluation return before AppKit destroys the renderer.
+        guide.getByRole('button', { name: '关闭', exact: true }).evaluate((el) => {
+          setTimeout(() => el.click(), 100)
+        })
       ])
       assert.equal(
         (await studio.evaluate(() => desk.state())).prefs.sync,

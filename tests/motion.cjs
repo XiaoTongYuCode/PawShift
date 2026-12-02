@@ -415,6 +415,19 @@ async function main() {
         maxEarSeamPixels = Math.max(maxEarSeamPixels, interiorInk)
       }
       delete PawArt.cats.earProbe
+      PawArt.cats.noseProbe = { ...PawArt.cats.miso, nose: '#ff00ff' }
+      const noseVisible = [-1, -0.95, 0, 0.95, 1].map((yaw) => {
+        sampleCtx.reset()
+        sampleCtx.setTransform(2, 0, 0, 2, 168, 185)
+        PawArt.head(sampleCtx, 'noseProbe', 0, 0, 1, 0, yaw)
+        const { data } = sampleCtx.getImageData(0, 0, 336, 289)
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] === 255 && data[i + 1] === 0 && data[i + 2] === 255)
+            return true
+        }
+        return false
+      })
+      delete PawArt.cats.noseProbe
       function posture(cat, gaze, reach) {
         sampleCtx.reset()
         sampleCtx.setTransform(0.72, 0, 0, 0.72, 183, 278)
@@ -550,6 +563,7 @@ async function main() {
         keyboardUpdates,
         eyesTurnFirst,
         maxEarSeamPixels,
+        noseVisible,
         maxTurnPixels,
         maxSettledPixels,
         maxCrossingPixels: Math.max(...crossings),
@@ -620,6 +634,7 @@ async function main() {
     assert.ok(metrics.keyboardUpdates)
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
+    assert.deepEqual(metrics.noseVisible, [false, false, true, false, false])
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)
