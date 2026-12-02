@@ -89,7 +89,7 @@ async function main() {
         for (const k of PawKeys.layout(layout)) {
           for (let i = 0; i < 2; i++) {
             s.input({ type: 'key', code: k.code }, t)
-            const contact = s.pawAt(s.lastPaw, t + 95)
+            const contact = s.pawAt(s.lastPaw, t + 118)
             maxError = Math.max(
               maxError,
               Math.hypot(
@@ -97,7 +97,7 @@ async function main() {
                 base + contact[1] - (k.y + k.h / 2)
               )
             )
-            const heldContact = s.pawAt(s.lastPaw, t + 116)
+            const heldContact = s.pawAt(s.lastPaw, t + 138)
             if (
               Math.hypot(
                 heldContact[0] - contact[0],
@@ -509,10 +509,11 @@ async function main() {
       busy.input({ type: 'key', code: 'KeyJ', held: true }, 1100)
       const strike = busy.paws[0]
       const toe = [strike.x - center, strike.y - base]
-      const lift = strike.from[1] - busy.pawAt(0, 1122)[1]
-      const contact = busy.pawAt(0, 1155)
+      const lift = strike.from[1] - busy.pawAt(0, 1145)[1]
+      const contact = busy.pawAt(0, 1198)
       busy.input({ type: 'keyUp', code: 'KeyJ' }, 1160)
-      const rebound = toe[1] - busy.pawAt(0, 1200)[1]
+      const planted = toe[1] - busy.pawAt(0, 1215)[1]
+      const rebound = toe[1] - busy.pawAt(0, 1260)[1]
       busy.input({ type: 'button', button: 1, held: true }, 1600)
       for (let at = 1600; at < 2300; at += 16) busy.paint(at)
       busy.input({ type: 'key', code: 'KeyJ', held: true }, 2300)
@@ -540,6 +541,7 @@ async function main() {
       const busyInput = {
         lift,
         rebound,
+        planted,
         freePaw,
         stroked,
         reopened,
@@ -727,7 +729,13 @@ async function main() {
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.deepEqual(metrics.noseVisible, [false, false, true, false, false])
     const busy = metrics.busyInput
-    assert.ok(busy.lift > 14 && busy.rebound > 13 && busy.error < 0.01)
+    assert.ok(busy.lift > 5 && busy.lift < 14)
+    assert.ok(
+      Math.abs(busy.planted) < 0.01 &&
+        busy.rebound > 10 &&
+        busy.rebound < 36 &&
+        busy.error < 0.01
+    )
     assert.ok(busy.freePaw && busy.stroked > 0.92 && busy.reopened < 0.02)
     assert.ok(metrics.neckBends.every((degrees) => degrees < 35))
     assert.ok(metrics.maxCrossingPixels < 90)

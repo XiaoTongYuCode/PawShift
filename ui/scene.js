@@ -39,7 +39,7 @@
       this.lastPaw = 0
       this.keyAim = 0
       this.keyDirection = 0
-      this.lastTap = this.lastPressAt = -1e4
+      this.lastTap = -1e4
       this.keyEyeAim = 0
       this.lastGazeMove = -Infinity
       this.strokeTime = 0
@@ -79,7 +79,7 @@
       this.wake()
     }
     clear() {
-      this.lastTap = this.lastPressAt = -1e4
+      this.lastTap = -1e4
       this.keyEyeAim = 0
       this.lastGazeMove = -Infinity
       this.strokeTime = 0
@@ -183,11 +183,6 @@
           this.heldKeys.get(e.code).sources.add(demo)
           return
         }
-        const quick =
-          this.conf.privacy || this.conf.reducedMotion
-            ? 0
-            : 1 - smooth((t - this.lastPressAt - 85) / 125)
-        this.lastPressAt = t
         const usingMouse =
           this.buttons.size > 0 || (this.reach > 0.35 && t - this.mouse.t < 145)
         this.lastTap = t
@@ -201,6 +196,12 @@
         this.keyDirection = key ? clamp((center - CX) / 143, -1, 1) : 0
         const x = key ? center : CX + (index ? 31 : -31),
           y = key ? key.y + key.h / 2 : CY + 12
+        // Each paw follows its own cadence when the two hands alternate.
+        const interval = t - (this.paws[index]?.t ?? -Infinity)
+        const quick =
+          this.conf.privacy || this.conf.reducedMotion
+            ? 0
+            : 1 - smooth((interval - 85) / 125)
         const from = this.pawAt(index, t)
         this.paws[index] = { x, y, t, from, code: key?.code, quick }
         if (key && e.held && !this.conf.privacy)
@@ -335,29 +336,28 @@
       const age = Math.max(0, t - p.t)
       const key = [p.x - CX, p.y - CY]
       const quick = p.quick || 0
-      const travel = lerp(94, 48, quick)
+      const travel = lerp(116, 94, quick)
       const landing = age <= travel
       const releaseAt = this.heldKeys.has(p.code)
         ? Infinity
-        : Math.max(p.t + lerp(117, 65, quick), p.released ?? -Infinity)
-      // Release has a fast middle stroke and a soft settle into the curl.
-      const elapsed = Math.max(0, t - releaseAt) / lerp(49, 29, quick)
-      const press = (fraction) => 1 - Math.pow(1 - clamp(fraction), 2.85)
+        : Math.max(p.t + travel + 24, p.released ?? -Infinity)
+      // The paw eases off the key and settles back towards the chest.
+      const elapsed = Math.max(0, t - releaseAt) / lerp(60, 52, quick)
       const u = landing
-        ? press(age / travel)
+        ? smooth(age / travel)
         : 1 - (1 + elapsed) * Math.exp(-elapsed)
       const from = landing ? p.from || base : key
       const to = landing ? key : base
       // Reach laterally just ahead of pressing down on the cap.
-      const across = landing ? press(age / (travel * 0.9)) : u
+      const across = landing ? smooth(age / (travel * 0.9)) : u
       const bend = Math.sin(Math.PI * u)
       // Two quick strokes on the same side still clear the previous cap.
       // Most of the lift happens before the toe settles onto the new key.
       const clearance = landing
         ? quick *
-          24 *
+          11 *
           smooth((from[1] + 65) / 60) *
-          Math.sin(Math.PI * clamp(age / travel))
+          Math.sin((Math.PI * age) / travel) ** 2
         : 0
       return [
         lerp(from[0], to[0], across) - (i ? 1 : -1) * bend * (landing ? 2 : 6),

@@ -59,7 +59,7 @@ function demoSequence(kind) {
   return Array.from('MOSSLING ASD', (ch, i) => {
     const code = ch === ' ' ? 'Space' : 'Key' + ch
     const down = at
-    at += [164, 98, 86, 125, 92, 175][i % 6]
+    at += [185, 155, 140, 170, 145, 200][i % 6]
     return [
       [down, { type: 'key', code, held: true }],
       [down + 52, { type: 'keyUp', code }]
