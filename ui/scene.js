@@ -16,6 +16,7 @@
     constructor(canvas, options = {}) {
       this.canvas = canvas
       this.ctx = canvas.getContext('2d')
+      this.board = new PawKeys.KeyboardLayer()
       this.conf = {
         cat: 'cinder',
         layout: 'us',
@@ -427,90 +428,7 @@
       const reach = this.reach,
         mx = 88.2 + this.pointer[0],
         my = 352.9 + this.pointer[1]
-      ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
-      c.save()
-      c.translate(42, 50)
-      path(
-        c,
-        'M96 284 Q98 280 106 280 L417 280 Q424 280 426 285 L446 343 Q448 355 438 355 L83 355 Q74 355 76 343Z',
-        '#232226'
-      )
-      path(
-        c,
-        'M97 284 Q98 280 105 280 L417 280 Q424 280 426 285 L445 339 Q447 345 438 345 L83 345 Q75 345 78 338Z',
-        '#39373b'
-      )
-      path(
-        c,
-        'M103 282.5 L419 282.5 Q421 282.5 422 286 L435 337 Q435 339.5 432 339.5 L91 339.5 Q88 339.5 89 336 L101 286Z',
-        '#aba69d'
-      )
-      c.restore()
-      // Draw the rear row first so the nearer keys cover the bevel behind them.
-      for (let n = keys.length - 1; n >= 0; n--) {
-        const k = keys[n]
-        const hit =
-          this.heldKeys.has(k.code) ||
-          this.paws.some((p) => p?.code === k.code && t - p.t < 132)
-        const accent = k.code === 'Escape' || k.code === 'Enter'
-        const fill = hit ? '#cbb394' : accent ? '#f6bf60' : '#faf8f1'
-        const sections = k.arm ? [k.arm, k] : [k]
-        for (const cap of sections) {
-          const cx = cap.x + cap.w / 2,
-            cy = cap.y + cap.h / 2
-          const narrow = cap.h < 4
-          const depth = narrow ? 1 : cap.h * 0.76
-          const pressed = hit ? Math.min(1.5, depth) : 0
-          c.save()
-          c.translate(cx, cy)
-          c.transform(1, 0, (cx - 303.5) / 370, 1, 0, 0)
-          const l = -cap.w / 2,
-            r = cap.w / 2,
-            top = -cap.h / 2 + pressed,
-            lip = cap.h / 2 + pressed,
-            foot = cap.h / 2 + depth,
-            flare = narrow ? 0.6 : 1.8
-          // The sides splay towards the base. Pressing a key lowers its
-          // upper face and shortens the exposed bevel against the fixed deck.
-          path(
-            c,
-            `M${l} ${top} L${r} ${top} L${r + flare} ${top + depth * 0.62} L${r + flare} ${foot} L${l - flare} ${foot} L${l - flare} ${top + depth * 0.62}Z`,
-            accent ? '#cb9e5c' : '#d3cdbf'
-          )
-          path(
-            c,
-            `M${l} ${lip - 0.5} L${r} ${lip - 0.5} L${r + flare} ${foot} L${l - flare} ${foot}Z`,
-            accent ? '#b88948' : '#b7b0a4'
-          )
-          round(c, l, top, cap.w, cap.h, narrow ? 0.7 : 1.25, fill)
-          c.restore()
-        }
-        if (k.arm) {
-          const a = k.arm,
-            l = Math.max(a.x, k.x),
-            r = Math.min(a.x + a.w, k.x + k.w)
-          c.fillStyle = fill
-          c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
-        }
-        const legend =
-          k.code === 'Space'
-            ? '空格'
-            : k.code === 'Backspace'
-              ? '退格'
-              : k.code === 'Enter'
-                ? '回车'
-                : k.label
-        c.save()
-        c.translate(k.x + k.w / 2, k.y + k.h / 2 + (hit ? 1.5 : 0))
-        c.rotate(Math.PI)
-        c.scale(1, 0.71)
-        c.fillStyle = '#5c5752'
-        c.font = '550 ' + (k.h < 4 ? 5.6 : 8.3) + 'px sans-serif'
-        c.textAlign = 'center'
-        c.textBaseline = 'middle'
-        if (this.conf.keyLegends !== false) c.fillText(legend, 0, 0.5, k.w - 1)
-        c.restore()
-      }
+      this.board.draw(c, keys, this.conf, this.heldKeys, this.paws, t)
       ellipse(c, mx, my + 16, 19, 5, 'rgba(47,51,47,.12)')
       c.save()
       c.translate(mx - 7, my + 4.5)
@@ -656,11 +574,15 @@
             c.rect(-95, -450, 750, 1200)
             c.clip()
           }
+          // The bounds allow space for the farthest paw and raised tail.
+          const leftEdge = floating ? -95 : -c.getTransform().e / s
+          const rightEdge = floating ? 655 : leftEdge + width / s
           const poses = PawRig.handover(u, CX)
           for (const [id, q] of [
             [h.from, poses.outgoing],
             [h.to, poses.incoming]
           ]) {
+            if (q.x < leftEdge - 340 || q.x > rightEdge + 340) continue
             // Join the live pose at both ends, including a held mouse,
             // cursor gaze and Caps Lock that are already active during the exchange.
             const atRest =

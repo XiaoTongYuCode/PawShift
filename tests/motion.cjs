@@ -522,7 +522,32 @@ async function main() {
             )
           }
       }
+      const boardCanvas = document.createElement('canvas')
+      boardCanvas.width = 660
+      boardCanvas.height = 450
+      const board = new PawKeys.KeyboardLayer(),
+        bc = boardCanvas.getContext('2d')
+      function keyboardImage(lang, layout, held, legends = true) {
+        bc.clearRect(0, 0, 660, 450)
+        board.draw(
+          bc,
+          PawKeys.layout(layout),
+          { lang, keyLegends: legends },
+          new Set(held),
+          [],
+          t
+        )
+        return boardCanvas.toDataURL()
+      }
+      const englishBoard = keyboardImage('en', 'us', [])
+      const keyboardUpdates =
+        keyboardImage('zh', 'us', []) !== englishBoard &&
+        keyboardImage('en', 'de', []) !== englishBoard &&
+        keyboardImage('en', 'us', ['KeyA']) !== englishBoard &&
+        keyboardImage('en', 'us', [], false) !== englishBoard &&
+        keyboardImage('en', 'us', []) === englishBoard
       return {
+        keyboardUpdates,
         eyesTurnFirst,
         maxEarSeamPixels,
         maxTurnPixels,
@@ -592,6 +617,7 @@ async function main() {
         metrics.gazeLeadsBody &&
         metrics.switchPreservesInput
     )
+    assert.ok(metrics.keyboardUpdates)
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.ok(metrics.maxCrossingPixels < 90)

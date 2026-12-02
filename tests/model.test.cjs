@@ -33,3 +33,13 @@ test('physical keyboard identity stays consistent across OSes', () => {
   assert.equal(macKeys[56], windowsCode('Shift'))
   assert.equal(macKeys[10], 'IntlBackslash')
 })
+
+test('auto selects the first supported system language in preference order', () => {
+  const { systemLanguage } = require('../desktop/model.cjs')
+  assert.equal(preferences({}).language, 'auto')
+  assert.equal(systemLanguage(['fr-FR', 'zh-Hant-TW', 'en-US']), 'zh')
+  assert.equal(systemLanguage(['en-GB', 'zh_CN']), 'en')
+  assert.equal(systemLanguage(['ZH_CN']), 'zh')
+  assert.equal(systemLanguage(['ja-JP']), 'en')
+  assert.equal(systemLanguage([]), 'en')
+})

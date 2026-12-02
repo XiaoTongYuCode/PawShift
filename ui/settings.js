@@ -30,7 +30,9 @@ function row(zh, en, key, choices) {
     label = node('span', { textContent: tx(zh, en) })
   let input
   if (choices) {
+    label.id = key + '-label'
     input = node('select')
+    input.setAttribute('aria-labelledby', label.id)
     for (const [v, z, e] of choices)
       input.append(node('option', { value: v, textContent: tx(z, e) }))
     input.value = p[key]
@@ -104,6 +106,10 @@ function render(s) {
   if (key === rendered) return
   rendered = key
   const cat = PawArt.cats[s.prefs.cat]
+  $('preview').setAttribute(
+    'aria-label',
+    tx('桌宠动画预览', 'Cat animation preview')
+  )
   $('catname').textContent = cat[lang]
   $('breed').textContent = cat.breed[lang === 'zh' ? 1 : 0]
   $('typeDemo').textContent = tx('试敲键盘', 'Try typing')
@@ -203,7 +209,7 @@ function render(s) {
     row('鼠标穿透', 'Click through', 'passThrough')
     row('登录时启动', 'Launch at login', 'launchAtLogin')
     row('语言', 'Language', 'language', [
-      ['auto', '跟随系统', 'System'],
+      ['auto', '跟随系统', 'System default'],
       ['zh', '简体中文', '简体中文'],
       ['en', 'English', 'English']
     ])

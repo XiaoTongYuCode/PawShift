@@ -53,6 +53,13 @@ function normalize(key, value) {
   const [min, max] = key === 'scale' ? [40, 140] : [0, 100]
   return Math.round(Math.max(min, Math.min(max, value)))
 }
+function systemLanguage(preferred) {
+  for (const tag of preferred) {
+    const base = tag.toLowerCase().split(/[-_]/)[0]
+    if (base === 'zh' || base === 'en') return base
+  }
+  return 'en'
+}
 function preferences(input) {
   const out = { ...defaults }
   for (const [k, v] of Object.entries(input || {})) {
@@ -71,4 +78,4 @@ function place(rect, area) {
     height: rect.height
   }
 }
-module.exports = { defaults, normalize, preferences, place }
+module.exports = { defaults, normalize, preferences, place, systemLanguage }

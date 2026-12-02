@@ -36,6 +36,21 @@ async function main() {
   })
   if (platform === 'darwin') {
     const bundle = path.join(dir, 'PawShift.app')
+    for (const [locale, usage] of [
+      [
+        'en',
+        'PawShift uses keyboard and mouse activity to animate your desktop cat.'
+      ],
+      ['zh_CN', 'PawShift 使用键盘和鼠标动作驱动桌面猫咪动画。'],
+      ['zh_TW', 'PawShift 使用鍵盤和滑鼠動作驅動桌面貓咪動畫。']
+    ]) {
+      const dir = path.join(bundle, 'Contents', 'Resources', locale + '.lproj')
+      fs.mkdirSync(dir, { recursive: true })
+      fs.writeFileSync(
+        path.join(dir, 'InfoPlist.strings'),
+        '"NSInputMonitoringUsageDescription" = "' + usage + '";\n'
+      )
+    }
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', bundle], {
       stdio: 'inherit'
     })

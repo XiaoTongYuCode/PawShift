@@ -13,11 +13,15 @@ const {
 } = require('electron')
 const fs = require('node:fs'),
   path = require('node:path')
-const { normalize, preferences, place } = require('./model.cjs')
+const { normalize, preferences, place, systemLanguage } = require('./model.cjs')
 const { createInput } = require('./input.cjs')
 const skins = require('../ui/skins.js')
 const base = path.join(__dirname, '..')
 app.setName('PawShift')
+// On macOS the first animated vector clips can stall accelerated 2D raster.
+// Keep window compositing accelerated while rasterizing these small canvases in software.
+if (process.platform === 'darwin')
+  app.commandLine.appendSwitch('disable-accelerated-2d-canvas')
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required')
 if (process.env.PAWSHIFT_TEST_PROFILE)
   app.setPath('userData', path.resolve(process.env.PAWSHIFT_TEST_PROFILE))
@@ -60,12 +64,11 @@ function run() {
     visibility()
   }
   const isMac = process.platform === 'darwin'
+  const preferredLanguage = () =>
+    systemLanguage(app.getPreferredSystemLanguages())
+  let systemLang
   const language = () =>
-    config.language === 'auto'
-      ? app.getLocale().toLowerCase().startsWith('zh')
-        ? 'zh'
-        : 'en'
-      : config.language
+    config.language === 'auto' ? systemLang : config.language
   const tr = (zh, en) => (language() === 'zh' ? zh : en)
   const state = () => ({
     prefs: config,
@@ -146,6 +149,10 @@ function run() {
     if (key === 'launchAtLogin')
       app.setLoginItemSettings({ openAtLogin: value })
     config[key] = value
+    if (key === 'language') {
+      if (value === 'auto') systemLang = preferredLanguage()
+      permission?.refreshLanguage()
+    }
     if (key === 'sync' && !value) permission?.close()
     if (key === 'scale') layout()
     if (key === 'quietApps') watchApps()
@@ -227,16 +234,14 @@ function run() {
   }
   function buildMenu() {
     if (!tray) return
-    const names =
-      language() === 'zh'
-        ? { cinder: '墨团', miso: '米酥', maple: '糖枫', atlas: '云杉' }
-        : { cinder: 'Cinder', miso: 'Miso', maple: 'Maple', atlas: 'Atlas' }
-    for (const [id, p] of Object.entries(extras)) names[id] = p[language()]
+    const names = Object.entries({ ...skins.cats, ...extras }).map(
+      ([id, skin]) => [id, skin[language()]]
+    )
     menu = Menu.buildFromTemplate([
       { label: tr('打开工作台', 'Open studio'), click: showSettings },
       {
         label: tr('换班', 'Change cat'),
-        submenu: Object.entries(names).map(([id, label]) => ({
+        submenu: names.map(([id, label]) => ({
           label,
           type: 'radio',
           checked: config.cat === id,
@@ -267,6 +272,19 @@ function run() {
         click: () => setHidden(!hidden)
       },
       { type: 'separator' },
+      {
+        label: tr('语言 / Language', 'Language / 语言'),
+        submenu: [
+          ['auto', tr('跟随系统', 'System default')],
+          ['zh', '简体中文'],
+          ['en', 'English']
+        ].map(([id, label]) => ({
+          label,
+          type: 'radio',
+          checked: config.language === id,
+          click: () => setPref('language', id)
+        }))
+      },
       { label: tr('退出 PawShift', 'Quit PawShift'), click: () => app.quit() }
     ])
     tray.setContextMenu(menu)
@@ -330,7 +348,7 @@ function run() {
   })
   ipcMain.handle('act', async (e, act) => {
     if (!authorize(e)) return
-    if (e.sender === pet.webContents) {
+    if (e.sender === pet.webContents && act !== 'connect') {
       if (act === 'menu') menu.popup({ window: pet })
       if (act === 'settings') showSettings()
       if (act === 'dragStart') startDrag()
@@ -356,6 +374,8 @@ function run() {
         break
       case 'addQuietApp': {
         const file = await dialog.showOpenDialog(panel, {
+          title: tr('选择全屏应用', 'Choose a fullscreen application'),
+          buttonLabel: tr('选择', 'Choose'),
           properties: ['openFile'],
           filters: [
             {
@@ -370,8 +390,12 @@ function run() {
       }
       case 'importSkin': {
         const chosen = await dialog.showOpenDialog(panel, {
+          title: tr('导入皮肤', 'Import skin'),
+          buttonLabel: tr('导入', 'Import'),
           properties: ['openFile'],
-          filters: [{ name: 'PawShift skin', extensions: ['json'] }]
+          filters: [
+            { name: tr('PawShift 皮肤', 'PawShift skin'), extensions: ['json'] }
+          ]
         })
         if (chosen.canceled) break
         try {
@@ -399,8 +423,15 @@ function run() {
       case 'exportSkin': {
         const id = config.cat.replace(/^skin-/, ''),
           picked = await dialog.showSaveDialog(panel, {
+            title: tr('导出皮肤', 'Export skin'),
+            buttonLabel: tr('保存', 'Save'),
             defaultPath: id + '.pawshift.json',
-            filters: [{ name: 'PawShift skin', extensions: ['json'] }]
+            filters: [
+              {
+                name: tr('PawShift 皮肤', 'PawShift skin'),
+                extensions: ['json']
+              }
+            ]
           })
         if (!picked.canceled && picked.filePath) {
           try {
@@ -490,7 +521,16 @@ function run() {
         extras[id] = p.skin
       } catch {}
     }
+    systemLang = preferredLanguage()
     config = preferences(stored?.prefs)
+    app.on('browser-window-focus', () => {
+      if (config.language !== 'auto') return
+      const next = preferredLanguage()
+      if (systemLang === next) return
+      systemLang = next
+      permission?.refreshLanguage()
+      broadcast()
+    })
     if (
       !Object.hasOwn(extras, config.cat) &&
       !Object.hasOwn(skins.cats, config.cat)

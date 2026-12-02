@@ -298,6 +298,6 @@ function createPermissionGuide({
         icon
       })
   })
-  return { show, close: () => win?.close() }
+  return { show, refreshLanguage: notify, close: () => win?.close() }
 }
 module.exports = { createPermissionGuide, guideBounds, permissionListSide }

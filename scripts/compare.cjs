@@ -39,7 +39,12 @@ function ff(args) {
   return execFileSync('ffmpeg', ['-v', 'error', '-y', ...args])
 }
 async function main() {
-  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args:
+      process.platform === 'darwin' ? ['--disable-accelerated-2d-canvas'] : []
+  })
   try {
     const page = await browser.newPage({
       viewport: { width: 700, height: 460 }

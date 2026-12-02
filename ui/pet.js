@@ -12,6 +12,10 @@ let pet
 function sync(s) {
   notice.hidden = dismissed || s.active || s.prefs.paused || s.quiet || s.hidden
   document.documentElement.lang = s.lang
+  canvas.setAttribute(
+    'aria-label',
+    s.lang === 'zh' ? 'PawShift 桌宠' : 'PawShift desktop cat'
+  )
   connect.textContent =
     s.lang === 'zh' ? '键鼠未连接 · 连接' : 'Input disconnected · Connect'
   dismiss.setAttribute(

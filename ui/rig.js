@@ -126,30 +126,35 @@
     ]
   }
   function outlinePath(sides, neutral, frontal) {
-    const border = sides.map((side, k) =>
-      side.map((curve, j) =>
-        neutral
-          ? curve.map((point, i) => between(point, neutral[k][j][i], frontal))
-          : curve
+    const path = new Path2D()
+    const point = (side, j, i) =>
+      neutral
+        ? between(sides[side][j][i], neutral[side][j][i], frontal)
+        : sides[side][j][i]
+    path.moveTo(...point(0, 0, 0))
+    for (let j = 0; j < sides[0].length; j++) {
+      path.bezierCurveTo(
+        ...point(0, j, 1),
+        ...point(0, j, 2),
+        ...point(0, j, 3)
       )
-    )
-    const curves = [
-      ...border[0],
-      ...border[1].reverse().map((curve) => [...curve].reverse())
-    ]
-    return (
-      'M' +
-      curves[0][0] +
-      curves.map((curve) => 'C' + curve.slice(1).join(' ')).join('') +
-      'Z'
-    )
+    }
+    for (let j = sides[1].length - 1; j >= 0; j--) {
+      path.bezierCurveTo(
+        ...point(1, j, 2),
+        ...point(1, j, 1),
+        ...point(1, j, 0)
+      )
+    }
+    path.closePath()
+    return path
   }
   function shape(c, d, fill, edge) {
     path(c, d, fill, edge, 1.15)
   }
   function clipped(c, d, fn) {
     c.save()
-    c.clip(new Path2D(d))
+    c.clip(typeof d === 'string' ? new Path2D(d) : d)
     fn()
     c.restore()
   }
@@ -1513,7 +1518,7 @@
       headYaw,
       arch,
       {
-        path: new Path2D(d),
+        path: d,
         fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
       },
       (1 - typing) * (1 - stand) * 7,
@@ -1533,7 +1538,10 @@
                 0.0014 * propX)),
         depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
         attention,
-        eyeSlope: attention * (lookX * (0.006 + 0.037 * lookY * (1 + reach)) - reach * lookY * .017),
+        eyeSlope:
+          attention *
+          (lookX * (0.006 + 0.037 * lookY * (1 + reach)) -
+            reach * lookY * 0.017),
         faceAngle: lookX * (0.59 - reach * 0.13) - propX * reach * 0.0078,
         jaw: attention * reach,
         ears:

@@ -82,5 +82,136 @@
     cache[id] = caps
     return caps
   }
-  globalThis.PawKeys = { layout }
+  const chinese = { Space: '空格', Backspace: '退格', Enter: '回车' }
+  const english = { Space: 'Space', Backspace: 'Backspace', Enter: 'Enter' }
+
+  function paintBoard(c, keys, pressed, legends, lang) {
+    const { path, ellipse, round } = PawArt
+    ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
+    c.save()
+    c.translate(42, 50)
+    path(
+      c,
+      'M96 284 Q98 280 106 280 L417 280 Q424 280 426 285 L446 343 Q448 355 438 355 L83 355 Q74 355 76 343Z',
+      '#232226'
+    )
+    path(
+      c,
+      'M97 284 Q98 280 105 280 L417 280 Q424 280 426 285 L445 339 Q447 345 438 345 L83 345 Q75 345 78 338Z',
+      '#39373b'
+    )
+    path(
+      c,
+      'M103 282.5 L419 282.5 Q421 282.5 422 286 L435 337 Q435 339.5 432 339.5 L91 339.5 Q88 339.5 89 336 L101 286Z',
+      '#aba69d'
+    )
+    c.restore()
+    // Draw the rear row first so the nearer keys cover the bevel behind them.
+    for (let n = keys.length - 1; n >= 0; n--) {
+      const k = keys[n]
+      const hit = pressed.has(k.code)
+      const accent = k.code === 'Escape' || k.code === 'Enter'
+      const fill = hit ? '#cbb394' : accent ? '#f6bf60' : '#faf8f1'
+      const sections = k.arm ? [k.arm, k] : [k]
+      for (const cap of sections) {
+        const cx = cap.x + cap.w / 2,
+          cy = cap.y + cap.h / 2
+        const narrow = cap.h < 4
+        const depth = narrow ? 1 : cap.h * 0.76
+        const pressed = hit ? Math.min(1.5, depth) : 0
+        c.save()
+        c.translate(cx, cy)
+        c.transform(1, 0, (cx - 303.5) / 370, 1, 0, 0)
+        const l = -cap.w / 2,
+          r = cap.w / 2,
+          top = -cap.h / 2 + pressed,
+          lip = cap.h / 2 + pressed,
+          foot = cap.h / 2 + depth,
+          flare = narrow ? 0.6 : 1.8
+        // The sides splay towards the base. Pressing a key lowers its
+        // upper face and shortens the exposed bevel against the fixed deck.
+        path(
+          c,
+          `M${l} ${top} L${r} ${top} L${r + flare} ${top + depth * 0.62} L${r + flare} ${foot} L${l - flare} ${foot} L${l - flare} ${top + depth * 0.62}Z`,
+          accent ? '#cb9e5c' : '#d3cdbf'
+        )
+        path(
+          c,
+          `M${l} ${lip - 0.5} L${r} ${lip - 0.5} L${r + flare} ${foot} L${l - flare} ${foot}Z`,
+          accent ? '#b88948' : '#b7b0a4'
+        )
+        round(c, l, top, cap.w, cap.h, narrow ? 0.7 : 1.25, fill)
+        c.restore()
+      }
+      if (k.arm) {
+        const a = k.arm,
+          l = Math.max(a.x, k.x),
+          r = Math.min(a.x + a.w, k.x + k.w)
+        c.fillStyle = fill
+        c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
+      }
+      if (!legends) continue
+      const legend = (lang === 'zh' ? chinese : english)[k.code] || k.label
+      c.save()
+      c.translate(k.x + k.w / 2, k.y + k.h / 2 + (hit ? 1.5 : 0))
+      c.rotate(Math.PI)
+      c.scale(1, 0.71)
+      c.fillStyle = '#5c5752'
+      c.font = '550 ' + (k.h < 4 ? 5.6 : 8.3) + 'px sans-serif'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      c.fillText(legend, 0, 0.5, k.w - 1)
+      c.restore()
+    }
+  }
+
+  // Store only the current keyboard, at its exact device-pixel position and scale.
+  // Its bevels and text change together when a press, layout or language changes.
+  class KeyboardLayer {
+    draw(c, keys, config, held, paws, time) {
+      const m = c.getTransform()
+      const pressed = new Set(held.keys())
+      for (const paw of paws) {
+        if (paw?.code && time - paw.t < 132) pressed.add(paw.code)
+      }
+      const signature = [
+        m.a,
+        m.d,
+        m.e,
+        m.f,
+        config.lang,
+        config.keyLegends,
+        ...pressed
+      ].join('|')
+      if (keys !== this.keys || signature !== this.signature) {
+        this.keys = keys
+        this.signature = signature
+        // Include the entire deck and its ground shadow. Round only the outer
+        // bounds so that the keys keep their subpixel positions on Retina.
+        this.x = Math.floor(m.e + 82 * m.a)
+        this.y = Math.floor(m.f + 322 * m.d)
+        const w = Math.ceil(m.e + 505 * m.a) - this.x
+        const h = Math.ceil(m.f + 410 * m.d) - this.y
+        this.surface ||= new OffscreenCanvas(w, h)
+        if (this.surface.width !== w) this.surface.width = w
+        if (this.surface.height !== h) this.surface.height = h
+        const layer = this.surface.getContext('2d')
+        layer.resetTransform()
+        layer.clearRect(0, 0, w, h)
+        layer.setTransform(m.a, 0, 0, m.d, m.e - this.x, m.f - this.y)
+        paintBoard(
+          layer,
+          keys,
+          pressed,
+          config.keyLegends !== false,
+          config.lang
+        )
+      }
+      c.save()
+      c.resetTransform()
+      c.drawImage(this.surface, this.x, this.y)
+      c.restore()
+    }
+  }
+  globalThis.PawKeys = { layout, KeyboardLayer }
 })()

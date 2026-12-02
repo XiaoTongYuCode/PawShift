@@ -58,6 +58,12 @@ async function main() {
       () => document.querySelectorAll('.cat').length === 4
     )
     await studio.evaluate(() => desk.set('language', 'zh'))
+    await studio.getByRole('button', { name: '桌面', exact: true }).click()
+    await studio.getByLabel('语言', { exact: true }).selectOption('en')
+    await studio.getByRole('button', { name: 'Desktop', exact: true }).waitFor()
+    await pet.getByRole('button', { name: 'Dismiss for this session' }).waitFor()
+    await studio.getByLabel('Language', { exact: true }).selectOption('zh')
+    await studio.getByRole('button', { name: '伙伴', exact: true }).click()
     await pet.getByRole('button', { name: '本次关闭提示' }).click()
     assert.equal(await pet.locator('#disconnected').isVisible(), false)
     await studio.getByRole('button', { name: '米酥', exact: true }).click()

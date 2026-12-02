@@ -2,7 +2,7 @@
   const { cats } = PawSkins
   const ink = '#413b37'
   function path(c, d, fill, stroke = null, width = 1) {
-    const p = new Path2D(d)
+    const p = typeof d === 'string' ? new Path2D(d) : d
     if (fill) {
       c.fillStyle = fill
       c.fill(p)
@@ -225,7 +225,9 @@
       (-63 + 4 * brace) * sideEar
     const span = 11 * (1 - sideEar)
     const bridge = `C${crownX - span} ${crownY - 0.7} ${crownX + span} ${crownY - 0.7} ${farEar.notch}`
-    const outline = `M${nearEar.temple} ${nearEar.up} ${bridge} ${farEar.down} ${cheeks}Z`
+    const outline = new Path2D(
+      `M${nearEar.temple} ${nearEar.up} ${bridge} ${farEar.down} ${cheeks}Z`
+    )
     const faceColor =
       p.pattern !== 'tuxedo'
         ? p.fur
@@ -237,7 +239,7 @@
     path(c, outline, p.pattern === 'point' ? p.shadow : faceColor)
     if (p.pattern === 'point') {
       c.save()
-      c.clip(new Path2D(outline))
+      c.clip(outline)
       path(c, face, faceColor)
       c.restore()
     }
@@ -251,7 +253,7 @@
         .multiply(torso.fromHead)
       silhouette.addPath(torso.path, relative)
       const outside = new Path2D()
-      outside.rect(-900, -900, 1800, 1800)
+      outside.rect(-145, -155, 290, 265)
       outside.addPath(silhouette)
       c.save()
       c.clip(outside, 'evenodd')
@@ -271,7 +273,7 @@
     } else path(c, outline, null, edge, 1.3)
     c.restore()
     c.save()
-    c.clip(new Path2D(outline))
+    c.clip(outline)
     if (p.pattern === 'point') c.clip(new Path2D(face))
     const center = s * (50 + 8 * sideEar)
     if (p.pattern === 'point') {
@@ -359,7 +361,7 @@
     }
     c.restore()
     c.save()
-    c.clip(new Path2D(outline))
+    c.clip(outline)
     if (sideEar) {
       c.save()
       c.globalAlpha *= sideEar
