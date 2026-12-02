@@ -1533,6 +1533,7 @@
                 0.0014 * propX)),
         depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
         attention,
+        eyeSlope: attention * (lookX * (0.006 + 0.037 * lookY * (1 + reach)) - reach * lookY * .017),
         faceAngle: lookX * (0.59 - reach * 0.13) - propX * reach * 0.0078,
         jaw: attention * reach,
         ears:

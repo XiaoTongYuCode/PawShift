@@ -30,6 +30,7 @@
       this.shoulderX = 0
       this.lastPaint = 0
       this.aim = [0, 0]
+      this.eyeAim = [0, 0]
       this.pointer = [0, 0]
       this.labelSequence = 0
       this.particles = []
@@ -82,6 +83,7 @@
       this.mouse.x = this.mouse.y = 0
       this.pointer = [0, 0]
       this.aim = [0, 0]
+      this.eyeAim = [0, 0]
       this.gaze = [0, 0]
       this.particles = []
       this.paws = [null, null]
@@ -409,9 +411,13 @@
       // slowly on the way out, then straightens as the wrist releases it.
       const leanTime = this.reach > this.lean ? 196 : 103
       this.lean = lerp(this.lean, this.reach, 1 - Math.exp(-dt / leanTime))
+      // During a reversal the pupils find the pointer before the face turns.
+      const headFollow = 1 - Math.exp(-dt / 152)
+      const eyeFollow = 1 - Math.exp(-dt / 91)
       for (let i = 0; i < 2; i++) {
         this.pointer[i] = lerp(this.pointer[i], i ? m.y : m.x, follow)
-        this.aim[i] = lerp(this.aim[i], this.gaze[i], follow)
+        this.aim[i] = lerp(this.aim[i], this.gaze[i], headFollow)
+        this.eyeAim[i] = lerp(this.eyeAim[i], this.gaze[i], eyeFollow)
       }
       this.shoulderX = lerp(
         this.shoulderX,
@@ -620,8 +626,8 @@
         propOffset: [this.shoulderX, this.pointer[1]],
         look: this.aim,
         eyeTarget: [
-          lerp(this.aim[0], this.keyAim, this.dip),
-          lerp(this.aim[1], 0.82, this.dip)
+          lerp(this.eyeAim[0], this.keyAim, this.dip),
+          lerp(this.eyeAim[1], 0.82, this.dip)
         ],
         paws,
         blink: lerp(blink, 0, this.sleepiness),

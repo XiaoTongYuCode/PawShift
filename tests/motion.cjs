@@ -52,6 +52,12 @@ async function main() {
       }
       const eyeL = gaze(-1, -1),
         eyeR = gaze(1, 1)
+      s.input({ type: 'gaze', x: -1, y: 1 }, t)
+      for (let i = 0; i < 5; i++) {
+        t += 16
+        s.paint(t)
+      }
+      const eyesTurnFirst = s.eyeAim[0] < 0 && s.aim[0] > 0
       s.nextBlink = 16
       const open = [],
         tails = []
@@ -517,6 +523,7 @@ async function main() {
           }
       }
       return {
+        eyesTurnFirst,
         maxEarSeamPixels,
         maxTurnPixels,
         maxSettledPixels,
@@ -585,6 +592,7 @@ async function main() {
         metrics.gazeLeadsBody &&
         metrics.switchPreservesInput
     )
+    assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)

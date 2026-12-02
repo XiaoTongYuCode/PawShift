@@ -112,9 +112,10 @@ async function main() {
     await studio.getByRole('button', { name: '组合长按' }).click()
     await pet.waitForFunction(() => pet.heldKeys.size === 3)
     await studio.waitForFunction(() => scene.heldKeys.size === 3)
+    const mouseDemoStart = await pet.evaluate(() => performance.now())
     await studio.getByRole('button', { name: '试推鼠标' }).click()
     await pet.waitForFunction(() => pet.heldKeys.size === 0)
-    await pet.waitForFunction(() => performance.now() - pet.mouse.t < 300)
+    await pet.waitForFunction((start) => pet.mouse.t >= start, mouseDemoStart, { timeout: 8000 })
     // The dialog is replaced only in this process. The normal import/export
     // handlers still read, validate, save and render the real JSON file.
     const exported = path.join(profile, 'skin.json')

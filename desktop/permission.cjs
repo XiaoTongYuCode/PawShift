@@ -1,7 +1,7 @@
 const path = require('node:path')
 const settingsURL =
   'x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent'
-const size = { width: 320, height: 370 }
+const size = { width: 272, height: 240 }
 
 function guideBounds(anchor, area, attached) {
   const gap = 10
@@ -29,6 +29,13 @@ function guideBounds(anchor, area, attached) {
     width,
     height
   }
+}
+
+function permissionListSide(anchor, card) {
+  // Input Monitoring lists applications in the right pane of System Settings.
+  return anchor.x + anchor.width * 0.7 < card.x + card.width / 2
+    ? 'left'
+    : 'right'
 }
 
 function createPermissionGuide({
@@ -62,6 +69,7 @@ function createPermissionGuide({
     opening,
     failed,
     checked,
+    listSide,
     asked = false
   const icon = nativeImage
     .createFromPath(path.join(base, 'assets/icon.png'))
@@ -73,14 +81,12 @@ function createPermissionGuide({
       failed,
       connecting,
       checked,
+      listSide,
       allowed: s.allowed,
       active: s.active,
       lang: s.lang,
-      cat: s.prefs.cat,
-      skin: s.skins[s.prefs.cat],
       reducedMotion: s.prefs.reducedMotion,
-      appName,
-      icon: icon.toDataURL()
+      appName
     }
   }
   function notify() {
@@ -90,6 +96,11 @@ function createPermissionGuide({
     const area = screen.getDisplayMatching(anchor).workArea
     const next = guideBounds(anchor, area, dock),
       old = win.getBounds()
+    const side = dock ? permissionListSide(anchor, next) : null
+    if (side !== listSide) {
+      listSide = side
+      notify()
+    }
     if (Object.keys(next).some((k) => next[k] !== old[k])) win.setBounds(next)
   }
   function center() {
@@ -179,7 +190,7 @@ function createPermissionGuide({
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: false,
-      backgroundColor: '#faf8f1',
+      backgroundColor: '#faf9f5',
       roundedCorners: true,
       webPreferences: {
         preload: path.join(__dirname, 'permission-preload.cjs'),
@@ -289,4 +300,4 @@ function createPermissionGuide({
   })
   return { show, close: () => win?.close() }
 }
-module.exports = { createPermissionGuide, guideBounds }
+module.exports = { createPermissionGuide, guideBounds, permissionListSide }
