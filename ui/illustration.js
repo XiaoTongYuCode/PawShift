@@ -48,38 +48,19 @@
     for (const [f, color] of stops) g.addColorStop(f, color)
     return g
   }
-  function head(
-    c,
-    id,
-    lookX = 0,
-    lookY = 0,
-    blink = 1,
-    tilt = 0,
-    yaw = 0,
-    brace = 0,
-    torso = null,
-    crownDrop = 0,
-    view = null
-  ) {
-    const p = cats[id],
-      s = Math.abs(yaw),
+  function headGeometry(p, tilt, yaw, brace, view) {
+    const s = Math.abs(yaw),
       dir = yaw < 0 ? -1 : 1,
       profile = Math.min(1, Math.max(0, (s - 0.4) / 0.6)),
-      sideEar = profile * profile * (3 - 2 * profile),
-      edge =
-        p.pattern === 'solid'
-          ? blend(p.fur, '#746e68', 0.04 + sideEar * 0.31)
-          : p.pattern === 'tabby'
-            ? blend(p.fur, '#28171e', 0.43)
-            : blend(p.fur, '#302820', 0.28 + sideEar * 0.42)
-    const baseTransform = c.getTransform()
-    c.save()
-    if (view) c.transform(1, view.roll, view.skew, 1 + view.depth, 0, 0)
-    c.rotate(tilt)
-    c.scale(dir, 1)
-    const localLook = lookX * dir,
-      wide = p.tufts ? 1.065 : 1
-    c.scale(wide, 1)
+      sideEar = profile * profile * (3 - 2 * profile)
+    const transform = new DOMMatrix()
+    if (view)
+      transform.multiplySelf(
+        new DOMMatrix([1, view.roll, view.skew, 1 + view.depth, 0, 0])
+      )
+    transform
+      .rotateSelf((tilt * 180) / Math.PI)
+      .scaleSelf(dir * (p.tufts ? 1.065 : 1), 1)
     const interp = (a, b) => a + (b - a) * s
     // The lower cheek follows the leaning neck. The crown stays over
     // the eye sockets while the jaw overlaps the shoulder below it.
@@ -129,15 +110,94 @@
         interp(ay, by) + glance * (ay - by) * 0.77 + 2.7 * lower - lift
       ]
     }
+    // Quadratic cheek segments run from the far temple through the chin
+    // to the near temple. The neck and face use these same landmarks.
+    const rim = [
+      skull(
+        63,
+        -11.5,
+        59 - 9 * brace,
+        -36 + 4 * brace,
+        63 - 13 * brace,
+        -36 + 4 * brace
+      ),
+      skull(66.5, 0, 66 - 7 * brace, -25, 71 - 16 * brace, -26),
+      skull(66.5, 13.5, 65 - 8 * brace, -8, 67 - 14 * brace, -8),
+      skull(67.5, 35, 65 - 11 * brace, 16, 66 - 13 * brace, 12),
+      skull(54.5, 47, 44 + 3 * brace, 29, 54 - 12 * brace, 26),
+      skull(39, 61, 41, 47 - 16 * brace, 42 - 11 * brace, 36),
+      skull(
+        0,
+        61.5,
+        23 - 4 * brace,
+        51 - 12 * brace,
+        7 - 18 * brace,
+        38 + 2 * brace
+      ),
+      skull(-39, 61, 11, 58 - 14 * brace, -15 - 14 * brace, 41 + brace),
+      skull(-54.5, 47, -7, 46 - 5 * brace, -23 - 12 * brace, 29 + 3 * brace),
+      skull(-67.5, 35, -16.5, 40 - 2.5 * brace, -30 - 14 * brace, 18),
+      skull(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace, -24 - 15 * brace, 1),
+      skull(-66.5, 0, -24.5, 5, -21 - 14 * brace, -12),
+      skull(-63, -11.5, -23, -24, -17 - 13 * brace, -25)
+    ]
+    return {
+      transform,
+      rim,
+      s,
+      dir,
+      sideEar,
+      jaw,
+      cheek,
+      pt,
+      tracking,
+      glance,
+      pitch,
+      skull
+    }
+  }
+  function head(
+    c,
+    id,
+    lookX = 0,
+    lookY = 0,
+    blink = 1,
+    tilt = 0,
+    yaw = 0,
+    brace = 0,
+    torso = null,
+    crownDrop = 0,
+    view = null
+  ) {
+    const p = cats[id]
+    const {
+      transform,
+      rim,
+      s,
+      dir,
+      sideEar,
+      jaw,
+      cheek,
+      pt,
+      tracking,
+      glance,
+      pitch,
+      skull
+    } = torso?.geometry ?? headGeometry(p, tilt, yaw, brace, view)
+    const edge =
+      p.pattern === 'solid'
+        ? blend(p.fur, '#746e68', 0.04 + sideEar * 0.31)
+        : p.pattern === 'tabby'
+          ? blend(p.fur, '#28171e', 0.43)
+          : blend(p.fur, '#302820', 0.28 + sideEar * 0.42)
+    c.save()
+    c.transform(transform.a, transform.b, transform.c, transform.d, 0, 0)
+    const localLook = lookX * dir
     const skullPoint = (...coordinates) => skull(...coordinates).join(' ')
-    // Pair the frontal cheek and crown landmarks across the centerline.
-    // Both sides approach the same outline as yaw crosses zero.
-    const cheeks = `Q${skullPoint(66.5, 0, 66 - 7 * brace, -25, 71 - 16 * brace, -26)} ${skullPoint(66.5, 13.5, 65 - 8 * brace, -8, 67 - 14 * brace, -8)}
-      Q${skullPoint(67.5, 35, 65 - 11 * brace, 16, 66 - 13 * brace, 12)} ${skullPoint(54.5, 47, 44 + 3 * brace, 29, 54 - 12 * brace, 26)}
-      Q${skullPoint(39, 61, 41, 47 - 16 * brace, 42 - 11 * brace, 36)} ${skullPoint(0, 61.5, 23 - 4 * brace, 51 - 12 * brace, 7 - 18 * brace, 38 + 2 * brace)}
-      Q${skullPoint(-39, 61, 11, 58 - 14 * brace, -15 - 14 * brace, 41 + brace)} ${skullPoint(-54.5, 47, -7, 46 - 5 * brace, -23 - 12 * brace, 29 + 3 * brace)}
-      Q${skullPoint(-67.5, 35, -16.5, 40 - 2.5 * brace, -30 - 14 * brace, 18)} ${skullPoint(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace, -24 - 15 * brace, 1)}
-      Q${skullPoint(-66.5, 0, -24.5, 5, -21 - 14 * brace, -12)} ${skullPoint(-63, -11.5, -23, -24, -17 - 13 * brace, -25)}`
+    const cheeks = rim
+      .slice(1)
+      .map((point, i) => (i % 2 ? ' ' : ' Q') + point.join(' '))
+      .join('')
     // The smooth skull bounds the facial markings; the visible coat includes
     // both ears and the intervening crown in the very same perimeter.
     const crown = skullPoint(0, -53 + crownDrop, 13, -61)
@@ -260,21 +320,24 @@
             [0.38, p.fur],
             [1, blend(p.fur, p.shadow, 0.09)]
           ])
-    path(c, outline, p.pattern === 'point' ? p.shadow : faceColor)
+    path(c, outline, faceColor)
     if (p.pattern === 'point') {
+      // Only the ears carry the dark ground color. The lighter jaw meets
+      // the same coat on the neck, including along its antialiased edge.
+      const ears = new Path2D(face)
+      ears.rect(-145, -155, 290, 155)
       c.save()
       c.clip(outline)
-      path(c, face, faceColor)
+      c.clip(ears, 'evenodd')
+      c.fillStyle = p.shadow
+      c.fillRect(-145, -155, 290, 155)
       c.restore()
     }
+    let relative, silhouette
     c.save()
     if (torso) {
-      const silhouette = new Path2D()
-      const relative = c
-        .getTransform()
-        .inverse()
-        .multiply(baseTransform)
-        .multiply(torso.fromHead)
+      relative = c.getTransform().inverse().multiply(torso.transform)
+      silhouette = new Path2D()
       silhouette.addPath(torso.path, relative)
       const outside = new Path2D()
       outside.rect(-145, -155, 290, 265)
@@ -356,6 +419,7 @@
         }
       }
     }
+    let chinPatch
     if (p.pattern === 'tabby' || p.pattern === 'tuxedo') {
       const chin = (x, y, px, py) => {
         const drop =
@@ -369,18 +433,29 @@
         return pt(x, y + drop, px, py + drop)
       }
       const cx = center * 0.9
-      path(
-        c,
+      chinPatch = new Path2D(
         p.pattern === 'tabby'
           ? `M${chin(-75, 40, 2 - 8 * brace, 35 - brace)} Q${chin(-50.5, 33.25 + tracking * 3.75, 17, 32 - 4 * brace)} ${chin(-31.75, 29.5 + tracking * 3.75, 33, 29 - 2 * brace)} Q${chin(-13, 25.75 + tracking * 3.75, 42, 28 - brace)} ${chin(0, 25, 52, 23 - brace)} Q${chin(26, 26.5 + tracking * 7.5, 64, 22)} ${chin(75, 40, 76, 18)}
             L${pt(86, 85, 69, 65)} L${pt(-83, 85, 23, 53 - 15 * brace)}
             Q${pt(-83, 59, 20, 47 - 11 * brace)} ${pt(-78, 49, 13, 44 - 9 * brace)}
             L${pt(-75, 46, 13, 39 - 5 * brace)} L${pt(-72, 43, 2 - 8 * brace, 39)}Z`
-          : `M-82 47 Q-53 43 ${cx - 21} 41 Q${cx - 7} 39 ${cx} 35 Q${cx + 7} 39 ${cx + 21} 41 Q53 43 82 47 L85 77 L-85 77Z`,
-        p.bib
+          : `M-82 47 Q-53 43 ${cx - 21} 41 Q${cx - 7} 39 ${cx} 35 Q${cx + 7} 39 ${cx + 21} 41 Q53 43 82 47 L85 77 L-85 77Z`
       )
+      path(c, chinPatch, p.bib)
     }
     c.restore()
+    if (torso?.chestMarking) {
+      // Across the shared cream patch the antialiased jaw edge is also
+      // cream. Keep the coat outline wherever it borders the background.
+      const chest = new Path2D()
+      chest.addPath(torso.chestMarking, relative)
+      c.save()
+      c.clip(silhouette)
+      c.clip(chest)
+      c.clip(chinPatch)
+      path(c, outline, null, p.bib, 1.6)
+      c.restore()
+    }
     c.save()
     c.clip(outline)
     if (sideEar) {
@@ -571,5 +646,15 @@
     }
     c.restore()
   }
-  globalThis.PawArt = { cats, ink, path, ellipse, round, head, blend, gradient }
+  globalThis.PawArt = {
+    cats,
+    ink,
+    path,
+    ellipse,
+    round,
+    head,
+    headGeometry,
+    blend,
+    gradient
+  }
 })()

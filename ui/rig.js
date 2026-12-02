@@ -125,27 +125,82 @@
       [middle, right, cd, d]
     ]
   }
-  function outlinePath(sides, neutral, frontal) {
+  function joinNeck(
+    flank,
+    rim,
+    cheekPosition,
+    flankPosition,
+    weight,
+    arm,
+    armWeight = 0
+  ) {
+    // The back of the neck meets the cheek higher than the throat. Both
+    // ends of the visible join take their tangent from the adjoining curve.
+    const segment = Math.floor(cheekPosition)
+    const t = cheekPosition - segment
+    const i = segment * 2
+    const a = between(rim[i], rim[i + 1], t)
+    const b = between(rim[i + 1], rim[i + 2], t)
+    const cheek = between(a, b, t)
+    const [upper, lower] = splitCubic(flank[1], flankPosition)
+    let end = upper[3],
+      incoming = upper[2]
+    if (arm && armWeight > 0) {
+      // Carry the throat into the outside of the reaching foreleg. The
+      // remaining chest curve returns behind the arm above the elbow.
+      const t = 0.21
+      const a = between(arm[0], arm[1], t)
+      const b = between(arm[1], arm[2], t)
+      const shoulder = between(a, b, t)
+      end = between(end, shoulder, armWeight)
+      incoming = between(incoming, a, armWeight)
+      lower[0] = between(lower[0], end, weight)
+      lower[1] = between(
+        lower[1],
+        between(shoulder, b, 0.28),
+        weight * armWeight
+      )
+    }
+    const span = Math.hypot(end[0] - cheek[0], end[1] - cheek[1])
+    const tangent = (point, from, to, length) => {
+      const dx = to[0] - from[0],
+        dy = to[1] - from[1]
+      const scale = length / (Math.hypot(dx, dy) || 1)
+      return [point[0] + dx * scale, point[1] + dy * scale]
+    }
+    const join = [
+      cheek,
+      tangent(cheek, a, b, span * 0.36),
+      tangent(end, end, incoming, span * 0.3),
+      end
+    ]
+    const crown = flank[0][0]
+    const cap = [
+      crown,
+      between(crown, cheek, 1 / 3),
+      between(crown, cheek, 2 / 3),
+      cheek
+    ]
+    const blendCurve = (original, replacement) =>
+      original.map((point, i) => between(point, replacement[i], weight))
+    flank.splice(
+      0,
+      2,
+      blendCurve(flank[0], cap),
+      blendCurve(upper, join),
+      lower
+    )
+  }
+  function outlinePath(sides, crownControl) {
     const path = new Path2D()
-    const point = (side, j, i) =>
-      neutral
-        ? between(sides[side][j][i], neutral[side][j][i], frontal)
-        : sides[side][j][i]
-    path.moveTo(...point(0, 0, 0))
-    for (let j = 0; j < sides[0].length; j++) {
-      path.bezierCurveTo(
-        ...point(0, j, 1),
-        ...point(0, j, 2),
-        ...point(0, j, 3)
-      )
-    }
+    path.moveTo(...sides[0][0][0])
+    for (const [, a, b, end] of sides[0]) path.bezierCurveTo(...a, ...b, ...end)
+    if (crownControl) path.lineTo(...sides[1].at(-1)[3])
     for (let j = sides[1].length - 1; j >= 0; j--) {
-      path.bezierCurveTo(
-        ...point(1, j, 2),
-        ...point(1, j, 1),
-        ...point(1, j, 0)
-      )
+      const [start, a, b] = sides[1][j]
+      path.bezierCurveTo(...b, ...a, ...start)
     }
+    if (crownControl) path.quadraticCurveTo(...crownControl, ...sides[0][0][0])
     path.closePath()
     return path
   }
@@ -234,7 +289,7 @@
       shaft = width - 0.9 * reaching,
       r = (width + 1.1 * reaching) * 0.78
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
-    let elbowEdge
+    let elbowEdge, outerArm
     const rounded = 1 - (1 - planted) * (1 - reaching)
     if (rounded > 0) {
       // At the mouse the wrist narrows and ends in a vertical half-circle.
@@ -256,6 +311,11 @@
         upperY = sy - ny * width
       let inner = `Q${innerX} ${innerY} ${upperX} ${upperY}`
       if (reaching > 0) {
+        outerArm = [
+          [sx + nx * width, sy + ny * width],
+          [mx + nx * shaft, my + ny * shaft],
+          [left, ly]
+        ]
         // Preserve the wrist tangent at the palm. The inside of the arm
         // gradually widens into the shoulder above that narrow section.
         const split = 0.1,
@@ -595,6 +655,7 @@
       )
       c.restore()
     }
+    return outerArm
   }
   function draw(c, id, x, ground, q = {}) {
     const p = cats[id],
@@ -927,7 +988,7 @@
           : q.fold > 0
             ? mix(profileDepth, Number(depth), phase(q.fold, 0.78, 1))
             : Number(depth)
-      limb(
+      return limb(
         c,
         p,
         shoulders[i],
@@ -965,6 +1026,7 @@
     }
     const nearLayer =
       phase(stand, 0, 0.2) * (1 - phase(side * stand, 0.84, 0.98))
+    let mouseArm
     for (const i of [farIndex, nearIndex]) {
       const depth = i ? rightDepth : 1 - rightDepth
       const visible = mix(nearLayer, 1, depth)
@@ -972,7 +1034,8 @@
       c.save()
       c.globalAlpha *= visible
       leg(i, depth)
-      leg(2 + i, depth * phase(side, 0.46, 0.74))
+      const outer = leg(2 + i, depth * phase(side, 0.46, 0.74))
+      if (i === 0) mouseArm = outer
       c.restore()
     }
     // Interpolate between the profile and the fully seated torso contours.
@@ -1064,7 +1127,6 @@
         (1 - phase(-y1, 78, 108))
       return [x + (5 - 0.205 * x) * twist + rib, y + bellyDrop * underside]
     }
-    const P = (...coordinates) => project(...coordinates).join(' ')
     // Preserve the order of the front, belly, rump and back landmarks throughout the turn.
     function bodyContour(direction, pose) {
       const joint = (x, y, u, v) => project(x, y, u, v, pose, direction)
@@ -1238,13 +1300,80 @@
         spine
       }
     }
+    // The face is forward of the ears. A glance down moves the eyes
+    // across the skull while the ear tips stay close to the neck pivot.
+    const gazeDrop = 1 + 5.7 * lookY + 2.6 * Math.abs(lookX)
+    const headPose = new DOMMatrix().translate(
+      headX - attention * (1.3 + 1.4 * lookX - 1.65 * reach),
+      headY + attention * (gazeDrop + reach * (-2 - 8 * lookY + lookX))
+    )
+    const hs = mix(0.963, 0.84, stand)
+    headPose.scaleSelf(hs, hs)
+    const view = {
+      // Horizontal and vertical axes project separately when the face
+      // turns up or down. Both vanish continuously into the handover pose.
+      roll:
+        attention *
+        (lookX * (0.117 - 0.132 * lookY) + reach * (-0.055 + 0.018 * lookX)),
+      skew:
+        attention *
+        (-0.164 * lookX +
+          reach *
+            (0.09 - 0.046 * lookX - 0.049 * Math.abs(lookX) - 0.0014 * propX)),
+      depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
+      attention,
+      pitch: lookY,
+      keyBow: typing,
+      eyeSlope:
+        attention *
+        (lookX * (0.006 + 0.037 * lookY * (1 + reach)) - reach * lookY * 0.017),
+      faceAngle: lookX * (0.59 - reach * 0.13) - propX * reach * 0.0078,
+      jaw: attention * reach,
+      ears:
+        attention *
+        (2.2 + 3.1 * Math.abs(lookX) + reach * (0.9 + 1.2 * Math.abs(lookX)))
+    }
+    const tilt = reach * 0.022 + yaw * arch * 0.09 - (q.headYaw || 0) * 0.25
+    const geometry = PawArt.headGeometry(p, tilt, headYaw, arch, view)
+    const bodyTransform = c.getTransform()
     const contour = bodyContour(faceDir, blendPose)
     const spine = contour.spine
     // The incoming flank and the outgoing flank arrive at the same frontal
     // silhouette. Match physical left and right before the depth order swaps.
     const frontal = faceDir > 0 ? 1 - phase(blendPose, 0, 0.64) : 0
     const neutral = frontal ? bodyContour(-1, 0).sides : null
-    const d = outlinePath(contour.sides, neutral, frontal)
+    const neckWeight = attention * (1 - (1 - reach) * (1 - Math.abs(lookX)))
+    const sides = neutral
+      ? contour.sides.map((side, k) =>
+          side.map((curve, j) =>
+            curve.map((point, i) => between(point, neutral[k][j][i], frontal))
+          )
+        )
+      : contour.sides
+    let cheekRims
+    if (neckWeight > 0) {
+      const toBody = headPose.multiply(geometry.transform)
+      const cheeks = geometry.rim.map(([x, y]) => [
+        toBody.a * x + toBody.c * y + toBody.e,
+        toBody.b * x + toBody.d * y + toBody.f
+      ])
+      // Each flank runs from the crown to the belly. Orient the face
+      // landmarks from the temple towards the chin on the matching side.
+      const mirrored = cheeks.slice().reverse()
+      cheekRims = toBody.a < 0 ? [cheeks, mirrored] : [mirrored, cheeks]
+      joinNeck(
+        sides[0],
+        cheekRims[0],
+        mix(1.28, 2.15, reach),
+        mix(0.57, 0.84, reach),
+        neckWeight,
+        mouseArm,
+        phase(reach * armReach, 0.08, 0.9)
+      )
+      joinNeck(sides[1], cheekRims[1], 1.28, 0.57, neckWeight)
+    }
+    const d = outlinePath(sides)
+    let chestMarking
     const edge = blend(
       p.fur,
       p.pattern === 'solid' ? '#938b85' : p.shadow,
@@ -1378,7 +1507,7 @@
               opened
             )
             const projectedY = mix(v + arch * 28, centerY, opened)
-            return projectedX + ' ' + projectedY
+            return [projectedX, projectedY]
           }
           if (q.unfold !== undefined) {
             // The breast turns behind the weight-bearing foreleg before
@@ -1386,7 +1515,7 @@
             const turn = phase(stand, 0, 0.43)
             const visible = 1 - 0.88 * turn * down
             const bx = foreCenter + (chestX - foreCenter) * visible
-            return P(
+            return project(
               bx + 10 * turn * down,
               mix(y, headY + 48, turn * down),
               u + arch * 3,
@@ -1395,9 +1524,9 @@
           }
           if (q.fold > 0) {
             const lean = -20 * Math.sin(q.fold * Math.PI) * down
-            return P(chestX + lean, y, u + arch * 3, v + arch * 28)
+            return project(chestX + lean, y, u + arch * 3, v + arch * 28)
           }
-          return P(chestX, y, u + arch * 3, v + arch * 28)
+          return project(chestX, y, u + arch * 3, v + arch * 28)
         }
         const hx = headX,
           hy = headY
@@ -1407,17 +1536,95 @@
         const frontalBib = k > 0 ? 1 - phase(blendPose, 0, 0.65) : 0
         const bib = (x, otherX, y, otherY, u, v) =>
           throat(mix(x, otherX, frontalBib), mix(y, otherY, frontalBib), u, v)
-        path(
-          c,
-          `M${throat(hx - 52 * k, hy + 22, 60, -145)}
-          Q${throat(hx, hy + 13, 87, -149)} ${throat(hx + 52 * k, hy + 22, 89, -122)}
-          Q${bib(hx + 62 * k, hx + 62 * k, hy + 47, hy + 48, 92, -97)} ${bib(hx + 27 * k + reach * 21, hx + 26 * k + reach * 19, hy + 55, hy + 55, 80, -81)}
-          C${bib(midX + 5 * k + reach * 3, midX + 8 * k, hy + 85, hy + 88, 79, -75)} ${bib(midX + 24 * k + reach * 3, midX + 11 * k, bottom - 78, bottom - 47, 73, -75)} ${bib(hipX + (38 - 27 * reach) * k, hipX + (31 + 5 * reach) * k, bottom + 7, bottom + 8, 69, -74)}
-          L${bib(hipX - (31 + 5 * reach) * k, hipX - (38 - 27 * reach) * k, bottom + 8, bottom + 7, 66, -77)}
-          C${bib(midX - 11 * k, midX - 24 * k + reach * 3, bottom - 47, bottom - 78, 60, -81)} ${bib(midX - 8 * k, midX - 5 * k + reach * 3, hy + 88, hy + 85, 55, -86)} ${bib(hx - 26 * k + reach * 19, hx - 27 * k + reach * 21, hy + 55, hy + 55, 60, -99)}
-          Q${bib(hx - 62 * k, hx - 62 * k, hy + 48, hy + 47, 54, -116)} ${throat(hx - 52 * k, hy + 22, 60, -145)}Z`,
-          p.bib
+        const breast = asCubics(throat(hx + 52 * k, hy + 22, 89, -122), [
+          [
+            bib(hx + 62 * k, hx + 62 * k, hy + 47, hy + 48, 92, -97),
+            bib(
+              hx + 27 * k + reach * 21,
+              hx + 26 * k + reach * 19,
+              hy + 55,
+              hy + 55,
+              80,
+              -81
+            )
+          ],
+          [
+            bib(
+              midX + 5 * k + reach * 3,
+              midX + 8 * k,
+              hy + 85,
+              hy + 88,
+              79,
+              -75
+            ),
+            bib(
+              midX + 24 * k + reach * 3,
+              midX + 11 * k,
+              bottom - 78,
+              bottom - 47,
+              73,
+              -75
+            ),
+            bib(
+              hipX + (38 - 27 * reach) * k,
+              hipX + (31 + 5 * reach) * k,
+              bottom + 7,
+              bottom + 8,
+              69,
+              -74
+            )
+          ]
+        ])
+        const back = asCubics(throat(hx - 52 * k, hy + 22, 60, -145), [
+          [
+            bib(hx - 62 * k, hx - 62 * k, hy + 48, hy + 47, 54, -116),
+            bib(
+              hx - 26 * k + reach * 19,
+              hx - 27 * k + reach * 21,
+              hy + 55,
+              hy + 55,
+              60,
+              -99
+            )
+          ],
+          [
+            bib(
+              midX - 8 * k,
+              midX - 5 * k + reach * 3,
+              hy + 88,
+              hy + 85,
+              55,
+              -86
+            ),
+            bib(
+              midX - 11 * k,
+              midX - 24 * k + reach * 3,
+              bottom - 47,
+              bottom - 78,
+              60,
+              -81
+            ),
+            bib(
+              hipX - (31 + 5 * reach) * k,
+              hipX - (38 - 27 * reach) * k,
+              bottom + 8,
+              bottom + 7,
+              66,
+              -77
+            )
+          ]
+        ])
+        if (cheekRims) {
+          const frontSide = k < 0 ? 0 : 1
+          const [left, right] = frontSide === 0 ? [breast, back] : [back, breast]
+          joinNeck(left, cheekRims[0], 2.33, 0.31, neckWeight)
+          joinNeck(right, cheekRims[1], 2.04, 0.3, neckWeight)
+        }
+        chestMarking = outlinePath(
+          [breast, back],
+          throat(hx, hy + 13, 87, -149)
         )
+        path(c, chestMarking, p.bib)
         const stripe = p.backStripe || blend(p.fur, p.shadow, 0.53)
         // Seen head-on the flank stripes wrap off the edge of the body.
         // As the cat turns, their roots travel around the rump.
@@ -1560,15 +1767,7 @@
     }
     c.restore()
     c.save()
-    // The face is forward of the ears. A glance down moves the eyes
-    // across the skull while the ear tips stay close to the neck pivot.
-    const gazeDrop = 1 + 5.7 * lookY + 2.6 * Math.abs(lookX)
-    c.translate(
-      headX - attention * (1.3 + 1.4 * lookX - 1.65 * reach),
-      headY + attention * (gazeDrop + reach * (-2 - 8 * lookY + lookX))
-    )
-    const hs = mix(0.963, 0.84, stand)
-    c.scale(hs, hs)
+    c.transform(headPose.a, 0, 0, headPose.d, headPose.e, headPose.f)
     const look = q.eyeTarget || q.look || [0, 0]
     head(
       c,
@@ -1576,42 +1775,12 @@
       look[0],
       mix(look[1], -1, q.capsLift || 0),
       q.blink ?? 1,
-      reach * 0.022 + yaw * arch * 0.09 - (q.headYaw || 0) * 0.25,
+      tilt,
       headYaw,
       arch,
-      {
-        path: d,
-        fromHead: new DOMMatrix().scale(1 / hs).translate(-headX, -headY)
-      },
+      { path: d, transform: bodyTransform, geometry, chestMarking },
       (1 - typing) * (1 - stand) * 7,
-      {
-        // Horizontal and vertical axes project separately when the face
-        // turns up or down. Both vanish continuously into the handover pose.
-        roll:
-          attention *
-          (lookX * (0.117 - 0.132 * lookY) + reach * (-0.055 + 0.018 * lookX)),
-        skew:
-          attention *
-          (-0.164 * lookX +
-            reach *
-              (0.09 -
-                0.046 * lookX -
-                0.049 * Math.abs(lookX) -
-                0.0014 * propX)),
-        depth: attention * (0.12 * lookY + 0.035 * Math.abs(lookX)),
-        attention,
-        pitch: lookY,
-        keyBow: typing,
-        eyeSlope:
-          attention *
-          (lookX * (0.006 + 0.037 * lookY * (1 + reach)) -
-            reach * lookY * 0.017),
-        faceAngle: lookX * (0.59 - reach * 0.13) - propX * reach * 0.0078,
-        jaw: attention * reach,
-        ears:
-          attention *
-          (2.2 + 3.1 * Math.abs(lookX) + reach * (0.9 + 1.2 * Math.abs(lookX)))
-      }
+      view
     )
     if (q.sleeping > 0.03) {
       c.save()

@@ -456,6 +456,51 @@ async function main() {
             count++
         return count
       }
+      // Trace both edges of the neck at the upward mouse reach. A shelf
+      // under the jaw rotates the outline by nearly 90° over a few rows.
+      function neckBend(id) {
+        const canvas = document.createElement('canvas')
+        canvas.width = 500
+        canvas.height = 440
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        ctx.setTransform(1.64, 0, 0, 1.64, 350, 643)
+        PawRig.draw(ctx, id, 0, 0, {
+          t: 0.92,
+          reach: 0.92,
+          armReach: 1,
+          yaw: -0.16 * 0.92,
+          headYaw: -0.37,
+          look: [-1, -0.94],
+          propOffset: [-5, -7],
+          paws: [
+            [-158, 22],
+            [24, -3]
+          ]
+        })
+        const { data, width, height } = ctx.getImageData(0, 260, 500, 166)
+        const edges = []
+        for (let y = 0; y < height; y++) {
+          let left = width,
+            right = -1
+          for (let x = 0; x < width; x++) {
+            if (data[(y * width + x) * 4 + 3] <= 230) continue
+            left = Math.min(left, x)
+            right = x
+          }
+          if (left > right) throw Error('Missing neck silhouette')
+          edges.push([left, right])
+        }
+        let bend = 0
+        for (let y = 6; y < edges.length - 6; y++) {
+          for (const side of [0, 1]) {
+            const before = Math.atan2(edges[y][side] - edges[y - 6][side], 6)
+            const after = Math.atan2(edges[y + 6][side] - edges[y][side], 6)
+            bend = Math.max(bend, (Math.abs(after - before) * 180) / Math.PI)
+          }
+        }
+        return bend
+      }
+      const neckBends = ['cinder', 'maple'].map(neckBend)
       const crossings = []
       const epsilon = 0.00001
       for (const id of Object.keys(PawSkins.cats)) {
@@ -566,6 +611,7 @@ async function main() {
         noseVisible,
         maxTurnPixels,
         maxSettledPixels,
+        neckBends,
         maxCrossingPixels: Math.max(...crossings),
         capsVisual,
         chordBlink,
@@ -635,6 +681,7 @@ async function main() {
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.deepEqual(metrics.noseVisible, [false, false, true, false, false])
+    assert.ok(metrics.neckBends.every((degrees) => degrees < 35))
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)
