@@ -69,7 +69,9 @@
       edge =
         p.pattern === 'solid'
           ? blend(p.fur, '#746e68', 0.04 + sideEar * 0.31)
-          : blend(p.fur, '#302820', 0.28 + sideEar * 0.42)
+          : p.pattern === 'tabby'
+            ? blend(p.fur, '#28171e', 0.43)
+            : blend(p.fur, '#302820', 0.28 + sideEar * 0.42)
     const baseTransform = c.getTransform()
     c.save()
     if (view) c.transform(1, view.roll, view.skew, 1 + view.depth, 0, 0)
@@ -78,129 +80,6 @@
     const localLook = lookX * dir,
       wide = p.tufts ? 1.065 : 1
     c.scale(wide, 1)
-    const near = -42.5 + s * 18.5,
-      far = 42.5 - s * 25.5
-    // Each ear has one contour. Project its landmarks from the front onto the
-    // profile, then expose the near ear over the cheek as the skull turns.
-    function ear(x, nearSide) {
-      const tuft = p.tufts ? 9 : 0
-      const skew = s * (nearSide ? -6 : -2)
-      const w = 18 + s * (nearSide ? 9 : 4)
-      const angle =
-        (nearSide ? -0.135 : 0.135) +
-        s * (nearSide ? 0.02 : -0.28) +
-        0.14 * brace
-      const sin = Math.sin(angle),
-        cos = Math.cos(angle)
-      const y = -34 + s * (nearSide ? 3 : -7)
-      // The outside edge enters the cheek below the temple. The inner
-      // base stays inside the skull and is covered by its round crown.
-      const k = nearSide ? -1 : 1
-      const front = [
-        [62, -10],
-        [57, -38],
-        [53, -73 - tuft],
-        [51, -86 - tuft],
-        [43, -78 - tuft],
-        [33, -66],
-        [15, -43],
-        [20, -32],
-        [31, -22],
-        [49, -13],
-        [62, -10]
-      ].map(([xx, yy]) => [
-        k * (xx + (view?.ears || 0) * Math.max(0, -yy / 80)) - 2 * k,
-        yy + crownDrop * Math.min(1.35, -yy / 49)
-      ])
-      const profile = nearSide
-        ? [
-            [-23, -22],
-            [-28, -51],
-            [-25, -69 - tuft],
-            [-25, -77 - tuft],
-            [-19, -75 - tuft],
-            [1, -70],
-            [20, -51],
-            [6, -39],
-            [-9, -31],
-            [-19, -24],
-            [-23, -22]
-          ]
-        : [
-            [8, -56],
-            [16, -84 - tuft],
-            [20, -82 - tuft],
-            [23, -86 - tuft],
-            [27, -81 - tuft],
-            [36, -79],
-            [48, -46],
-            [34, -50],
-            [22, -53],
-            [15, -57],
-            [8, -56]
-          ]
-      function point([u, v], [px, py], crown = false) {
-        const fx = crown
-            ? u + x - (nearSide ? -42.5 : 42.5)
-            : x + u * cos - v * sin,
-          fy = crown ? v : y + u * sin + v * cos
-        return (
-          fx +
-          (px - brace * 8 - fx) * sideEar +
-          ' ' +
-          (fy + (py + brace * (nearSide ? 5 : 3) - fy) * sideEar)
-        )
-      }
-      const pts = front.map((v, i) => point(v, profile[i], true))
-      const outside = `M${pts[0]} Q${pts[1]} ${pts[2]} Q${pts[3]} ${pts[4]} Q${pts[5]} ${pts[6]}`
-      const earShape = `${outside} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}Z`
-      path(c, earShape, p.pattern === 'point' ? p.shadow : p.fur)
-      path(c, outside, null, edge, 1 + sideEar * 0.4)
-      if (!nearSide && sideEar) {
-        c.save()
-        c.globalAlpha *= sideEar
-        path(
-          c,
-          `M${pts[6]} Q${pts[7]} ${pts[8]} Q${pts[9]} ${pts[10]}`,
-          null,
-          edge,
-          1 + sideEar * 0.4
-        )
-        c.restore()
-      }
-      if (p.pattern !== 'point' && p.pattern !== 'solid') {
-        const inner = nearSide
-          ? [
-              [-21, -48],
-              [-21, -71],
-              [8, -55]
-            ]
-          : [
-              [16, -59],
-              [24, -79],
-              [40, -60]
-            ]
-        path(
-          c,
-          `M${point([k * (w - 4), -1], inner[0])} L${point([skew, -30 - tuft], inner[1])} L${point([-k * (w - 4), -1], inner[2])}Z`,
-          p.ear
-        )
-      }
-      if (p.tufts) {
-        const tip = point(
-          [skew + k * 4, -41],
-          nearSide ? [-23, -79] : [21, -87]
-        )
-        path(
-          c,
-          `M${tip} l${3 * k} -12 ${2 * k} 9 ${4 * k} -8 ${-4 * k} 13Z`,
-          p.shadow
-        )
-      }
-      return new Path2D(earShape)
-    }
-    const farEarShape = ear(far, false)
-    ear(near, true)
     const interp = (a, b) => a + (b - a) * s
     // The lower cheek follows the leaning neck. The crown stays over
     // the eye sockets while the jaw overlaps the shoulder below it.
@@ -217,15 +96,116 @@
     }
     // Pair the frontal cheek and crown landmarks across the centerline.
     // Both sides approach the same outline as yaw crosses zero.
-    const face = `M${pt(0, -53 + crownDrop, 13, -61)}
-      C${pt(30, -53 + crownDrop, 36 - 4 * brace, -59 + brace)} ${pt(58, -34.5 + crownDrop * 0.64, 53 - 8 * brace, -50 + 3 * brace)} ${pt(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)}
-      Q${pt(66.5, 0, 66 - 7 * brace, -25)} ${pt(66.5, 13.5, 65 - 8 * brace, -8)}
+    const cheeks = `Q${pt(66.5, 0, 66 - 7 * brace, -25)} ${pt(66.5, 13.5, 65 - 8 * brace, -8)}
       Q${pt(67.5, 35, 65 - 11 * brace, 16)} ${pt(54.5, 47, 44 + 3 * brace, 29)}
       Q${pt(39, 61, 41, 47 - 16 * brace)} ${pt(0, 61.5, 23 - 4 * brace, 51 - 12 * brace)}
       Q${pt(-39, 61, 11, 58 - 14 * brace)} ${pt(-54.5, 47, -7, 46 - 5 * brace)}
       Q${pt(-67.5, 35, -16.5, 40 - 2.5 * brace)} ${pt(-66.5, 13.5, -20.5, 22.5 - 1.25 * brace)}
-      Q${pt(-66.5, 0, -24.5, 5)} ${pt(-63, -11.5, -23, -24)}
-      C${pt(-58, -34.5 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${pt(0, -53 + crownDrop, 13, -61)}Z`
+      Q${pt(-66.5, 0, -24.5, 5)} ${pt(-63, -11.5, -23, -24)}`
+    // The smooth skull bounds the facial markings; the visible coat includes
+    // both ears and the intervening crown in the very same perimeter.
+    const crown = pt(0, -53 + crownDrop, 13, -61)
+    const face = `M${crown}
+      C${pt(30, -53 + crownDrop, 36 - 4 * brace, -59 + brace)} ${pt(58, -34.5 + crownDrop * 0.64, 53 - 8 * brace, -50 + 3 * brace)} ${pt(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)}
+      ${cheeks}
+      C${pt(-58, -34.5 + crownDrop * 0.64, -26, -48)} ${pt(-30, -53 + crownDrop, -6, -66)} ${crown}Z`
+    const earDepth = view?.depth || 0
+    function ear(k) {
+      const near = k < 0
+      const tuft = p.tufts ? 9 : 0
+      const tipX = 49 - s * (near ? 17 : 6)
+      const tipY =
+        -81 + crownDrop * 1.16 - tuft + s * 4.5 + earDepth * (-14 + k * s * 58)
+      const notchX = 20 + s * (near ? -24 : 15)
+      const notchY = -49 + crownDrop - earDepth * 27
+      // Project the same ear landmarks into the side view. Each patch uses
+      // this frame too, so the pink skin follows the rim during a glance.
+      function point(x, y, profileX, profileY) {
+        return [
+          k * x * (1 - sideEar) + (profileX - brace * 8) * sideEar,
+          y * (1 - sideEar) + (profileY + brace * (near ? 5 : 3)) * sideEar
+        ].join(' ')
+      }
+      const temple = near
+        ? pt(-63, -11.5, -23, -24)
+        : pt(63, -11.5, 59 - 9 * brace, -36 + 4 * brace)
+      const templeX = interp(k * 63, near ? -23 : 59 - 9 * brace)
+      const templeY = interp(-11.5, near ? -24 : -36 + 4 * brace)
+      const cheekX = interp(k * 66.5, near ? -24.5 : 66 - 7 * brace)
+      const cheekY = interp(0, near ? 5 : -25)
+      const tangent = [
+        templeX + (templeX - cheekX) * 0.79,
+        templeY + (templeY - cheekY) * 0.79
+      ].join(' ')
+      const wall = point(
+        tipX + 3.5,
+        tipY + 18,
+        near ? -26 : 43,
+        near ? -60 : -68
+      )
+      const outerTip = point(
+        tipX + 3,
+        tipY + 5,
+        near ? -24 : 32,
+        (near ? -73 : -82) - tuft
+      )
+      const cap = point(
+        tipX + 2,
+        tipY - 2,
+        near ? -24 : 28,
+        (near ? -78 : -87) - tuft
+      )
+      const innerTip = point(
+        tipX - 2.2,
+        tipY + 0.7,
+        near ? -17 : 21,
+        (near ? -75 : -82) - tuft
+      )
+      const slope = point(
+        (tipX + notchX) / 2,
+        (tipY + notchY) / 2 - 3,
+        near ? -4 : 14,
+        near ? -70 : -75
+      )
+      const notch = point(notchX, notchY, near ? 7 : 10, near ? -62 : -63)
+      const up = `C${tangent} ${wall} ${outerTip} Q${cap} ${innerTip} Q${slope} ${notch}`
+      const down = `Q${slope} ${innerTip} Q${cap} ${outerTip} C${wall} ${tangent} ${temple}`
+      const pinkTop = point(
+        tipX + 1.4,
+        tipY + 8.5,
+        near ? -21 : 30,
+        (near ? -67 : -78) - tuft
+      )
+      const pinkBase = point(
+        tipX + 6.8,
+        tipY + 35 - earDepth * 17,
+        near ? -21 : 42,
+        near ? -38 : -60
+      )
+      const pinkInner = point(
+        notchX * 0.67 + tipX * 0.33,
+        tipY * 0.35 + notchY * 0.65,
+        near ? 7 : 15,
+        near ? -56 : -66
+      )
+      return {
+        temple,
+        notch,
+        cap,
+        up,
+        down,
+        pink: `M${pinkTop} L${pinkBase} L${pinkInner}Z`
+      }
+    }
+    const nearEar = ear(-1),
+      farEar = ear(1)
+    const crownX = s * 16 * (1 - sideEar) + (9 - 8 * brace) * sideEar
+    const crownY =
+      (-53 + crownDrop - earDepth * 27) * (1 - sideEar) +
+      (-63 + 4 * brace) * sideEar
+    const span = 11 * (1 - sideEar)
+    const bridge = `C${crownX - span} ${crownY - 0.7} ${crownX + span} ${crownY - 0.7} ${farEar.notch}`
+    const outline = `M${nearEar.temple} ${nearEar.up} ${bridge} ${farEar.down} ${cheeks}Z`
     const faceColor =
       p.pattern !== 'tuxedo'
         ? p.fur
@@ -234,27 +214,14 @@
             [0.38, p.fur],
             [1, blend(p.fur, p.shadow, 0.09)]
           ])
-    path(c, face, faceColor)
+    path(c, outline, p.pattern === 'point' ? p.shadow : faceColor)
+    if (p.pattern === 'point') {
+      c.save()
+      c.clip(new Path2D(outline))
+      path(c, face, faceColor)
+      c.restore()
+    }
     c.save()
-    // The visible ear covers the upper cheek. Keep the skull outline
-    // underneath the ear instead of drawing a second line across its root.
-    if (sideEar > 0) {
-      const exposed = new Path2D()
-      exposed.rect(-900, -900, 1800, 1800)
-      const offset = -brace * 8
-      exposed.moveTo(-25 + offset, -71 + brace * 5)
-      exposed.quadraticCurveTo(-28 + offset, -53, -23 + offset, -22 + brace * 5)
-      exposed.quadraticCurveTo(-19 + offset, -55, 20 + offset, -51 + brace * 5)
-      exposed.lineTo(6 + offset, -68 + brace * 5)
-      exposed.closePath()
-      c.clip(exposed, 'evenodd')
-    }
-    if (sideEar > 0.01 && p.pattern !== 'point') {
-      const outside = new Path2D()
-      outside.rect(-900, -900, 1800, 1800)
-      outside.addPath(farEarShape)
-      c.clip(outside, 'evenodd')
-    }
     if (torso) {
       const silhouette = new Path2D()
       const relative = c
@@ -268,7 +235,7 @@
       outside.addPath(silhouette)
       c.save()
       c.clip(outside, 'evenodd')
-      path(c, face, null, edge, 1.3)
+      path(c, outline, null, edge, 1.3)
       c.restore()
       // The rear cheek joins the neck, while the leading side of the
       // muzzle remains visible in front of the shoulder during the turn.
@@ -279,12 +246,13 @@
         c.rect(18 - 8 * brace, 28, 62, 35)
         c.clip()
         c.globalAlpha *= sideEar
-        path(c, face, null, edge, 1.3)
+        path(c, outline, null, edge, 1.3)
       }
-    } else path(c, face, null, edge, 1.3)
+    } else path(c, outline, null, edge, 1.3)
     c.restore()
     c.save()
-    c.clip(new Path2D(face))
+    c.clip(new Path2D(outline))
+    if (p.pattern === 'point') c.clip(new Path2D(face))
     const center = s * (50 + 8 * sideEar)
     if (p.pattern === 'point') {
       c.save()
@@ -358,11 +326,36 @@
       )
     }
     c.restore()
+    c.save()
+    c.clip(new Path2D(outline))
     if (sideEar) {
       c.save()
       c.globalAlpha *= sideEar
-      ear(near, true)
+      const end = [20 - brace * 8, -49 + brace * 5].join(' ')
+      const edgeOfEar = `Q${12 - brace * 8} ${-56 + brace * 5} ${end}`
+      path(
+        c,
+        `M${nearEar.temple} ${nearEar.up} ${edgeOfEar} Q-12 -36 ${nearEar.temple}Z`,
+        p.pattern === 'point' ? p.shadow : faceColor
+      )
+      path(c, `M${nearEar.temple} ${nearEar.up} ${edgeOfEar}`, null, edge, 2.4)
       c.restore()
+    }
+    if (p.pattern !== 'solid' && p.pattern !== 'point') {
+      path(c, farEar.pink, p.ear)
+      path(c, nearEar.pink, p.ear)
+    }
+    c.restore()
+    if (p.tufts) {
+      for (const [k, ear] of [
+        [-1, nearEar],
+        [1, farEar]
+      ])
+        path(
+          c,
+          `M${ear.cap} l${3 * k} -9 ${2 * k} 7 ${3 * k} -6 ${-4 * k} 10Z`,
+          p.shadow
+        )
     }
     const eyeY = -2 - s * 3 + brace * 10,
       eyeX = [

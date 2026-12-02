@@ -384,6 +384,31 @@ async function main() {
       const sampleCtx = sampleCanvas.getContext('2d', {
         willReadFrequently: true
       })
+      // With the striped coat and inner ears set to the same color, the
+      // forehead and temples should contain no outline inside the silhouette.
+      const fur = PawArt.cats.maple.fur
+      PawArt.cats.earProbe = { ...PawArt.cats.maple, shadow: fur, ear: fur }
+      let maxEarSeamPixels = 0
+      for (const yaw of [-0.38, -0.2, 0, 0.2, 0.38]) {
+        sampleCtx.reset()
+        sampleCtx.setTransform(2, 0, 0, 2, 168, 185)
+        PawArt.head(sampleCtx, 'earProbe', 0, 0, 1, 0, yaw)
+        const { data } = sampleCtx.getImageData(0, 0, 336, 289)
+        let interiorInk = 0
+        const neighbors = [-4, 0, 4].flatMap((dy) =>
+          [-4, 0, 4].map((dx) => 4 * (dy * 336 + dx))
+        )
+        for (let y = 56; y < 135; y++) {
+          for (let x = 45; x < 292; x++) {
+            const at = (y * 336 + x) * 4
+            if (data[at] >= 200) continue
+            if (neighbors.every((offset) => data[at + offset + 3] === 255))
+              interiorInk++
+          }
+        }
+        maxEarSeamPixels = Math.max(maxEarSeamPixels, interiorInk)
+      }
+      delete PawArt.cats.earProbe
       function posture(cat, gaze, reach) {
         sampleCtx.reset()
         sampleCtx.setTransform(0.72, 0, 0, 0.72, 183, 278)
@@ -492,6 +517,7 @@ async function main() {
           }
       }
       return {
+        maxEarSeamPixels,
         maxTurnPixels,
         maxSettledPixels,
         maxCrossingPixels: Math.max(...crossings),
@@ -559,6 +585,7 @@ async function main() {
         metrics.gazeLeadsBody &&
         metrics.switchPreservesInput
     )
+    assert.equal(metrics.maxEarSeamPixels, 0)
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)
