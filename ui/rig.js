@@ -94,6 +94,56 @@
       }
     }
   }
+  function between(a, b, t) {
+    return [mix(a[0], b[0], t), mix(a[1], b[1], t)]
+  }
+  function asCubics(start, segments) {
+    return segments.map((points) => {
+      const end = points.at(-1)
+      const curve =
+        points.length === 3
+          ? [start, ...points]
+          : [
+              start,
+              between(start, points[0], 2 / 3),
+              between(end, points[0], 2 / 3),
+              end
+            ]
+      start = end
+      return curve
+    })
+  }
+  function splitCubic([a, b, c, d], t) {
+    const ab = between(a, b, t),
+      bc = between(b, c, t),
+      cd = between(c, d, t)
+    const left = between(ab, bc, t),
+      right = between(bc, cd, t),
+      middle = between(left, right, t)
+    return [
+      [a, ab, left, middle],
+      [middle, right, cd, d]
+    ]
+  }
+  function outlinePath(sides, neutral, frontal) {
+    const border = sides.map((side, k) =>
+      side.map((curve, j) =>
+        neutral
+          ? curve.map((point, i) => between(point, neutral[k][j][i], frontal))
+          : curve
+      )
+    )
+    const curves = [
+      ...border[0],
+      ...border[1].reverse().map((curve) => [...curve].reverse())
+    ]
+    return (
+      'M' +
+      curves[0][0] +
+      curves.map((curve) => 'C' + curve.slice(1).join(' ')).join('') +
+      'Z'
+    )
+  }
   function shape(c, d, fill, edge) {
     path(c, d, fill, edge, 1.15)
   }
@@ -128,13 +178,13 @@
   }
   // The rings lie across the limb. Rotating the local cross-section with
   // the wrist keeps their width and the cuff boundary continuous on contact.
-  function tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, far) {
+  function tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, shade) {
     const wristX = mix(ex, ex + 0.68 * (sx - ex) - direction * 8.5, curl)
     const wristY = ey + curl * 11
     const angle =
       Math.atan2(wristX - sx, wristY - sy) * (1 - stand) * (1 - curl)
     const length = Math.max(8, Math.hypot(wristX - sx, wristY - sy))
-    const band = blend(p.fur, p.shadow, far ? 0.75 : 0.54)
+    const band = blend(p.fur, p.shadow, mix(0.54, 0.75, shade))
     c.save()
     c.translate(wristX, wristY)
     c.rotate(-angle)
@@ -146,8 +196,8 @@
       const y = -mix(length * f, offset, stand)
       c.fillRect(-70, y - 2, 140, mix(Math.max(2.5, length * 0.063), 4, stand))
     }
-    c.fillStyle = far ? blend(p.bib, '#88735a', 0.16) : p.bib
-    c.fillRect(-70, -mix(length * 0.22, far ? 10.5 : 5, stand), 140, 160)
+    c.fillStyle = blend(p.bib, '#88735a', 0.16 * shade)
+    c.fillRect(-70, -mix(length * 0.22, 5 + 5.5 * shade, stand), 140, 160)
     c.restore()
   }
   function limb(
@@ -157,7 +207,7 @@
     end,
     bend,
     width,
-    far,
+    shade,
     stand,
     curl = 0,
     direction = 1,
@@ -176,7 +226,7 @@
       ny = dx / len
     const mx = (sx + ex) * 0.5 + nx * bend,
       my = (sy + ey) * 0.5 + ny * bend,
-      shaft = width - 2.5 * reaching,
+      shaft = width - 3 * reaching,
       r = (width + 0.45 * reaching) * 0.78
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     let elbowEdge
@@ -187,8 +237,8 @@
       const depth = r * (1 + 0.1 * reaching)
       const equator = ey - mix(4, depth - 3.0, reaching)
       const lowerControl = mix(ey + 7.6, equator + (4 / 3) * depth, reaching)
-      const left = mix(ex + nx * r, ex - r - 2.0 * reaching, rounded)
-      const right = mix(ex - nx * r, ex + r - 2.0 * reaching, rounded)
+      const left = mix(ex + nx * r, ex - r - 3.1 * reaching, rounded)
+      const right = mix(ex - nx * r, ex + r - 3.1 * reaching, rounded)
       const ly = mix(ey + ny * r, equator, rounded)
       const ry = mix(ey - ny * r, equator, rounded)
       const cx = ex + (dx / len) * tipLength
@@ -210,7 +260,7 @@
           elbowY = mix(innerY, upperY, split),
           wristX = mix(halfX, elbowX, split),
           wristY = mix(halfY, elbowY, split),
-          elbowCurve = 36 * reaching
+          elbowCurve = 48 * reaching
         inner = `Q${halfX} ${halfY} ${wristX} ${wristY}
           C${mix(wristX, elbowX, 2 / 3)} ${mix(wristY, elbowY, 2 / 3)}
            ${mix(upperX, elbowX, 2 / 3) + elbowCurve} ${mix(upperY, elbowY, 2 / 3)}
@@ -218,7 +268,7 @@
         if (p.pattern === 'solid') elbowEdge = `M${right} ${ry} ${inner}`
       }
       d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${left} ${ly}
-        C${cap(ex + nx * r, cx, ex - r - 2.0 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 2.2 * reaching)} ${cap(ex - nx * r, cx, ex + r - 2.0 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 2.2 * reaching)} ${right} ${ry}
+        C${cap(ex + nx * r, cx, ex - r - 3.1 * reaching)} ${cap(ey + ny * r, cy, lowerControl - 3.1 * reaching)} ${cap(ex - nx * r, cx, ex + r - 3.1 * reaching)} ${cap(ey - ny * r, cy, lowerControl + 3.1 * reaching)} ${right} ${ry}
         ${inner}Z`
     }
     if (curl > 0) {
@@ -249,7 +299,7 @@
     // The heel, sole and instep belong to the same contour as the calf.
     // Subdivide the seated quadratics so corresponding points move continuously
     // onto the side-view joints as the leg turns toward the viewer.
-    const profile = phase(stand * Math.abs(yaw), 0, 0.9)
+    const profile = phase(stand * Math.abs(yaw), 0.15, 0.9)
     if (profile > 0 && !curl) {
       const dir = yaw < 0 ? -1 : 1
       const n = nx * dir < 0 ? 1 : -1
@@ -331,20 +381,23 @@
     const skin = blend(
       p.fur,
       p.shadow,
-      far ? 0.3 * (p.pattern === 'solid' ? stand : 1) : 0
+      shade * 0.3 * (p.pattern === 'solid' ? stand : 1)
     )
     const transparent = (color) =>
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
+    const shoulderTone = skin
+      .replace('rgb(', 'rgba(')
+      .replace(')', ',' + phase(stand, 0.73, 0.97) + ')')
     const fill = gradient(c, sx, sy, ex, ey, [
-      [0, stand > 0.85 ? skin : transparent(skin)],
+      [0, shoulderTone],
       [0.15, skin],
       [
         1,
-        p.pattern === 'solid' || (far && p.pattern === 'point')
-          ? far && p.pattern === 'point'
-            ? pointTone(p, 1 - stand * 0.2)
-            : blend(p.fur, p.shadow, stand * (far ? 1 : 0.35))
-          : skin
+        p.pattern === 'solid'
+          ? blend(p.fur, p.shadow, stand * mix(0.35, 1, shade))
+          : p.pattern === 'point'
+            ? pointTone(p, shade * (1 - 0.2 * stand))
+            : skin
       ]
     ])
     path(
@@ -352,9 +405,9 @@
       d,
       p.pattern === 'tabby'
         ? gradient(c, sx, sy, ex, ey, [
-            [0, stand > 0.85 ? skin : transparent(skin)],
-            [0.18, blend(p.fur, p.shadow, far ? 0.51 : 0)],
-            [1, blend(p.fur, p.shadow, far ? 0.51 : 0)]
+            [0, shoulderTone],
+            [0.18, blend(p.fur, p.shadow, shade * 0.51)],
+            [1, blend(p.fur, p.shadow, shade * 0.51)]
           ])
         : fill
     )
@@ -396,12 +449,12 @@
     }
     clipped(c, d, () => {
       if (p.pattern === 'tabby') {
-        tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, far)
+        tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, shade)
         return
       }
       const sock =
         p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
-      if (!far && p.pattern === 'point') {
+      if (shade < 1 && p.pattern === 'point') {
         const extension = Math.min(1, Math.max(0, (len - 109) / 72))
         const extended = 1 - (1 - extension) ** 2.25
         const straight = (1 - stand) * (1 - curl)
@@ -429,8 +482,11 @@
             [1, pointTone(p, 1 - 0.36 * stand)]
           ]
         )
+        c.globalAlpha *= 1 - shade
         path(c, d, tip)
-      } else if (!far && p.pattern !== 'solid') {
+      } else if (shade < 1 && p.pattern !== 'solid' && p.pattern !== 'point') {
+        c.save()
+        c.globalAlpha *= 1 - shade
         const f = 0.66,
           cx = mix(sx, ex, f),
           cy = mix(sy, ey, f)
@@ -439,6 +495,7 @@
           `M${cx + nx * 31} ${cy + ny * 31} Q${cx} ${cy + 2} ${cx - nx * 31} ${cy - ny * 31} L${ex - nx * 35 + dx * 0.4} ${ey - ny * 35 + dy * 0.4} L${ex + nx * 35 + dx * 0.4} ${ey + ny * 35 + dy * 0.4}Z`,
           p.bib
         )
+        c.restore()
       }
       if (p.pattern !== 'point')
         ellipse(
@@ -447,7 +504,7 @@
           ey + 2,
           width * 1.3,
           10,
-          far ? blend(sock, p.shadow, 0.35) : solidReach ? skin : sock
+          shade ? blend(sock, p.shadow, 0.35 * shade) : solidReach ? skin : sock
         )
     })
     if (stand > 0.55 && profile < 1) {
@@ -455,23 +512,25 @@
       c.globalAlpha *= ease((stand - 0.55) / 0.45) * (1 - profile)
       const foot =
         p.pattern === 'point' ? p.shadow : p.pattern === 'tabby' ? p.bib : skin
-      const pad = far
+      const pad = shade
         ? p.pattern === 'point'
-          ? blend(p.shadow, p.fur, 0.16)
-          : p.pattern === 'tabby'
-            ? blend(p.bib, p.shadow, 0.16)
-            : blend(p.fur, p.shadow, 0.2)
+          ? blend(p.shadow, p.fur, 0.16 * shade)
+          : blend(
+              p.pattern === 'tabby' ? p.bib : p.fur,
+              p.shadow,
+              (p.pattern === 'tabby' ? 0.16 : 0.2) * shade
+            )
         : foot
       PawArt.round(
         c,
-        ex - width * (far ? 1.03 : 0.86),
+        ex - width * (0.86 + 0.17 * shade),
         ey - 4,
-        width * (far ? 2.06 : 1.72),
+        width * (1.72 + 0.34 * shade),
         12,
         5.5,
         pad,
-        p.pattern === 'point' && far
-          ? pointTone(p, 0.8)
+        p.pattern === 'point'
+          ? pointTone(p, mix(0.47, 0.8, shade))
           : blend(p.fur, p.shadow, 0.47),
         0.85
       )
@@ -479,9 +538,20 @@
     }
     if (p.pattern === 'point' || p.pattern === 'tabby') {
       c.save()
-      if (p.pattern === 'tabby' && stand > 0.55 && far && profile < 0.75) {
+      if (p.pattern === 'tabby' && shade && profile < 0.86) {
         c.beginPath()
-        c.rect(-400, -520, 800, 520 + ey - 3)
+        c.rect(
+          -400,
+          -520,
+          800,
+          520 +
+            ey +
+            mix(
+              18,
+              -3,
+              shade * phase(stand, 0.5, 0.65) * (1 - phase(profile, 0.64, 0.86))
+            )
+        )
         c.clip()
       }
       const outline =
@@ -502,7 +572,9 @@
       )
       c.restore()
     }
-    if (!far && p.tufts) {
+    if (shade < 1 && p.tufts) {
+      c.save()
+      c.globalAlpha *= 1 - shade
       path(
         c,
         `M${ex - 4} ${ey + 1} l0 3 M${ex + 3} ${ey + 1} l0 3`,
@@ -510,6 +582,7 @@
         p.shadow,
         1
       )
+      c.restore()
     }
   }
   function draw(c, id, x, ground, q = {}) {
@@ -699,7 +772,7 @@
         z = k * (fore ? 39 : 54) * build,
         projectedZ = z * front * (1 - stand * (fore ? 0.55 : 0.42))
       const diagonal = i === 1 || i === 2 ? -1 : 1
-      const behind = yaw > 0 ? k === 1 : k === -1,
+      const behind = q.fold > 0 || yaw > 0 ? k === 1 : k === -1,
         long = fore
           ? (behind ? 54 : 39) + arch * (behind ? 12 : 11)
           : (behind ? -35 : -67) - arch * (behind ? 4.5 : 6)
@@ -739,9 +812,13 @@
       let legY =
         mix(fore ? -2 : -12, behind ? -8.2 : fore ? 0 : -0.5, stand) -
         Math.max(0, diagonal * lift)
+      // As the mouse travels outward the pads roll toward its inner edge,
+      // keeping the wrist tangent to the shell throughout the handover.
+      const gripRoll =
+        i === 2 ? reach * Math.min(4, Math.max(0, -propX * 0.16)) : 0
       if (fore && q.paws) {
         const xy = q.paws[i - 2]
-        legX += (xy[0] / magnify - z) * (1 - stand)
+        legX += (xy[0] / magnify - z + gripRoll) * (1 - stand)
         legY += (xy[1] / magnify + 2) * (1 - stand)
       }
       if (q.fold > 0) {
@@ -750,26 +827,34 @@
         // emerges from behind the belly once, without swinging past its mark.
         const fold = q.fold
         const seatedX =
-          fore && q.paws ? q.paws[i - 2][0] : (z + rearOffset) * 1.18
+          fore && q.paws
+            ? q.paws[i - 2][0] + gripRoll * 1.18
+            : (z + rearOffset) * 1.18
         const seatedY =
           fore && q.paws ? q.paws[i - 2][1] : (fore ? -2 : -12) * 1.18
         const standingX = long + diagonal * swing
         const standingY =
           (behind ? -8.2 : fore ? 0 : -0.5) - Math.max(0, diagonal * lift)
-        legX = mix(standingX * 1.46, seatedX, fold) / magnify
+        const contactPhase =
+          fold + (fore ? 0.122 : 0.035) * Math.sin(Math.PI * fold) ** 1.65
+        legX = mix(standingX * 1.46, seatedX, contactPhase) / magnify
         legY =
           (mix(standingY * 1.46 - 20, seatedY, fold) + 20 * stand) / magnify
-        const sideShoulder = fore ? (behind ? 68 : 37) : behind ? -16 : -64
-        const seatedShoulder = fore ? z * 0.99 : z
+        const sideShoulder = fore ? (k > 0 ? 68 : 37) : k > 0 ? -16 : -64
+        const seatedShoulder = top
         shoulders[i][0] =
-          mix(sideShoulder * 1.46, seatedShoulder * 1.18, fold) / magnify
+          mix(sideShoulder * 1.46, seatedShoulder * 1.18, contactPhase) /
+          magnify
       }
       if (q.unfold !== undefined) {
         // On rising, the two diagonals take their weight at different times.
         // Project from the seated contact to the planted left-facing stance.
         const f = q.unfold,
-          contact = fore && q.paws ? q.paws[i - 2][0] : (z + rearOffset) * 1.18,
-          standing = fore ? (k < 0 ? -66 : -50) : k < 0 ? 39.5 : 73
+          contact =
+            fore && q.paws
+              ? q.paws[i - 2][0] + gripRoll * 1.18
+              : (z + rearOffset) * 1.18,
+          standing = -long
         const second = Math.max(0, Math.min(1, (f - 0.35) / 0.54))
         const adjustment =
           k < 0
@@ -785,8 +870,7 @@
           : k < 0
             ? 16 + 10 * arch
             : 64
-        shoulders[i][0] =
-          mix(z * (fore ? 0.99 : 1) * 1.18, sideShoulder * 1.46, f) / magnify
+        shoulders[i][0] = mix(top * 1.18, sideShoulder * 1.46, f) / magnify
       }
       if (q.turnFeet !== undefined) {
         // A foot remains on its own depth plane as it crosses the other one.
@@ -799,10 +883,11 @@
         legX =
           mix(start, end, f) +
           ((k * (fore ? 7.6 : 16.7) * build) / 0.96 + 2.2) * middle
+        legX += (fore ? 5 : 2.2) * Math.sin(2 * Math.PI * f)
         if (fore) {
           legX += k * 2.4 * middle
           const frontView = 1 - phase(side, 0.22, 0.82)
-          shoulders[i][0] = mix(shoulders[i][0], legX + k * 5.6, frontView)
+          shoulders[i][0] = mix(shoulders[i][0], legX + k * 15.5, frontView)
           shoulders[i][1] -= 26 * frontView
         }
         const planted = fore ? 0 : -0.5
@@ -812,9 +897,24 @@
       }
       feet.push([legX, legY])
     }
-    const farIndex = yaw > 0 ? 1 : 0,
+    // The right-facing profile is already planted when folding starts. Both
+    // rear layers remain visible as their projected depths become equal.
+    const rightDepth =
+      q.fold > 0
+        ? 1 - phase(q.fold, 0.28, 0.88)
+        : q.turnFeet !== undefined
+          ? phase(q.turnFeet, 0.35, 0.67)
+          : Number(yaw > 0)
+    const farIndex = rightDepth > 0.5 ? 1 : 0,
       nearIndex = 1 - farIndex
-    function leg(i, far) {
+    function leg(i, depth) {
+      const profileDepth = Math.max(0, (i % 2 ? 1 : -1) * yaw)
+      const shade =
+        q.turnFeet !== undefined
+          ? profileDepth
+          : q.fold > 0
+            ? mix(profileDepth, Number(depth), phase(q.fold, 0.78, 1))
+            : Number(depth)
       limb(
         c,
         p,
@@ -834,7 +934,7 @@
           : 15 +
               (i === 2 ? 1.7 * reach : 0) +
               1.55 * (1 - stand) * (1 - typing) * (1 - reach),
-        far,
+        shade,
         legStand,
         i >= 2 ? typing * phase(-feet[i][1], 16, 67) * (1 - stand) : 0,
         i % 2 ? 1 : -1,
@@ -843,37 +943,44 @@
           ? (1 - stand) *
               (1 - typing) *
               (i === 2 ? 1 - reach : 1) *
-              (1 - phase(-feet[i][1], 3, 16))
+              (1 - phase(-feet[i][1], 3, 16)) *
+              (1 - phase(stand * side, 0, 0.15))
           : 0,
         i === 2 ? reach : 0,
         yaw,
         i < 2
       )
     }
-    leg(farIndex, true)
-    leg(2 + farIndex, side > 0.6)
-    if (stand > 0.12) {
+    const nearLayer =
+      phase(stand, 0, 0.2) * (1 - phase(side * stand, 0.84, 0.98))
+    for (const i of [farIndex, nearIndex]) {
+      const depth = i ? rightDepth : 1 - rightDepth
+      const visible = mix(nearLayer, 1, depth)
+      if (visible <= 0) continue
       c.save()
-      c.globalAlpha *= 1 - ease((side * stand - 0.84) / 0.14)
-      leg(nearIndex, false)
-      leg(2 + nearIndex, false)
+      c.globalAlpha *= visible
+      leg(i, depth)
+      leg(2 + i, depth * phase(side, 0.46, 0.74))
       c.restore()
     }
     // Interpolate between the profile and the fully seated torso contours.
     // Projecting an already turning torso a second time would flatten its back.
     const folding = q.fold > 0 || q.unfold !== undefined
-    const bodyHipX = folding ? hipX + yaw * 26 : hipX
+    const stanceYaw = q.fold > 0 ? stand : yaw
+    const bodyHipX = folding ? hipX + stanceYaw * 26 : hipX
     const bodyHipY = folding ? hipY + stand * 19 : hipY + 21 * tucked
-    const bodyNeckX = folding ? neckX - yaw * (43 + arch * 6) : neckX
+    const bodyNeckX = folding ? neckX - stanceYaw * (43 + arch * 6) : neckX
     const bodyNeckY = folding ? neckY - stand * 79 : neckY
-    const bodyWidth = folding ? build * 83 : breadth + 14 * build * tucked
+    const bodyWidth = folding
+      ? build * (83 + 6 * Math.abs(yaw - stanceYaw))
+      : breadth + 14 * build * tucked
     const left = Math.min(bodyHipX - bodyWidth, bodyNeckX - bodyWidth * 0.62),
       right =
         Math.max(bodyHipX + bodyWidth, bodyNeckX + bodyWidth * 0.62) -
         8 * reach * (1 - stand)
     const bottom = bodyHipY + mix(25 - typing * 1.5, 20, folding ? 0 : stand),
       top = Math.min(bodyNeckY - 14, bodyHipY - 30 - arch * 34)
-    const faceDir = yaw > 0 ? 1 : -1,
+    const faceDir = q.fold > 0 || yaw > 0 ? 1 : -1,
       blendPose = q.unfold ?? (q.fold > 0 ? 1 - q.fold : stand * side)
     const backArch = q.backArch ?? arch
     const rearTwist =
@@ -882,7 +989,17 @@
         : Math.sin(Math.PI * phase(q.turnFeet, 0.27, 0.94))
     // The haunch rotates behind the shoulders. It narrows in projection
     // above the planted feet and opens again as the cat reaches profile.
-    const project = (x0, y0, x1, y1) => {
+    const turnProgress = q.turnFeet ?? 0
+    const nearRib =
+      phase(turnProgress, 0.16, 0.42) * (1 - phase(turnProgress, 0.52, 0.73))
+    const farRib =
+      phase(turnProgress, 0.47, 0.72) * (1 - phase(turnProgress, 0.83, 0.97))
+    const bellyDrop =
+      28 *
+        phase(turnProgress, 0.52, 0.73) *
+        (1 - phase(turnProgress, 0.86, 0.99)) +
+      (q.fold ? 19 * Math.sin(Math.PI * q.fold) * (1 - q.fold) : 0)
+    const project = (x0, y0, x1, y1, pose = blendPose, direction = faceDir) => {
       // A seated cat carries its weight above the heels. The widest part
       // of each flank rises as the shoulders straighten away from the mouse.
       const low = phase(y0, bodyNeckY - 10, bodyNeckY + 80)
@@ -906,72 +1023,161 @@
             0.5 * typing) +
         (x0 - axis) * upper * (0.057 - 0.095 * reach)
       const seatY = y0 - (5.6 - 2.7 * reach) * flank - (2.8 - 2 * typing) * low
-      const y = mix(seatY, y1, blendPose)
-      const x = mix(seatX, x1 * faceDir, blendPose)
+      const y = mix(seatY, y1, pose)
+      const x = mix(seatX, x1 * direction, pose)
       const twist = rearTwist * phase(-y, 20, 88)
-      return [x + (5 - 0.205 * x) * twist, y]
+      // The upper haunch rolls behind the shoulders while the lower belly
+      // hangs between the two planted hind feet before opening into profile.
+      const rib =
+        phase(-y, 52, 110) *
+        (8.5 * farRib * phase(-x, 5, 45) - 12 * nearRib * phase(x, 5, 45))
+      const underside =
+        phase(y0, bodyHipY - 5, bottom - 4) *
+        phase(-y1, 18, 44) *
+        (1 - phase(-y1, 78, 108))
+      return [x + (5 - 0.205 * x) * twist + rib, y + bellyDrop * underside]
     }
     const P = (...coordinates) => project(...coordinates).join(' ')
     // Preserve the order of the front, belly, rump and back landmarks throughout the turn.
-    const rightX = faceDir > 0 ? right : left,
-      leftX = faceDir > 0 ? left : right
-    // When an arm extends to the mouse the shoulder follows it, while the
-    // chest curves back to the planted hind paw. Anchor the underside to
-    // the hip so the torso cannot cover the space behind the elbow.
-    const chestEdge = (offset, hipDistance) =>
-      mix(
-        rightX + faceDir * offset,
-        bodyHipX + (faceDir * hipDistance * build) / 0.96,
-        reach * (1 - stand)
-      )
-    const [frontX, frontY] = feet[2 + nearIndex],
-      [rearX, rearY] = feet[nearIndex]
-    const fore = frontX * faceDir,
-      rear = rearX * faceDir
-    // As the cat folds, the near rear toes stay joined to the rump. Move the
-    // neighbouring control points with the planted foot to retain a round heel.
-    const joined = q.fold ? 1 - phase(q.fold, 0.55, 0.97) : 0
-    const heelDx =
-      (rearX - mix(leftX + 12 * faceDir, rearX, blendPose)) * joined
-    const heelDy = (rearY + 8 - mix(bottom + 1, rearY + 8, blendPose)) * joined
-    const heel = (x0, y0, x1, y1, influence = 1) => {
-      const [x, y] = project(x0, y0, x1, y1)
-      return [x + heelDx * influence, y + heelDy * influence]
+    function bodyContour(direction, pose) {
+      const joint = (x, y, u, v) => project(x, y, u, v, pose, direction)
+      const rightX = direction > 0 ? right : left,
+        leftX = direction > 0 ? left : right
+      // When an arm extends to the mouse the shoulder follows it, while the
+      // chest curves back to the planted hind paw. Anchor the underside to
+      // the hip so the torso cannot cover the space behind the elbow.
+      const chestEdge = (offset, hipDistance) =>
+        mix(
+          rightX + direction * offset,
+          bodyHipX + (direction * hipDistance * build) / 0.96,
+          reach * (1 - stand)
+        )
+      const near = direction > 0 ? 0 : 1
+      const [frontX, frontY] = feet[2 + near],
+        [rearX, rearY] = feet[near]
+      const fore = frontX * direction,
+        rear = rearX * direction
+      // As the cat folds, the near rear toes stay joined to the rump. Move the
+      // neighbouring control points with the planted foot to retain a round heel.
+      const joined = q.fold ? 1 - phase(q.fold, 0.55, 0.97) : 0
+      const heelDx = (rearX - mix(leftX + 12 * direction, rearX, pose)) * joined
+      const heelDy = (rearY + 8 - mix(bottom + 1, rearY + 8, pose)) * joined
+      const heel = (x0, y0, x1, y1, influence = 1) => {
+        const [x, y] = joint(x0, y0, x1, y1)
+        return [x + heelDx * influence, y + heelDy * influence]
+      }
+      const spine = [
+        joint(leftX, bodyHipY - 24, -71 - arch * 8, -93 + arch * 3),
+        joint(
+          leftX + (2 + 5 * reach) * direction,
+          bodyHipY - 55,
+          -63 - arch * 9,
+          -170 - backArch * 6
+        ),
+        joint(
+          bodyNeckX - (49 + 8.5 * reach) * direction,
+          bodyNeckY - 6 - 3 * reach,
+          18 - arch * 15,
+          -137 - backArch * 53
+        ),
+        joint(
+          bodyNeckX - 46 * direction,
+          bodyNeckY - 32,
+          36 + arch * 3,
+          -136 - backArch * 13
+        )
+      ]
+      const crown = joint(bodyNeckX, bodyNeckY - 40, 45, -106)
+      const chest = [
+        [
+          joint(bodyNeckX + direction * 49, bodyNeckY - 40, 71, -108),
+          joint(
+            bodyNeckX + direction * (47 + 9 * reach),
+            bodyNeckY - 5,
+            72,
+            -70
+          ),
+          joint(chestEdge(-3, 98), bodyHipY - 43, 61, -78)
+        ],
+        [
+          joint(chestEdge(5, 85), bodyHipY - 5, 72 - arch * 14, -60),
+          joint(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)
+        ],
+        [
+          joint(chestEdge(-8, 60), bottom - 1, fore + 20, frontY + 8),
+          joint(bodyHipX + direction * 50, bottom + 4, fore, frontY + 8)
+        ],
+        [
+          joint(bodyHipX + direction * 39, bottom + 6, fore - 18, frontY + 8),
+          joint(bodyHipX + direction * 25, bottom + 5, fore - 12, frontY - 5)
+        ],
+        [
+          joint(bodyHipX + direction * 8, bottom + 7, 18 + arch * 12, -45),
+          joint(bodyHipX, bottom + 6, 19 - arch * 3, -64 + arch * 5)
+        ]
+      ]
+      const haunch = [
+        [
+          joint(
+            bodyHipX - 22 * direction,
+            bottom + 4,
+            2 - arch * 17,
+            -64 - arch * 11
+          ),
+          joint(bodyHipX - 35 * direction, bottom + 4, -18 - arch * 10, -70)
+        ],
+        [
+          joint(bodyHipX - 40 * direction, bottom + 4, -46 - arch * 11, -39),
+          heel(bodyHipX - 45 * direction, bottom + 3, rear + 11, rearY - 7)
+        ],
+        [
+          heel(bodyHipX - 49 * direction, bottom + 2, rear + 21, rearY + 8),
+          heel(leftX + 12 * direction, bottom + 1, rear, rearY + 8)
+        ],
+        [
+          heel(leftX + 9 * direction, bottom, rear - 20, rearY + 8),
+          heel(leftX + 7 * direction, bottom - 5, rear - 12, rearY - 6)
+        ],
+        [
+          joint(leftX - 3 * direction, bodyHipY + 4, -71 - arch * 9, -54),
+          spine[0]
+        ],
+        [spine[1], spine[2], spine[3]],
+        [
+          joint(
+            bodyNeckX - 24 * direction,
+            bodyNeckY - 42,
+            41,
+            -132 - arch * 12
+          ),
+          joint(bodyNeckX, bodyNeckY - 40, 45, -106)
+        ]
+      ]
+      // Both flanks use seven cubics from the neck to the belly. Splitting a
+      // Bézier preserves its curve and gives the opposite profile matching joints.
+      const breastCurves = asCubics(crown, chest)
+      const rearCurves = asCubics(breastCurves.at(-1).at(-1), haunch)
+        .reverse()
+        .map((curve) => curve.reverse())
+      const front = [
+        ...splitCubic(breastCurves[0], 0.26),
+        breastCurves[1],
+        ...splitCubic(breastCurves[2], 0.54),
+        breastCurves[3],
+        breastCurves[4]
+      ]
+      return {
+        sides: direction === 1 ? [rearCurves, front] : [front, rearCurves],
+        spine
+      }
     }
-    const spine = [
-      project(leftX, bodyHipY - 24, -71 - arch * 8, -93 + arch * 3),
-      project(
-        leftX + (2 + 5 * reach) * faceDir,
-        bodyHipY - 55,
-        -63 - arch * 9,
-        -170 - backArch * 6
-      ),
-      project(
-        bodyNeckX - (49 + 8.5 * reach) * faceDir,
-        bodyNeckY - 6 - 3 * reach,
-        18 - arch * 15,
-        -137 - backArch * 53
-      ),
-      project(
-        bodyNeckX - 46 * faceDir,
-        bodyNeckY - 32,
-        36 + arch * 3,
-        -136 - backArch * 13
-      )
-    ]
-    const d = `M${P(bodyNeckX, bodyNeckY - 40, 45, -106)}
- C${P(bodyNeckX + faceDir * 49, bodyNeckY - 40, 71, -108)} ${P(bodyNeckX + faceDir * (47 + 9 * reach), bodyNeckY - 5, 72, -70)} ${P(chestEdge(-3, 98), bodyHipY - 43, 61, -78)}
- Q${P(chestEdge(5, 85), bodyHipY - 5, 72 - arch * 14, -60)} ${P(chestEdge(-4, 72), bodyHipY + 5, fore + 11, frontY - 10)}
- Q${P(chestEdge(-8, 60), bottom - 1, fore + 20, frontY + 8)} ${P(bodyHipX + faceDir * 50, bottom + 4, fore, frontY + 8)}
- Q${P(bodyHipX + faceDir * 39, bottom + 6, fore - 18, frontY + 8)} ${P(bodyHipX + faceDir * 25, bottom + 5, fore - 12, frontY - 5)}
- Q${P(bodyHipX + faceDir * 8, bottom + 7, 18 + arch * 12, -45)} ${P(bodyHipX, bottom + 6, 19 - arch * 3, -64 + arch * 5)}
- Q${P(bodyHipX - 22 * faceDir, bottom + 4, 2 - arch * 17, -64 - arch * 11)} ${P(bodyHipX - 35 * faceDir, bottom + 4, -18 - arch * 10, -70)}
- Q${P(bodyHipX - 40 * faceDir, bottom + 4, -46 - arch * 11, -39)} ${heel(bodyHipX - 45 * faceDir, bottom + 3, rear + 11, rearY - 7)}
- Q${heel(bodyHipX - 49 * faceDir, bottom + 2, rear + 21, rearY + 8)} ${heel(leftX + 12 * faceDir, bottom + 1, rear, rearY + 8)}
- Q${heel(leftX + 9 * faceDir, bottom, rear - 20, rearY + 8)} ${heel(leftX + 7 * faceDir, bottom - 5, rear - 12, rearY - 6)}
- Q${P(leftX - 3 * faceDir, bodyHipY + 4, -71 - arch * 9, -54)} ${spine[0]}
- C${spine[1]} ${spine[2]} ${spine[3]}
- Q${P(bodyNeckX - 24 * faceDir, bodyNeckY - 42, 41, -132 - arch * 12)} ${P(bodyNeckX, bodyNeckY - 40, 45, -106)}Z`
+    const contour = bodyContour(faceDir, blendPose)
+    const spine = contour.spine
+    // The incoming flank and the outgoing flank arrive at the same frontal
+    // silhouette. Match physical left and right before the depth order swaps.
+    const frontal = faceDir > 0 ? 1 - phase(blendPose, 0, 0.64) : 0
+    const neutral = frontal ? bodyContour(-1, 0).sides : null
+    const d = outlinePath(contour.sides, neutral, frontal)
     const edge = blend(
       p.fur,
       p.pattern === 'solid' ? '#938b85' : p.shadow,
@@ -990,7 +1196,18 @@
         c.save()
         c.translate(fx, fy - 1)
         c.scale(index === 0 ? 1 : -1, 1)
-        const sock = p.pattern === 'solid' ? p.fur : p.bib
+        const toeShade =
+          q.turnFeet !== undefined
+            ? 0.17 + 0.33 * side
+            : q.fold > 0
+              ? 0.47 * (1 - q.fold)
+              : 0
+        const sock =
+          p.pattern === 'solid'
+            ? p.fur
+            : p.pattern === 'tabby' && toeShade
+              ? blend(p.bib, p.fur, toeShade)
+              : p.bib
         const fill =
           p.pattern === 'point'
             ? gradient(c, 0, -8.1, 0, 7.3, [
@@ -1082,7 +1299,7 @@
               phase(q.turnFeet, 0.336, 0.425) *
               (1 - phase(q.turnFeet, 0.696, 0.75))
             const centerY = mix(headY + 13, mix(-76, -7, exposed), down)
-            const limit = 18 + 4 * (1 - down)
+            const limit = 11.5 + 9 * (1 - down)
             const localX = Math.max(
               -limit,
               Math.min(limit, (x - center) * 0.76)
@@ -1090,7 +1307,7 @@
             const opened = 1 - phase(side, 0.52, 0.91)
             const projectedX = mix(
               (u + arch * 3) * k,
-              centered + localX,
+              centered + localX + down * 4.4,
               opened
             )
             const projectedY = mix(v + arch * 28, centerY, opened)
@@ -1110,7 +1327,7 @@
             )
           }
           if (q.fold > 0) {
-            const lean = -7.5 * Math.sin(q.fold * Math.PI) * down
+            const lean = -20 * Math.sin(q.fold * Math.PI) * down
             return P(chestX + lean, y, u + arch * 3, v + arch * 28)
           }
           return P(chestX, y, u + arch * 3, v + arch * 28)
@@ -1120,15 +1337,18 @@
         // The chin moves with the face; the lower bib stays over the belly.
         // The upper chest passes behind the raised shoulder at a mouse reach.
         const midX = mix(hipX + neckX * 0.22, hipX - 27, reach)
+        const frontalBib = k > 0 ? 1 - phase(blendPose, 0, 0.65) : 0
+        const bib = (x, otherX, y, otherY, u, v) =>
+          throat(mix(x, otherX, frontalBib), mix(y, otherY, frontalBib), u, v)
         path(
           c,
           `M${throat(hx - 52 * k, hy + 22, 60, -145)}
           Q${throat(hx, hy + 13, 87, -149)} ${throat(hx + 52 * k, hy + 22, 89, -122)}
-          Q${throat(hx + 62 * k, hy + 47, 92, -97)} ${throat(hx + 27 * k + reach * 21, hy + 55, 80, -81)}
-          C${throat(midX + 5 * k + reach * 3, hy + 85, 79, -75)} ${throat(midX + 24 * k + reach * 3, bottom - 78, 73, -75)} ${throat(hipX + (38 - 27 * reach) * k, bottom + 7, 69, -74)}
-          L${throat(hipX - (31 + 5 * reach) * k, bottom + 8, 66, -77)}
-          C${throat(midX - 11 * k, bottom - 47, 60, -81)} ${throat(midX - 8 * k, hy + 88, 55, -86)} ${throat(hx - 26 * k + reach * 19, hy + 55, 60, -99)}
-          Q${throat(hx - 62 * k, hy + 48, 54, -116)} ${throat(hx - 52 * k, hy + 22, 60, -145)}Z`,
+          Q${bib(hx + 62 * k, hx + 62 * k, hy + 47, hy + 48, 92, -97)} ${bib(hx + 27 * k + reach * 21, hx + 26 * k + reach * 19, hy + 55, hy + 55, 80, -81)}
+          C${bib(midX + 5 * k + reach * 3, midX + 8 * k, hy + 85, hy + 88, 79, -75)} ${bib(midX + 24 * k + reach * 3, midX + 11 * k, bottom - 78, bottom - 47, 73, -75)} ${bib(hipX + (38 - 27 * reach) * k, hipX + (31 + 5 * reach) * k, bottom + 7, bottom + 8, 69, -74)}
+          L${bib(hipX - (31 + 5 * reach) * k, hipX - (38 - 27 * reach) * k, bottom + 8, bottom + 7, 66, -77)}
+          C${bib(midX - 11 * k, midX - 24 * k + reach * 3, bottom - 47, bottom - 78, 60, -81)} ${bib(midX - 8 * k, midX - 5 * k + reach * 3, hy + 88, hy + 85, 55, -86)} ${bib(hx - 26 * k + reach * 19, hx - 27 * k + reach * 21, hy + 55, hy + 55, 60, -99)}
+          Q${bib(hx - 62 * k, hx - 62 * k, hy + 48, hy + 47, 54, -116)} ${throat(hx - 52 * k, hy + 22, 60, -145)}Z`,
           p.bib
         )
         const stripe = p.backStripe || blend(p.fur, p.shadow, 0.53)
@@ -1139,8 +1359,16 @@
             const x =
               mix(neckX, hipX, 0.47 + i * 0.18) + k * (58 + 8 * i) * build
             const y = hipY - 88 + i * 25
-            const f = (dx, dy) =>
-              P(
+            const rolling =
+              q.turnFeet !== undefined
+                ? 1 - phase(side, 0.28, 0.94)
+                : q.fold
+                  ? Math.sin(Math.PI * q.fold)
+                  : 0
+            // The flank bands wrap around the haunch. Near the frontal view
+            // their narrow tips curve inward above the planted hind paws.
+            const f = (dx, dy) => {
+              const point = project(
                 x + k * dx,
                 y + dy,
                 k === faceDir
@@ -1148,6 +1376,13 @@
                   : -82 - arch * 8 - i * 3 + dx * 0.12,
                 -121 + i * 13 + dy
               )
+              if (!rolling) return point
+              const ribX =
+                mix(bodyHipX, bodyNeckX, 0.24) +
+                k * (bodyWidth - 13 + i * 1.5 + dx * 0.96)
+              const ribY = bodyHipY - 47 + i * 15 - dx * 0.34 + dy * 0.57
+              return between(point, [ribX, ribY], rolling)
+            }
             path(
               c,
               `M${f(28, -5)} Q${f(6, 0)} ${f(-11, 2)} Q${f(-7, 10)} ${f(22, 8)}Z`,
@@ -1160,7 +1395,7 @@
         const saddle =
           q.turnFeet === undefined
             ? blendPose
-            : phase(side, yaw < 0 ? 0.17 : 0.43, yaw < 0 ? 0.71 : 0.94)
+            : phase(side, yaw < 0 ? 0.17 : 0.23, yaw < 0 ? 0.71 : 0.85)
         const spread = phase(saddle, 0.82, 1)
         for (const [center, branch, inner] of [
           [-51, 0, false],
@@ -1194,7 +1429,8 @@
           // below the belly so its markings cannot cross onto the other leg.
           c.save()
           c.globalAlpha *= phase(blendPose, 0.25, 0.88)
-          for (const i of [nearIndex, 2 + nearIndex]) {
+          const profileNear = faceDir > 0 ? 0 : 1
+          for (const i of [profileNear, 2 + profileNear]) {
             const [fx, fy] = feet[i]
             c.save()
             c.beginPath()
@@ -1242,7 +1478,7 @@
         c.beginPath()
         c.rect(-220, y, 440, Math.max(0, 100 - y))
         c.clip()
-        leg(i, i === 2 + farIndex && exposure > 0.58)
+        leg(i, (i === 2 + farIndex ? 1 : 0) * phase(exposure, 0.45, 0.72))
         c.restore()
       }
     } else {

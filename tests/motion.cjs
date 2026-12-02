@@ -426,7 +426,74 @@ async function main() {
           changedPixels(posture(id, 0.27, 0), posture(id, 0.27, epsilon))
         )
       }
+      // Sample on either side of the exact pose boundary. At this scale a
+      // true geometric discontinuity moves hundreds of pixels in two microseconds.
+      function handoverPixels(id, pose) {
+        sampleCtx.reset()
+        sampleCtx.setTransform(0.72, 0, 0, 0.72, 164, 267)
+        PawRig.draw(sampleCtx, id, 0, 0, pose)
+        return sampleCtx.getImageData(0, 0, 336, 289).data
+      }
+      let maxTurnPixels = 0,
+        maxSettledPixels = 0
+      for (const id of Object.keys(PawArt.cats)) {
+        const rest = {
+          t: 14,
+          headYaw: 0,
+          look: [0.6, 0],
+          turnInfluence: 1,
+          paws: [
+            [-29, -3],
+            [24, -3]
+          ]
+        }
+        for (const [role, time] of [
+          ['outgoing', 1.92],
+          ['outgoing', 2.76],
+          ['outgoing', 6.11],
+          ['incoming', 10.07]
+        ]) {
+          const frames = [-0.000001, 0.000001].map((dt) =>
+            handoverPixels(id, {
+              ...PawRig.handover(time + dt, 0)[role],
+              ...rest
+            })
+          )
+          maxTurnPixels = Math.max(maxTurnPixels, changedPixels(...frames))
+        }
+        for (const reach of [0, 1])
+          for (const typing of [0, 1]) {
+            const pose = {
+              ...rest,
+              typing,
+              reach,
+              turnInfluence: 0,
+              yaw: -0.16 * reach,
+              headYaw: 0.14 * (1 - typing),
+              keyAim: 0.3 * typing,
+              propOffset: [-16, 2],
+              paws: [
+                reach ? [-184, 26] : [-29, -3],
+                typing ? [94, 26] : [24, -3]
+              ]
+            }
+            const settled = {
+              ...PawRig.handover(10.32, 0).incoming,
+              ...pose,
+              turnHead: pose.headYaw
+            }
+            maxSettledPixels = Math.max(
+              maxSettledPixels,
+              changedPixels(
+                handoverPixels(id, settled),
+                handoverPixels(id, pose)
+              )
+            )
+          }
+      }
       return {
+        maxTurnPixels,
+        maxSettledPixels,
         maxCrossingPixels: Math.max(...crossings),
         capsVisual,
         chordBlink,
@@ -493,6 +560,8 @@ async function main() {
         metrics.switchPreservesInput
     )
     assert.ok(metrics.maxCrossingPixels < 90)
+    assert.ok(metrics.maxTurnPixels < 65)
+    assert.ok(metrics.maxSettledPixels < 20)
     assert.ok(metrics.independentBlink && metrics.scriptedEyes)
     const cv = metrics.capsVisual
     assert.ok(cv.startup > 12 && cv.offMid > 0 && cv.offMid < cv.startup)
