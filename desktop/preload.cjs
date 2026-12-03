@@ -2,13 +2,14 @@ const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('desk', {
   createSkin: (skin) => ipcRenderer.invoke('create-skin', skin),
   locateEyes: (image) => ipcRenderer.invoke('photo-landmarks', image),
+  hit: (value) => ipcRenderer.send('pet-hit', value),
   state: () => ipcRenderer.invoke('state'),
   set: (key, value) => ipcRenderer.invoke('set', key, value),
   act: (action) => ipcRenderer.invoke('act', action),
   on: (channel, fn) => {
     if (channel === 'gesture') {
       ipcRenderer.on('gestures', (_, events) => events.forEach(event => fn(event)))
-    } else if (['state', 'gestures', 'visible', 'demo', 'geometry'].includes(channel))
+    } else if (['state', 'gestures', 'visible', 'demo', 'geometry', 'pointer-location'].includes(channel))
       ipcRenderer.on(channel, (_, value) => fn(value))
   }
 })

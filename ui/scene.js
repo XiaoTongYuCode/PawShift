@@ -1118,6 +1118,7 @@
           c.fillText(p.label, x, y)
           c.restore()
         }
+      this.afterPaint?.()
     }
   }
   Scene.studioRestScale = studioRestScale

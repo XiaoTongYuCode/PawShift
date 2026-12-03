@@ -94,6 +94,27 @@ function run() {
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed())
       win.webContents.send(topic, value)
   }
+  // Keep the animation stage intact. Forward motion across transparent pixels
+  // so the next visible part can accept clicks without global input permission.
+  let overInk = false, mouseMode
+  function updateMouseMode() {
+    if (!pet || pet.isDestroyed()) return
+    const mode = config.passThrough ? 'off' : drag || overInk ? 'accept' : 'forward'
+    if (mode === mouseMode) return
+    pet.setIgnoreMouseEvents(mode !== 'accept', { forward: mode === 'forward' })
+    mouseMode = mode
+  }
+  function locatePointer() {
+    if (closing || !pet || pet.isDestroyed() || config.passThrough || drag) return
+    const point = screen.getCursorScreenPoint()
+    const bounds = pet.getContentBounds()
+    send(pet, 'pointer-location', { x: point.x - bounds.x, y: point.y - bounds.y })
+  }
+  ipcMain.on('pet-hit', (event, hit) => {
+    if (!authorize(event) || event.sender !== pet.webContents || typeof hit !== 'boolean') return
+    overInk = hit
+    updateMouseMode()
+  })
   let gestureQueue = [], gestureFlush
   function discardGestures() {
     clearImmediate(gestureFlush)
@@ -270,7 +291,8 @@ function run() {
       })
     if (key === 'passThrough') {
       endDrag()
-      pet.setIgnoreMouseEvents(value)
+      updateMouseMode()
+      locatePointer()
       updateGripMaterial(viewGeometry(placement))
     }
     if (key === 'paused' || key === 'sync' || key === 'privacy') cancelDemo()
@@ -347,6 +369,7 @@ function run() {
     // AppKit can move a newly shown panel above the Dock. Restore the user's
     // placement after the panel is on screen.
     if (isMac && placement) pet.setBounds(placement.window)
+    locatePointer()
   }
   function visibility() {
     const h = hidden || quiet
@@ -422,6 +445,8 @@ function run() {
     clearInterval(drag.timer)
     const resized = drag.startScale !== config.scale
     drag = null
+    updateMouseMode()
+    locatePointer()
     save()
     if (resized) broadcast()
   }
@@ -456,6 +481,7 @@ function run() {
       }
     }
     drag = { startScale, update, timer: setInterval(update, 16) }
+    updateMouseMode()
   }
   function demoEvent(e) {
     send(pet, 'demo', e)
@@ -750,7 +776,10 @@ function run() {
       webPreferences: securePrefs()
     })
     guard(pet)
-    pet.setIgnoreMouseEvents(config.passThrough)
+    updateMouseMode()
+    pet.on('move', locatePointer)
+    pet.on('resize', locatePointer)
+    pet.webContents.on('did-finish-load', locatePointer)
     if (isMac)
       pet.setVisibleOnAllWorkspaces(config.spaces, {
         visibleOnFullScreen: config.spaces,

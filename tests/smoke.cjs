@@ -88,6 +88,18 @@ async function main() {
     await studio.getByLabel('语言', { exact: true }).selectOption('en')
     await studio.getByRole('tab', { name: 'Desktop', exact: true }).waitFor()
     await pet.getByRole('button', { name: 'Dismiss for this session' }).waitFor()
+    // The stage has room for a second cat. Its empty margins and interior
+    // gaps should pass clicks through even when the scene is offset at an edge.
+    const hits = await pet.evaluate(() => {
+      const box = canvas.getBoundingClientRect()
+      const at = (x, y) => hitsContent(box.x + box.width * x, box.y + box.height * y)
+      const center = (element) => {
+        const r = element.getBoundingClientRect()
+        return hitsContent(r.x + r.width / 2, r.y + r.height / 2)
+      }
+      return [hitsContent(1, 1), at(.19, .4), at(.39, .38), center(resize), center(connect)]
+    })
+    assert.deepEqual(hits, [false, false, true, true, true])
     await studio.getByLabel('Language', { exact: true }).selectOption('zh')
     await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
     await pet.getByRole('button', { name: '本次关闭提示' }).click()
