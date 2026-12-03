@@ -541,16 +541,48 @@ async function main() {
           if (left > right) throw Error('Missing neck silhouette')
           edges.push([left, right])
         }
+        return Math.max(...[0, 1].map(side => edgeBend(edges.map(row => row[side]))))
+      }
+      // Follow the stretched side from cheek to shoulder. At peak tilt the
+      // old stationary shoulder made the edge jump several pixels in one row.
+      function rubNeckBend(id, side, t) {
+        const canvas = document.createElement('canvas')
+        canvas.width = 400
+        canvas.height = 160
+        const ctx = canvas.getContext('2d')
+        const idle = PawRig.actionPose('rub', t, side)
+        // Atlas has pointed cheek tufts above the neck when nearly upright.
+        const top = id === 'atlas' && Math.abs(idle.roll) < 0.15 ? 460 : 504
+        ctx.setTransform(2, 0, 0, 2, 200, top)
+        PawRig.draw(ctx, id, 0, 0, {
+          t, idle, turnHead: idle.turn, actionWeight: 1, softEyes: idle.soft
+        })
+        const { data, width, height } = ctx.getImageData(0, 0, 400, 160)
+        const edge = []
+        for (let y = 0; y < height; y++) {
+          let x = width / 2
+          while (x > 0 && x < width && data[4 * (y * width + x) + 3] > 128)
+            x -= side
+          if (x <= 0 || x >= width || x === width / 2) throw Error('Missing neck edge')
+          edge.push(x)
+        }
+        return edgeBend(edge)
+      }
+      function edgeBend(edge) {
         let bend = 0
-        for (let y = 6; y < edges.length - 6; y++) {
-          for (const side of [0, 1]) {
-            const before = Math.atan2(edges[y][side] - edges[y - 6][side], 6)
-            const after = Math.atan2(edges[y + 6][side] - edges[y][side], 6)
-            bend = Math.max(bend, (Math.abs(after - before) * 180) / Math.PI)
-          }
+        for (let y = 6; y < edge.length - 6; y++) {
+          const before = Math.atan2(edge[y] - edge[y - 6], 6)
+          const after = Math.atan2(edge[y + 6] - edge[y], 6)
+          bend = Math.max(bend, Math.abs(after - before) * 180 / Math.PI)
         }
         return bend
       }
+      for (const id of ['cinder', 'miso', 'maple', 'atlas'])
+        for (const side of [-1, 1])
+          for (const t of [0.48, 0.75, 1, 1.6, 2.1, 2.45]) {
+            const bend = rubNeckBend(id, side, t)
+            if (bend > 35) throw Error(`${id} rub ${side} at ${t}s bends ${bend}° at the neck`)
+          }
       const neckBends = ['cinder', 'maple'].map(neckBend)
       const busy = new PawScene(el, { cat: 'cinder', sync: true })
       busy.setVisible(false)

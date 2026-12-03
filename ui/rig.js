@@ -1741,7 +1741,11 @@ function restingContour(source,left,right,amount) {
     // silhouette. Match physical left and right before the depth order swaps.
     const frontal = faceDir > 0 ? 1 - phase(blendPose, 0, 0.64) : 0
     const neutral = frontal ? bodyContour(-1, 0).sides : null
-    const neckWeight = attention * (1 - (1 - reach) * (1 - Math.abs(lookX)))
+    // Petting relaxes the gaze while the head keeps leaning. Follow the
+    // transformed cheek early enough to keep the shoulder under the chin.
+    const rub = phase(idle.rub || 0, 0, .45)
+    const gaze = attention * (1 - (1 - reach) * (1 - Math.abs(lookX)))
+    const neckWeight = mix(gaze, 1, rub)
     const sides = neutral
       ? contour.sides.map((side, k) =>
           side.map((curve, j) =>
@@ -1763,13 +1767,13 @@ function restingContour(source,left,right,amount) {
       joinNeck(
         sides[0],
         cheekRims[0],
-        mix(1.28, 2.15, reach),
+        mix(mix(1.28, 2.15, reach), 1.7, rub),
         mix(0.57, 0.84, reach),
         neckWeight,
         mouseArm,
         phase(reach * armReach, 0.08, 0.9)
       )
-      joinNeck(sides[1], cheekRims[1], 1.28, 0.57, neckWeight)
+      joinNeck(sides[1], cheekRims[1], mix(1.28, 1.7, rub), 0.57, neckWeight)
     }
     const seat = [hipX,-5]
     if (idle.sideSit) {
@@ -2069,12 +2073,12 @@ function restingContour(source,left,right,amount) {
               )
             ]
           ])
-          if (cheekRims) {
+          if (cheekRims && gaze > 0) {
             const frontSide = k < 0 ? 0 : 1
             const [left, right] =
               frontSide === 0 ? [breast, back] : [back, breast]
-            joinNeck(left, cheekRims[0], 2.33, 0.31, neckWeight)
-            joinNeck(right, cheekRims[1], 2.04, 0.3, neckWeight)
+            joinNeck(left, cheekRims[0], 2.33, 0.31, gaze)
+            joinNeck(right, cheekRims[1], 2.04, 0.3, gaze)
           }
           chestMarking = outlinePath(
             [breast, back],
@@ -2330,7 +2334,7 @@ function restingContour(source,left,right,amount) {
   }
   function actionPose(kind,t,side=1) {
     const o={neckX:0,neckY:0,headX:0,headY:0,roll:0,turn:0,hip:0,wide:0,
-      flank:0,lie:0,lift:0,scratch:0,groom:0,touch:0,lick:0,soft:0,closed:0,
+      flank:0,lie:0,lift:0,scratch:0,groom:0,touch:0,lick:0,rub:0,soft:0,closed:0,
       eyeX:0,eyeY:0,tailDown:0,tailCurl:0,weight:0,reachOut:0,sideSit:0,bow:0,nearStep:0,farStep:0,foreLeftX:0,foreRightX:0,earFollow:0,tailLag:0,photoSeat:0,photoFore:0,photoUp:0,photoSole:0,photoTail:0}
     if (kind === 'scratch') {
       // The approved seven contacts occupy a three-second clip.
@@ -2395,7 +2399,7 @@ function restingContour(source,left,right,amount) {
       o.headX=14*side*press;o.headY=-8*press+6*envelope(t,1.12,1.67,2.17,2.76)
       o.roll=side*(.245*press-.06*envelope(t,1.59,2.06,2.26,2.85))
       o.turn=.24*side*greet;o.closed=.90*envelope(t,.25,.77,1.91,2.66)
-      o.soft=press;o.eyeX=.45*side*greet;o.tailDown=-8*greet
+      o.rub=greet;o.soft=press;o.eyeX=.45*side*greet;o.tailDown=-8*greet
     }
     return o
   }
