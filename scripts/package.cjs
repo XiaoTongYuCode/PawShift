@@ -34,6 +34,11 @@ async function main() {
         'PawShift uses keyboard and mouse activity to animate your desktop cat.'
     }
   })
+  // Keep the notice readable outside app.asar and include it before signing.
+  const resources = platform === 'darwin'
+    ? path.join(dir, 'PawShift.app', 'Contents', 'Resources')
+    : path.join(dir, 'resources')
+  fs.copyFileSync(path.resolve('LICENSE'), path.join(resources, 'PawShift-LICENSE.txt'))
   if (platform === 'darwin') {
     const bundle = path.join(dir, 'PawShift.app')
     for (const [locale, usage] of [

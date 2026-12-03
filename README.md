@@ -2,7 +2,7 @@
 
 <h1 align="center">PawShift</h1>
 
-<p align="center"><a href="https://github.com/XiaoTongYuCode/PawShift/releases/latest">下载最新版</a> · <a href="#待机与摸头">待机与摸头</a> · <a href="#工作台">工作台</a> · <a href="#构建与验证">本地构建</a></p>
+<p align="center"><a href="https://github.com/XiaoTongYuCode/PawShift/releases/latest">下载最新版</a> · <a href="#待机与摸头">待机与摸头</a> · <a href="#工作台">工作台</a> · <a href="#构建与验证">本地构建</a> · <a href="LICENSE">MIT 许可</a></p>
 
 <p align="center">
   <a href="docs/preview/cinder.mp4?raw=true"><img src="docs/preview/cinder.gif" width="640" alt="白色背景下，黑墨团跟着敲键、移动鼠标、点击和滚动"></a><br>
@@ -126,3 +126,8 @@ npm run compare -- --viewer ./review.html
 
 [观察记录与验证范围](docs/behavior.md) · [参照项目](https://github.com/Chingyim/Clack-Clack)
 
+## 开源许可
+
+PawShift 的原创代码采用 [MIT 许可证](LICENSE)。你可以使用、修改和分发，也可以用于商业项目。分发代码或其实质性部分时，请保留版权声明和许可全文。
+
+第三方依赖和素材沿用各自的许可。Clack Clack 是交互与视觉参考，其作品的权利归原作者所有。
