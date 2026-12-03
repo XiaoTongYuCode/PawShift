@@ -2,13 +2,27 @@
 
 <h1 align="center">PawShift</h1>
 
-<p align="center">陪你敲键、推鼠标，也会在空闲时挠耳和理毛的桌面猫。</p>
+<p align="center"><a href="https://github.com/XiaoTongYuCode/PawShift/releases/latest">下载最新版</a> · <a href="#待机与摸头">待机与摸头</a> · <a href="#工作台">工作台</a> · <a href="#构建与验证">本地构建</a></p>
 
-<p align="center"><a href="https://github.com/XiaoTongYuCode/PawShift/releases/latest">下载最新版</a> · <a href="#工作台">工作台</a> · <a href="#构建与验证">本地构建</a></p>
+<p align="center">
+  <a href="docs/preview/cinder.mp4?raw=true"><img src="docs/preview/cinder.gif" width="640" alt="白色背景下，黑墨团跟着敲键、移动鼠标、点击和滚动"></a><br>
+  <a href="docs/preview/cinder.mp4?raw=true">黑墨团的键鼠演示 · MP4</a>
+</p>
 
-![灰猫用后脚挠耳、橘猫坐着理毛、暹罗猫歪头蹭手](docs/preview/actions.gif)
+PawShift 是一款适用于 macOS 和 Windows 的桌面猫咪应用。把猫咪放在屏幕一角，你打字时，它会伸出离按键最近的那只爪子。你移动鼠标时，它的视线和前爪也会跟着动。键帽、按键气泡和敲击声都可以单独调整。
 
-空闲约 20 秒，猫咪会随机挠耳或坐下来理毛。继续敲键或移动鼠标，它就收起后腿，回到键盘前。试着轻点或抚过猫头，它会朝你碰到的那一侧蹭过来。上图并排展示三个动作，桌面上每次由一只猫当班。
+四只猫咪可以轮流陪你工作，也可以用照片制作自己的猫。选中下一位伙伴，两只猫会在键盘旁碰头交班。下面是黑墨团把位置让给黄菠菜的过程。
+
+<p align="center">
+  <a href="docs/preview/handover.mp4?raw=true"><img src="docs/preview/handover.gif" width="640" alt="黄菠菜走到键盘旁，与黑墨团碰头，接替它坐下"></a><br>
+  <a href="docs/preview/handover.mp4?raw=true">黑墨团与黄菠菜换班 · MP4</a>
+</p>
+
+## 待机与摸头
+
+空闲约 20 秒后，猫咪会随机用后脚挠耳，或抬起一条后腿坐着理毛。你一敲键或移动鼠标，它就会收起后腿，回到键盘前。轻点或抚过猫头，它会朝你碰到的那一侧蹭过来。
+
+![从左到右依次演示后脚挠耳、坐姿理毛和贴手蹭头](docs/preview/actions.gif)
 
 ## 下载安装
 
@@ -43,13 +57,6 @@ Windows 用户运行安装程序，按提示完成安装。可以选择创建桌
 - 「键鼠」控制键帽字符、键名气泡、美式或德式布局、音色和音量。隐私模式把敲击表现为轻拍。暂停、隐藏或锁屏会停止输入监听。
 - 在「桌面」选择全屏时收起桌宠的应用，或设置置顶、穿透和登录启动。macOS 支持在所有桌面显示。窗口位置会随显示器变化校正。
 - 导出皮肤会得到 JSON 模板。可调整体型、耳簇、花纹、毛色和眼睛颜色，再通过「导入皮肤」添加到工作台。所有皮肤共用同一套待机、伸爪、行走和转身动作。
-
-<details>
-<summary>查看敲键、推鼠标与换班演示</summary>
-
-![键鼠与换班演示](docs/pawshift.gif)
-
-</details>
 
 ### 用照片或模板制作皮肤
 
@@ -88,7 +95,7 @@ Windows 上运行 `npm run package -- win32 x64`，再用 Inno Setup 6 编译 `s
 
 GitHub Actions 在 macOS 和 Windows 上启动打包后的应用，检查换班、皮肤导入导出、缩放和设置恢复。Mac 还会运行 `node tests/first-launch.cjs`，用模拟权限检查首次引导。Actions 中的 Mac 构建采用本地签名，正式安装请使用 Releases。
 
-运行 `node scripts/preview.cjs` 可用 Chrome 和 FFmpeg 从当前绘制代码重新生成页首动画。
+安装 Chrome 和 FFmpeg 后，运行 `node scripts/readme-video.cjs` 重新生成键鼠和换班演示的 MP4 与 GIF。运行 `node scripts/preview.cjs` 生成待机与摸头动图。
 
 ### 精简 macOS 安装包
 
