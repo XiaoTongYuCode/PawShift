@@ -9,12 +9,16 @@ function imageOf(r, g, b, a = 255) {
   for (let i = 0; i < data.length; i += 4) data.set([r, g, b, a], i)
   return { width: 128, height: 128, data }
 }
-test('six portable templates span the four coat patterns and are independently editable', () => {
+test('breed templates span the four underlying coat patterns and are independently editable', () => {
   const skins = Array.from(
     { length: templateCount },
     (_, i) => validate(pack(template(i))).skin
   )
-  assert.equal(new Set(skins.map((s) => s.en)).size, 6)
+  assert.equal(new Set(skins.map((s) => s.breed[0])).size, templateCount)
+  const peanut = skins.find((skin) => skin.breed[0] === 'Chinese domestic shorthair')
+  assert.equal(peanut.zh, '花生')
+  assert.equal(peanut.marking, 'calico')
+  assert.equal(peanut.accent, '#d39457')
   assert.equal(new Set(skins.map((s) => s.pattern)).size, 4)
   const a = template(0)
   a.breed[0] = 'changed'

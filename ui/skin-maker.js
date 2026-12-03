@@ -6,13 +6,49 @@
     fur: ['毛色', 'Fur'],
     shadow: ['花纹色', 'Markings'],
     bib: ['胸毛', 'Chest'],
+    accent: ['副花色','Patch'],
     eye: ['眼睛', 'Eyes'],
     nose: ['鼻尖', 'Nose']
   }
-  const shapes = {
-    headRoundness: ['圆脸', 'Cheeks', 0.85, 1.15],
+  const face = {
+    eyeSize: ['眼睛大小', 'Eye size', 0.85, 1.15],
+    eyeSpacing: ['眼距', 'Eye spacing', 0.85, 1.15],
+    earHeight: ['耳朵高度', 'Ear height', 0.85, 1.15],
+    headRoundness: ['脸颊宽度', 'Cheeks', 0.85, 1.15],
+  }
+  const body = {
     rumpWidth: ['后胯', 'Haunches', 0.85, 1.15],
     build: ['骨架', 'Frame', 0.85, 1.15]
+  }
+  const shapes = {...face, ...body}
+  const percent = value => Number((value * 100).toFixed(1)) + '%'
+  let portrait = true
+  function setView(faceView) {
+    portrait = faceView
+    el('view-face').setAttribute('aria-pressed', String(faceView))
+    el('view-body').setAttribute('aria-pressed', String(!faceView))
+    invalidatePreview()
+  }
+  function setMode(photoMode) {
+    el('manual-editor').hidden = photoMode
+    el('photo-editor').hidden = !photoMode
+    el('edit-face').setAttribute('aria-pressed', String(!photoMode))
+    el('edit-photo').setAttribute('aria-pressed', String(photoMode))
+    el('new-template').hidden = !!photo && photoMode
+    if (!photoMode && (picks || busy)) {
+      picks = cursor = null
+      busy = false
+      revision++
+      refreshPhoto()
+      status()
+    }
+  }
+  el('view-face').onclick = () => setView(true)
+  el('view-body').onclick = () => setView(false)
+  el('edit-face').onclick = () => setMode(false)
+  el('edit-photo').onclick = () => setMode(true)
+  el('skin-details').ontoggle = () => {
+    if (dialog.open && el('skin-details').open) setView(false)
   }
   let lang,
     draft,
@@ -33,14 +69,29 @@
     el('save-skin').disabled =
       busy || Boolean(picks) || !el('skin-name').value.trim()
   }
+  let previewFrame = 0
+  function invalidatePreview() {
+    if (previewFrame) return
+    previewFrame = requestAnimationFrame(() => {
+      previewFrame = 0
+      if (dialog.open) paintCat()
+    })
+  }
   function paintCat() {
     const c = el('skin-preview').getContext('2d')
     c.reset()
-    c.translate(225, 314)
-    c.scale(0.84, 0.84)
+
     const key = '_maker-preview'
     PawArt.cats[key] = draft
     try {
+      if (portrait) {
+        c.translate(240, 251)
+        c.scale(2.23, 2.23)
+        PawArt.head(c, key)
+        return
+      }
+      c.translate(238, 391)
+      c.scale(1.06, 1.06)
       PawRig.draw(c, key, 0, 0, {
         t: 0,
         look: [0, 0],
@@ -57,20 +108,40 @@
   }
   function controls() {
     el('skin-name').value = draft[lang]
-    el('skin-pattern').value = draft.pattern
-    for (const k of Object.keys(colors)) el('color-' + k).value = draft[k]
-    for (const k of Object.keys(shapes)) el('shape-' + k).value = draft[k] ?? 1
-    paintCat()
+    el('skin-chest').value = draft.chest || 'auto'
+    el('skin-pattern').value = draft.marking || draft.pattern
+    el('skin-breed').value = String(PawSkins.breeds.findIndex(b => b[1] === draft.breed[0]))
+    const selected = Object.keys(PawSkins.palettes).find(id => {
+      const paint=PawPhoto.colorsFor(id)
+      return ['fur','shadow','bib','eye','nose','accent'].every(k=>draft[k]===paint[k])
+    })
+    el('skin-palette').value = selected || ''
+    const accentUsed=['calico','tortie','torbie','rosette'].includes(draft.marking)
+    el('color-accent').parentElement.hidden = !accentUsed
+    for (const k of Object.keys(colors)) el('color-' + k).value = draft[k] || draft.light
+    for (const k of Object.keys(shapes)) {
+      const value = draft[k] ?? 1
+      el('shape-' + k).value = value
+      el('amount-' + k).value = percent(value)
+    }
+    invalidatePreview()
     saveReady()
   }
   function initializeControls() {
     const patterns = el('skin-pattern')
-    patterns.replaceChildren()
-    for (const [pattern, names] of Object.entries(PawPhoto.labels))
-      patterns.add(new Option(names[lang === 'zh' ? 1 : 0], pattern))
+    function options(select, items) {
+      select.replaceChildren(...items.map(([value,zh,en])=>new Option(tx(zh,en),value)))
+    }
+    options(el('skin-chest'),Object.entries(PawSkins.chestStyles).map(([key,[zh,en]])=>[key,zh,en]))
+    options(patterns,Object.entries(PawSkins.coats).map(([k,[zh,en]])=>[k,zh,en]))
+    options(el('skin-breed'),[[-1,'自定义','Custom'],...PawSkins.breeds.map(([zh,en],i)=>[i,zh,en])])
+    options(el('skin-palette'),[['','自定义','Custom'],...Object.entries(PawSkins.palettes).map(([k,[zh,en]])=>[k,zh,en])])
+    el('skin-palette').options[0].disabled = true
+    el('skin-breed').options[0].disabled = true
     for (const [parent, fields] of [
       ['skin-colors', colors],
-      ['skin-proportions', shapes]
+      ['face-shapes', face],
+      ['skin-proportions', body]
     ]) {
       const holder = el(parent)
       holder.replaceChildren()
@@ -82,15 +153,26 @@
         if (min !== undefined) {
           input.min = min
           input.max = max
-          input.step = 0.01
+          input.step = 0.005
         }
         label.append(document.createTextNode(tx(zh, en)), input)
+        if (min !== undefined) {
+          const amount = document.createElement('output')
+          amount.id = 'amount-' + key
+          amount.setAttribute('for', input.id)
+          label.append(amount)
+        }
         holder.append(label)
         input.oninput = () => {
           draft[key] =
             input.type === 'color' ? input.value : Number(input.value)
+          if (min !== undefined) el('amount-' + key).value = percent(draft[key])
+          if (min === undefined) {
+            el('skin-palette').value=''
+            if (key === 'fur') draft.light=draft.fur
+          }
           if (key === 'shadow') delete draft.backStripe
-          paintCat()
+          invalidatePreview()
         }
       }
     }
@@ -126,7 +208,7 @@
     el('pick-photo').hidden = !!photo
     el('change-photo').hidden = !photo
     el('mark-eyes').hidden = !photo || busy
-    el('new-template').hidden = !!photo
+    el('new-template').hidden = !!photo && !el('photo-editor').hidden
     source.classList.toggle('marking', Boolean(picks))
     source.tabIndex = picks ? 0 : -1
     if (photo) paintPhoto()
@@ -147,6 +229,12 @@
     const name = el('skin-name').value.trim()
     try {
       const skin = PawPhoto.fromPhoto(image, anchors, name)
+      for (const key of Object.keys(shapes)) skin[key] = draft[key] ?? skin[key] ?? 1
+      const breed = PawSkins.breeds.find(row=>row[1]===draft.breed[0])
+      if (breed) {skin.breed=draft.breed.slice();skin.profile=draft.profile;skin.tufts=draft.tufts;skin.longhair=draft.longhair}
+      if (draft.chest) skin.chest=draft.chest
+      skin.marking=skin.pattern
+      skin.accent=draft.accent || skin.light
       draft = skin
       picks = null
       cursor = null
@@ -209,6 +297,7 @@
   }
   async function chooseFile(file) {
     if (!file) return
+    setMode(true)
     const token = ++revision
     busy = true
     saveReady()
@@ -273,8 +362,12 @@
     picks = null
     cursor = null
     savedName = false
+    sample = PawSkins.breeds.findIndex(([,name]) => name === 'Chinese domestic shorthair')
     draft = PawPhoto.template(sample)
     el('skin-details').open = false
+    portrait = true
+    setMode(false)
+    setView(true)
     translate()
     status()
     controls()
@@ -310,16 +403,35 @@
     chooseFile(file)
   }
   el('mark-eyes').onclick = mark
-  el('new-template').onclick = () => {
-    sample = (sample + 1) % PawPhoto.templateCount
-    draft = PawPhoto.template(sample)
-    savedName = false
+  function chooseTemplate(index, keepPhoto = false) {
+    revision++
+    if (!keepPhoto) photo = null
+    picks = cursor = null
+    busy = false
+    status()
+    refreshPhoto()
+    sample = index
+    const names = savedName ? {zh:draft.zh,en:draft.en} : {}
+    draft = {...PawPhoto.template(sample), ...names}
     controls()
   }
+  el('new-template').onclick = () => chooseTemplate((sample+1)%PawPhoto.templateCount)
+  el('skin-breed').onchange = e => chooseTemplate(Number(e.target.value),true)
+  el('skin-palette').onchange = e => {
+    Object.assign(draft,PawPhoto.colorsFor(e.target.value))
+    delete draft.backStripe
+    controls()
+  }
+  el('skin-chest').onchange = e => {
+    if (e.target.value === 'auto') delete draft.chest
+    else draft.chest = e.target.value
+    setView(false)
+  }
   el('skin-pattern').onchange = (e) => {
-    draft.pattern = e.target.value
-    draft.breed = PawPhoto.labels[draft.pattern].slice()
-    paintCat()
+    draft.marking=e.target.value
+    draft.pattern=PawSkins.coats[draft.marking][2]
+    if (!draft.accent) draft.accent=draft.light
+    controls()
   }
   el('skin-name').oninput = (e) => {
     savedName = true
@@ -328,6 +440,8 @@
   }
   el('maker-close').onclick = () => dialog.close()
   dialog.onclose = () => {
+    cancelAnimationFrame(previewFrame)
+    previewFrame = 0
     revision++
     photo = null
     picks = null

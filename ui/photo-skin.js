@@ -1,19 +1,11 @@
 ;(() => {
-  const { cats } = typeof module === 'object' ? require('./skins.js') : PawSkins
+  const { cats, coats, palettes, breeds, shapesByBreed } = typeof module === 'object' ? require('./skins.js') : PawSkins
   const labels = {
     solid: ['Solid coat', '纯色'],
     tabby: ['Tabby', '虎斑'],
     tuxedo: ['Bicolor', '双色'],
     point: ['Colorpoint', '重点色']
   }
-  const templates = [
-    ['银杏', 'Ginkgo', 'tabby', '#d8ba88', '#af8b5d', '#f1e4cc', '#b7be73'],
-    ['燕尾', 'Tails', 'tuxedo', '#39353c', '#232128', '#f7f1e6', '#bcca76'],
-    ['雾蓝', 'Mist', 'solid', '#8796a1', '#657681', '#bfc7cb', '#c2a36a'],
-    ['雪松', 'Cedar', 'point', '#e7dccc', '#554537', '#f5eae0', '#8ac5db'],
-    ['银屑', 'Sterling', 'tabby', '#b5b4ae', '#777873', '#e6e4da', '#a3bc8b'],
-    ['桃酥', 'Apricot', 'tuxedo', '#d49d73', '#ab7954', '#fff1df', '#abbb7b']
-  ]
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
   const lum = ([r, g, b]) => r * 0.299 + g * 0.587 + b * 0.114
   const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f)
@@ -32,26 +24,18 @@
     if (pattern === 'solid') return cats.cinder
     return cats.maple
   }
+  const longhair = new Set(['Maine Coon','Ragdoll','Persian','Norwegian Forest Cat','Siberian','Birman',
+    'Chinchilla Persian','British Longhair','Himalayan','Neva Masquerade','Turkish Van','Turkish Angora',
+    'Somali','Balinese','Ragamuffin','Domestic Longhair','Cymric','Shandong Lion Cat'])
+  function colorsFor(id) {
+    const [, , fur, shadow, bib, accent, eye, nose] = palettes[id]
+    return {fur:'#'+fur,shadow:'#'+shadow,bib:'#'+bib,accent:'#'+accent,eye:'#'+eye,nose:'#'+nose,
+      light:hex(mix(rgb('#'+fur),rgb('#'+bib),.42)),ear:hex(mix(rgb('#'+nose),[248,203,187],.55))}
+  }
   function template(i) {
-    const [zh, en, pattern, fur, shadow, bib, eye] =
-      templates[i % templates.length]
-    return {
-      ...baseCoat(pattern),
-      zh,
-      en,
-      breed: labels[pattern].slice(),
-      pattern,
-      fur,
-      shadow,
-      bib,
-      eye,
-      light: hex(mix(rgb(fur), rgb(bib), 0.32)),
-      ear: '#c99b92',
-      nose: '#b98279',
-      ...(pattern === 'tabby'
-        ? { backStripe: hex(mix(rgb(fur), rgb(shadow), 0.57)) }
-        : {})
-    }
+    const [breedZh,breedEn,profile,marking,palette,zh,en] = breeds[i % breeds.length]
+    return {zh,en,breed:[breedEn,breedZh],profile,marking,pattern:coats[marking][2],
+      longhair:longhair.has(breedEn),build:1,headRoundness:1,rumpWidth:1,tufts:false,...shapesByBreed[profile],...colorsFor(palette)}
   }
   // All sampling regions are measured in eye separations, so a crop or a tilted
   // photograph has the same coordinates. Each palette color comes from a patch.
@@ -186,7 +170,7 @@
         : {})
     }
   }
-  const api = { template, templateCount: templates.length, labels, fromPhoto }
+  const api = { template, templateCount: breeds.length, labels, fromPhoto, colorsFor }
   if (typeof module === 'object' && module.exports) module.exports = api
   else globalThis.PawPhoto = api
 })()

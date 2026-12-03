@@ -63,6 +63,7 @@ function createPermissionGuide({
     dismiss,
     stage,
     connecting,
+    startOnClick,
     attached,
     loaded,
     lastGranted,
@@ -160,7 +161,8 @@ function createPermissionGuide({
       win.hide()
     }
   }
-  function show(wantsConnection) {
+  function show(wantsConnection, openSettings = false) {
+    startOnClick = null
     clearTimeout(dismiss)
     connecting = wantsConnection
     lastGranted = getState().allowed
@@ -174,6 +176,7 @@ function createPermissionGuide({
       center()
       win.show()
       notify()
+      if (openSettings) void openSystemSettings()
       return
     }
     win = new BrowserWindow({
@@ -181,7 +184,9 @@ function createPermissionGuide({
       title: 'PawShift',
       type: 'panel',
       frame: false,
-      transparent: false,
+      transparent: true,
+      vibrancy: 'under-window',
+      visualEffectState: 'active',
       show: false,
       resizable: false,
       acceptFirstMouse: true,
@@ -190,7 +195,7 @@ function createPermissionGuide({
       fullscreenable: false,
       skipTaskbar: true,
       alwaysOnTop: false,
-      backgroundColor: '#faf9f5',
+      backgroundColor: '#00000000',
       roundedCorners: true,
       webPreferences: {
         preload: path.join(__dirname, 'permission-preload.cjs'),
@@ -208,6 +213,7 @@ function createPermissionGuide({
         loaded = true
         notify()
         win.show()
+        if (openSettings) void openSystemSettings()
       }
     })
     win.on('closed', () => {
@@ -256,7 +262,17 @@ function createPermissionGuide({
       restart()
       return
     }
-    if (action !== 'settings' || opening) return
+    if (action === 'settings') {
+      if (startOnClick && stage === 'intro') {
+        startOnClick()
+        startOnClick = null
+        connecting = true
+      }
+      return openSystemSettings()
+    }
+  })
+  async function openSystemSettings() {
+    if (opening || !win) return
     opening = true
     const current = win
     try {
@@ -290,7 +306,7 @@ function createPermissionGuide({
     } finally {
       if (win === current) opening = false
     }
-  })
+  }
   ipcMain.on('permission:drag', (e) => {
     if (trusted(e) && stage === 'settings')
       e.sender.startDrag({
@@ -298,6 +314,11 @@ function createPermissionGuide({
         icon
       })
   })
-  return { show, refreshLanguage: notify, close: () => win?.close() }
+  function offerSetup(onConnect) {
+    if (win || getState().allowed) return
+    show(false)
+    startOnClick = onConnect
+  }
+  return { show, offerSetup, refreshLanguage: notify, close: () => win?.close() }
 }
 module.exports = { createPermissionGuide, guideBounds, permissionListSide }

@@ -65,6 +65,8 @@ function createInput(emit, current) {
     dx = 0,
     dy = 0,
     moved = false,
+    lastWheel = 0,
+    lastWheelAt = -Infinity,
     timer,
     caps = false
   const held = new Set()
@@ -84,7 +86,16 @@ function createInput(emit, current) {
     if (code && code !== 'CapsLock' && !current().privacy)
       emit({ type: 'keyUp', code })
   }
+  function wheel(button) {
+    const now = performance.now()
+    // High-resolution wheels emit repeated ticks faster than a visible mouse state.
+    if (lastWheel === button && now - lastWheelAt < 16) return
+    lastWheel = button
+    lastWheelAt = now
+    mouse(button)
+  }
   function mouse(button) {
+    if (button <= 5) lastWheel = 0
     emit(
       current().privacy
         ? { type: 'tap' }
@@ -115,10 +126,9 @@ function createInput(emit, current) {
         caps = flag
         if (kind === 1) key(macKeys[a])
         if (kind === 6) releaseKey(macKeys[a])
-        if (kind === 2) move(a, b)
         if (kind === 3) mouse(a)
         if (kind === 5) release(a)
-        if (kind === 4 && a) mouse(a > 0 ? 6 : 7)
+        if (kind === 4 && a) wheel(a > 0 ? 6 : 7)
       })
     } else {
       const { uIOhook, UiohookKey } = require('uiohook-napi')
@@ -159,13 +169,17 @@ function createInput(emit, current) {
       })
       hook.on('mousedown', (e) => mouse(Number(e.button)))
       hook.on('mouseup', (e) => release(Number(e.button)))
-      hook.on('wheel', (e) => mouse(e.rotation < 0 ? 6 : 7))
+      hook.on('wheel', (e) => wheel(e.rotation < 0 ? 6 : 7))
       hook.start()
       running = true
     }
     if (running) {
       if (!current().privacy) emit({ type: 'caps', caps, initial: true })
       timer = setInterval(() => {
+        if (mac) {
+          const motion = native.takeMotion()
+          if (motion) move(motion[0], motion[1])
+        }
         if (!moved) return
         if (!current().privacy)
           emit({
@@ -176,7 +190,7 @@ function createInput(emit, current) {
         dx = 0
         dy = 0
         moved = false
-      }, 32)
+      }, 16)
     }
     return running
   }
@@ -189,12 +203,19 @@ function createInput(emit, current) {
     }
     running = false
     held.clear()
+    lastWheel = 0
     dx = dy = 0
     moved = false
   }
   return {
     start,
     stop,
+    clearMotion() {
+      lastWheel = 0
+      if (running && mac) native.takeMotion()
+      dx = dy = 0
+      moved = false
+    },
     get caps() {
       return caps
     },

@@ -26,9 +26,18 @@ jobs:
       - run: node tests/motion.cjs
       - run: npm run package -- ${{ matrix.target }} ${{ matrix.arch }}
       - run: node tests/smoke.cjs --packaged
-      - name: Archive application (macOS)
+      - name: Test first launch and permission prompts
         if: runner.os == 'macOS'
-        run: ditto -c -k --keepParent dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-macOS-arm64.zip
+        run: node tests/first-launch.cjs
+      - uses: actions/setup-python@v5
+        if: runner.os == 'macOS'
+        with:
+          python-version: '3.12'
+      - name: Build local-test disk image (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          python -m pip install dmgbuild==2.0.0
+          sh scripts/dmg.sh dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-macOS-arm64-local.dmg
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -36,6 +45,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PawShift-${{ matrix.target }}-${{ matrix.arch }}
-          path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || 'dist/PawShift-macOS-arm64.zip' }}
+          path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || 'dist/PawShift-macOS-arm64-local.dmg' }}
           retention-days: 5
-

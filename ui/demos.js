@@ -7,30 +7,7 @@ function demoSequence(kind) {
       ...keys.map((code) => [4000, { type: 'keyUp', code }])
     ]
   }
-  if (kind === 'petting') {
-    const events = []
-    let prevX = 0,
-      prevY = 0
-    for (let i = 0; i < 86; i++) {
-      const t = i * 0.034
-      const ramp = Math.min(1, t / 0.42)
-      // The hand strokes across the crown several times while moving slowly
-      // to one side. The prop follows the deltas, the eyes follow the cursor.
-      const x = (21 * t - 30 * Math.sin(12.05 * (t + 0.145) - 3.07)) * ramp
-      const y = (7 * Math.sin(8.8 * t + 2.3) - 8 * Math.sin(3 * t + 0.5)) * ramp
-      const gx = Math.tanh((26 * Math.sin(12.1 * t + 1.5) - 89 * ramp) / 165)
-      const gy = Math.tanh((6 * Math.cos(8.75 * t + 1.1) - 48) / 155)
-      events.push([
-        145 + i * 34,
-        i < 80
-          ? { type: 'move', x: x - prevX, y: y - prevY, gx, gy }
-          : { type: 'gaze', x: gx, y: gy }
-      ])
-      prevX = x
-      prevY = y
-    }
-    return events
-  }
+  if (kind === 'petting') return [[0, { type: 'petHead' }]]
   if (kind === 'mouse') {
     const events = []
     let lastX = 90,

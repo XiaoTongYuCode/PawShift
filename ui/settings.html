@@ -4,33 +4,16 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'"
+      content="default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self'; connect-src 'none'; object-src 'none'"
     />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="stylesheet" href="settings.css" />
     <title>PawShift</title>
   </head>
-  <body>
+  <body id="studio-frame">
     <header class="toolbar">
       <div class="mark">
-        <span class="brand-icon"
-          ><svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            stroke="none"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <ellipse cx="5.8" cy="10" rx="2" ry="2.7" />
-            <ellipse cx="10" cy="6.4" rx="2" ry="2.8" />
-            <ellipse cx="15.1" cy="6.9" rx="2" ry="2.8" />
-            <ellipse cx="18.8" cy="11" rx="2" ry="2.5" />
-            <path
-              d="M6.8 17c.5-2 2.9-5.8 5.2-5.8 2.4 0 5 3.5 5.4 5.8.5 2.7-1.6 3.4-3.1 2.8-1.6-.7-2.8-.9-4.5-.2-2.1.7-3.6-.2-3-2.6Z"
-            /></svg></span
-        ><b>PawShift</b>
+        <b>PawShift</b>
       </div>
       <nav id="tabs" class="t-tabs" role="tablist">
         <span class="t-tabs-pill" aria-hidden="true"></span
@@ -107,20 +90,57 @@
     </header>
     <main>
       <section class="stage" aria-labelledby="catname">
-        <div class="caption">
-          <div class="stage-label">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.7"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M2 12h4l3-7 4 14 3-9 2 2h4" /></svg
-            ><span id="preview-label"></span>
-          </div>
+        <div class="room-mural" aria-hidden="true">
+  <div class="room-desk">
+    <svg class="wood-grain" viewBox="0 0 500 120" preserveAspectRatio="none" focusable="false">
+      <g fill="none" stroke-linecap="round">
+        <path d="M-9 13q62-3 118 0t85 1 M283 10q56-3 110 0l78-1 M26 49q27-2 57-1m10 0 39 1 M315 72q43-3 84-1t72 0 M-12 100q43 2 82 0t63 0 M212 110q60-2 95 1"/>
+        <path d="M71 34q18-3 40 0t48 0m-78 0q19-1 33 1 M390 24q19-3 33 0t51 0" opacity=".7"/>
+      </g>
+    </svg>
+    <div class="sunpatch"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <svg class="room-window" viewBox="0 0 204 210" focusable="false">
+    <defs>
+      <linearGradient id="sky-wash" x2=".22" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="var(--sky-top,#a5cbd0)"/><stop offset=".66" stop-color="var(--sky-middle,#d2e3d7)"/><stop offset="1" stop-color="var(--sky-horizon,#ecdfb5)"/></linearGradient>
+      <linearGradient id="maple-wood" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ecc995"/><stop offset=".48" stop-color="#e1b581"/><stop offset="1" stop-color="#d2a174"/></linearGradient>
+      <linearGradient id="terra-pot" x2="1" y2=".15"><stop stop-color="#deb28d"/><stop offset=".5" stop-color="#cc9470"/><stop offset="1" stop-color="#b98265"/></linearGradient>
+      <clipPath id="outside"><path d="M28 171V77Q28 25 99 24q71-1 72 53v94z"/></clipPath>
+    </defs>
+    <path d="M14 183V78q0-67 84-67 86 0 86 67v105z" fill="#be875c" opacity=".12" transform="translate(1 4)"/>
+    <path d="M17 181V77q1-65 82-65 83 0 83 65v104z" fill="url(#maple-wood)" stroke="#b88c65" stroke-width="1.4"/>
+    <path d="M22 175V77q1-59 77-60 77 0 78 60v98" fill="none" stroke="#f7deb2" stroke-width="2.4"/>
+    <g clip-path="url(#outside)">
+      <path d="M22 17h160v167H22z" fill="url(#sky-wash)"/>
+      <g class="night-sky" fill="#fff3cd">
+        <circle cx="47" cy="66" r="1.1"/><circle cx="79" cy="42" r="1"/><circle cx="113" cy="75" r="1.2"/><circle cx="151" cy="86" r=".9"/>
+        <path d="M148 45a13 13 0 1 0 13 17 13 13 0 0 1-13-17z"/>
+      </g>
+      <circle class="day-sun" cx="143" cy="58" r="13" fill="#fff4ca" opacity=".8"/>
+      <path d="M18 108q25-10 41-3t42 2q25-3 49-14t33-6v92H18z" fill="var(--far-hills,#adbfac)"/>
+      <path d="M18 130q19-6 43-4t51-6q26-9 47-6t25-2v68H18z" fill="var(--middle-hills,#8fae91)"/>
+      <path d="M13 137c9-8 14-7 18-6-4-12 4-18 12-15-1-10 10-13 15-6 6-6 14-2 14 4 10-2 16 6 14 13 13-1 20 7 18 13 9-3 18 2 22 10l60 9v24H14z" fill="var(--tree-top,#91aa77)"/>
+      <path d="M19 149q15-11 26-8c4-9 12-11 20-6 6-4 14-1 17 4 12-2 21 6 21 12l75 14v13H19z" fill="var(--tree-base,#80996d)"/>
+      <path d="M44 171q-1-18 2-32m-2 17-10-9m11-1 8-7" fill="none" stroke="#74896b" stroke-linecap="round" stroke-width="1.7"/>
+      <path d="M35 69q0-5 6-6 4-12 15-9 7 0 11 9 8-1 11 7-14 3-43-1z" fill="var(--cloud,#fff9e6)" opacity=".82"/>
+      <g class="window-event"></g>
+    </g>
+    <path d="M28 171V77Q28 25 99 24q71-1 72 53v94z" fill="none" stroke="#ac896a" stroke-width="1.45"/>
+    <path d="M98 25v147m-70-69 142 1" fill="none" stroke="#c29970" stroke-width="6"/>
+    <path d="M97 25v146m-69-69 141 1" fill="none" stroke="#f2d3a1" stroke-width="3.6"/>
+    <path d="M8 176q48-2 93-1l88 1 2 6-2 4q-77 3-178 0l-4-4z" fill="#c89a6f" stroke="#b98c65" stroke-width="1.25"/>
+    <path d="M8 176q83-2 181 0l2 5q-86 2-184 0z" fill="#e7be8e"/>
+    <path d="M23 179q24-1 46 0m52 4 32 .3" fill="none" stroke="#f3d6a8" stroke-linecap="round"/>
+    <g transform="translate(148 174)">
+      <ellipse cx="0" cy="1" rx="14" ry="2.1" fill="#a27658" opacity=".29"/>
+      <g fill="none" stroke="#748965" stroke-width="1.5" stroke-linecap="round"><path d="M0-11q2-15-3-28m3 21 7-14m-7 11-9-9"/></g>
+      <path d="M-3-30q-9-2-8-12 9 0 8 12" fill="#a6b781"/><path d="M4-26q0-10 12-11-1 10-12 11" fill="#869e72"/><path d="M-5-23q-9 1-12-7 10-2 12 7" fill="#92a877"/><path d="M-1-33q-1-7 5-13 5 7-5 13" fill="#aaba86"/>
+      <path d="M-10-13h20L8-1q-7 3-15 0z" fill="url(#terra-pot)" stroke="#ba8867" stroke-width=".8"/><rect x="-11" y="-15" width="22" height="4" rx="1.4" fill="#d9a27e"/>
+    </g>
+  </svg>
+</div>
+<div class="caption">
+
           <h1 id="catname"></h1>
           <p id="breed"></p>
         </div>
@@ -190,89 +210,45 @@
       </section>
     </main>
     <dialog id="maker" aria-labelledby="maker-title">
-      <form id="maker-form">
-        <div class="maker-top">
-          <h2
-            id="maker-title"
-            data-zh="制作猫咪皮肤"
-            data-en="Create a cat skin"
-          ></h2>
-          <button type="button" id="maker-close" aria-label="关闭">×</button>
+<form id="maker-form">
+  <header class="maker-top"><h2 id="maker-title" data-zh="制作猫咪皮肤" data-en="Create a cat skin"></h2><button type="button" id="maker-close" aria-label="关闭">×</button></header>
+  <div class="maker-workspace">
+    <div class="portrait-studio">
+      <div class="view-options" role="group" aria-label="Preview">
+        <button type="button" id="view-face" aria-pressed="true" data-zh="头像" data-en="Face"></button>
+        <button type="button" id="view-body" aria-pressed="false" data-zh="全身" data-en="Body"></button>
+      </div>
+      <canvas id="skin-preview" width="480" height="428" role="img"></canvas>
+      <button type="button" id="new-template"><span aria-hidden="true">↻</span> <span data-zh="换个模板" data-en="Try a template"></span></button>
+    </div>
+    <div class="maker-options">
+      <div class="maker-fields coat-selects">
+        <label><span data-zh="猫种模板" data-en="Breed template"></span><select id="skin-breed"></select></label>
+        <label><span data-zh="配色" data-en="Color palette"></span><select id="skin-palette"></select></label>
+      </div>
+      <div class="edit-options" role="group" aria-label="Edit">
+        <button type="button" id="edit-face" aria-pressed="true" data-zh="手动捏脸" data-en="Sculpt face"></button>
+        <button type="button" id="edit-photo" aria-pressed="false" data-zh="照片取色" data-en="Sample photo"></button>
+      </div>
+      <div id="manual-editor">
+        <div id="face-shapes" class="shape-list"></div>
+        <details id="skin-details"><summary data-zh="体型" data-en="Body shape"></summary><div id="skin-proportions" class="shape-list"></div></details>
+      </div>
+      <div id="photo-editor" hidden>
+        <div id="photo-area">
+          <canvas id="photo-source" width="480" height="352" hidden></canvas>
+          <button type="button" id="pick-photo" data-zh="选择猫咪照片" data-en="Choose a cat photo"></button>
+          <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
         </div>
-        <div class="maker-pair">
-          <div id="photo-area">
-            <canvas id="photo-source" width="480" height="352" hidden></canvas>
-            <button
-              type="button"
-              id="pick-photo"
-              data-zh="选择猫咪照片"
-              data-en="Choose a cat photo"
-            ></button>
-            <input
-              type="file"
-              id="photo-file"
-              accept="image/jpeg,image/png,image/webp"
-              hidden
-            />
-          </div>
-          <div class="maker-preview">
-            <canvas
-              id="skin-preview"
-              width="480"
-              height="352"
-              aria-label="Preview"
-            ></canvas>
-          </div>
-        </div>
-        <div class="maker-tools">
-          <button
-            type="button"
-            id="new-template"
-            data-zh="换个模板"
-            data-en="Try another template"
-          ></button>
-          <button
-            type="button"
-            id="change-photo"
-            hidden
-            data-zh="更换照片"
-            data-en="Change photo"
-          ></button>
-          <button
-            type="button"
-            id="mark-eyes"
-            hidden
-            data-zh="标记双眼"
-            data-en="Mark eyes"
-          ></button>
-          <span id="maker-state" role="status"></span>
-        </div>
-        <div class="maker-fields">
-          <label
-            ><span data-zh="名字" data-en="Name"></span
-            ><input id="skin-name" required maxlength="35" autocomplete="off"
-          /></label>
-          <label
-            ><span data-zh="花纹" data-en="Coat pattern"></span
-            ><select id="skin-pattern"></select
-          ></label>
-        </div>
-        <div id="skin-colors"></div>
-        <details id="skin-details">
-          <summary data-zh="脸形与体型" data-en="Face and build"></summary>
-          <div id="skin-proportions"></div>
-        </details>
-        <div class="maker-footer">
-          <button
-            type="submit"
-            id="save-skin"
-            class="primary"
-            data-zh="保存到伙伴"
-            data-en="Add to companions"
-          ></button>
-        </div>
-      </form>
-    </dialog>
+        <div class="photo-tools"><button type="button" id="change-photo" hidden data-zh="更换照片" data-en="Change photo"></button><button type="button" id="mark-eyes" hidden data-zh="标记双眼" data-en="Mark eyes"></button></div>
+      </div>
+      <div class="maker-fields coat-fields"><label><span data-zh="名字" data-en="Name"></span><input id="skin-name" required maxlength="35" autocomplete="off"></label><label><span data-zh="花纹" data-en="Coat pattern"></span><select id="skin-pattern"></select></label><label><span data-zh="胸前花纹" data-en="Chest marking"></span><select id="skin-chest"></select></label></div>
+      <div id="skin-colors"></div>
+    </div>
+  </div>
+  <footer class="maker-footer"><span id="maker-state" role="status"></span><button type="submit" id="save-skin" class="primary" data-zh="保存到伙伴" data-en="Add to companions"></button></footer>
+</form>
+</dialog>
     <script src="skins.js"></script>
     <script src="illustration.js"></script>
     <script src="rig.js"></script>

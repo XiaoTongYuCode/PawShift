@@ -10,6 +10,56 @@ async function main() {
     await page.setContent('<canvas style="width:888px;height:756px"></canvas>')
     for (const id of ['skins', 'illustration', 'keyboard', 'rig', 'scene'])
       await page.addScriptTag({ path: path.resolve('ui', id + '.js') })
+    // Exercise the same idle scheduler and head hit-test as both shipped windows.
+    const idle = await page.evaluate(() => {
+      const el = document.createElement('canvas')
+      el.style.cssText = 'width:400px;height:360px'
+      document.body.append(el)
+      const scene = new PawScene(el, {cat:'maple'})
+      const rng = Math.random
+      const picked = []
+      try {
+        for (const [value, length] of [[.1,3000],[.9,7200]]) {
+          Math.random = () => value
+          scene.lastActivity = 0
+          scene.resetActions(0)
+          scene.paint(19999)
+          if (scene.action) throw Error('Idle action started early')
+          scene.paint(20000)
+          picked.push(scene.action.kind)
+          scene.paint(20000+length)
+          if (scene.action) throw Error('Idle action overran its clip')
+        }
+        scene.startAction('groom',0)
+        scene.paint(4240)
+        const upright = scene.actionSample.pose.photoUp
+        scene.input({type:'key',code:'KeyJ',held:true},4250)
+        scene.paint(4250)
+        scene.paint(4550)
+        const interrupted = !scene.action
+        const sides = []
+        for (const side of [-1,1]) {
+          scene.petting.reset()
+          scene.resetActions(0)
+          scene.lastActivity = 0
+          scene.paint(5000)
+          const head = scene.petting.heads.get(scene.cat), rect = el.getBoundingClientRect()
+          for (const x of [42,24,8]) {
+            const point = new DOMPoint(side*x*Math.sign(head.transform.a),-24).matrixTransform(head.transform)
+            el.dispatchEvent(new PointerEvent('pointermove',{isPrimary:true,
+              clientX:rect.left+point.x*rect.width/el.width,clientY:rect.top+point.y*rect.height/el.height}))
+          }
+          sides.push([scene.action?.kind,scene.action?.side])
+        }
+        return {picked,upright,interrupted,sides}
+      } finally {
+        Math.random = rng
+        scene.setVisible(false)
+        scene.observer.disconnect()
+        el.remove()
+      }
+    })
+    assert.deepEqual(idle, {picked:['scratch','groom'],upright:1,interrupted:true,sides:[['rub',-1],['rub',1]]})
     const metrics = await page.evaluate(() => {
       const el = document.querySelector('canvas'),
         s = new PawScene(el, { cat: 'maple', sync: true, framing: 'desktop' })
@@ -214,11 +264,12 @@ async function main() {
       try {
         PawRig.draw = (ctx, id, x, y, pose) => {
           if (id === 'maple')
-            gazeLeadsBody =
+            gazeLeadsBody ||=
               pose.yaw < 0 && pose.turnHead > 0 && pose.eyeTarget[0] > 0
           return drawCat(ctx, id, x, y, pose)
         }
-        turning.paint(5700)
+        // Observe the turn throughout the departure, including the held face-off.
+        for (let ms = 4600; ms <= 6850; ms += 16) turning.paint(ms)
       } finally {
         PawRig.draw = drawCat
         turning.observer.disconnect()
@@ -643,6 +694,33 @@ async function main() {
         )
         return boardCanvas.toDataURL()
       }
+      // Pressing and releasing overlapping bevels must restore the same pixels
+      // as drawing the final chord from scratch, including the ISO Return key.
+      const chords = [[], ['Enter'], ['Enter', 'ShiftRight', 'KeyL'], ['KeyL'], []]
+      const freshChord = held => {
+        const target = document.createElement('canvas')
+        target.width = boardCanvas.width
+        target.height = boardCanvas.height
+        new PawKeys.KeyboardLayer().draw(target.getContext('2d'), PawKeys.layout('de'),
+          {lang:'zh', keyLegends:true}, new Set(held), [], t)
+        return target.toDataURL()
+      }
+      const chordPixels = chords.every(held => keyboardImage('zh', 'de', held) === freshChord(held))
+      const burstScene = new PawScene(el, {cat:'miso', sync:true, labels:true})
+      burstScene.setVisible(false)
+      burstScene.inputBatch([
+        {type:'key', code:'KeyA', held:true, age:6},
+        {type:'key', code:'KeyS', held:true, age:5},
+        {type:'keyUp', code:'KeyA', age:4},
+        {type:'button', button:1, held:true, age:3},
+        {type:'keyUp', code:'KeyS', age:2},
+        {type:'buttonUp', button:1, age:1}
+      ])
+      const burstReleased = burstScene.heldKeys.size === 0 && burstScene.buttons.size === 0
+      burstScene.configure({privacy:true})
+      burstScene.inputBatch([{type:'tap', age:2}, {type:'tap', age:1}])
+      const privateBurst = !burstScene.particles.length && !burstScene.heldKeys.size
+      burstScene.observer.disconnect()
       const englishBoard = keyboardImage('en', 'us', [])
       const keyboardUpdates =
         keyboardImage('zh', 'us', []) !== englishBoard &&
@@ -651,7 +729,7 @@ async function main() {
         keyboardImage('en', 'us', [], false) !== englishBoard &&
         keyboardImage('en', 'us', []) === englishBoard
       return {
-        keyboardUpdates,
+        keyboardUpdates, chordPixels, burstReleased, privateBurst,
         eyesTurnFirst,
         maxEarSeamPixels,
         noseVisible,
@@ -725,6 +803,7 @@ async function main() {
         metrics.switchPreservesInput
     )
     assert.ok(metrics.keyboardUpdates)
+    assert.ok(metrics.chordPixels && metrics.burstReleased && metrics.privateBurst)
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
     assert.deepEqual(metrics.noseVisible, [false, false, true, false, false])

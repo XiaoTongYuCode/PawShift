@@ -94,6 +94,28 @@ function run() {
     if (win && !win.isDestroyed() && !win.webContents.isDestroyed())
       win.webContents.send(topic, value)
   }
+  let gestureQueue = [], gestureFlush
+  function discardGestures() {
+    clearImmediate(gestureFlush)
+    gestureFlush = undefined
+    gestureQueue = []
+  }
+  function flushGestures() {
+    const events = gestureQueue
+    discardGestures()
+    if (!events.length || closing) return
+    const now = performance.now()
+    for (const event of events) event.age = now - event.age
+    send(pet, 'gestures', events)
+    if (panel?.isVisible()) send(panel, 'gestures', events)
+  }
+  function queueGesture(event) {
+    event.age = performance.now()
+    gestureQueue.push(event)
+    // Drain bursts together on the next turn; keep every press and release in order.
+    if (gestureQueue.length >= 64) flushGestures()
+    else if (!gestureFlush) gestureFlush = setImmediate(flushGestures)
+  }
   function broadcast() {
     if (closing) return
     const s = state()
@@ -125,7 +147,10 @@ function run() {
       !locked &&
       !closing &&
       input.allowed()
-    if (!enabled && input.active) input.stop()
+    if (!enabled && input.active) {
+      discardGestures()
+      input.stop()
+    }
     if (enabled && !input.active) input.start()
   }
   const currentFrame = () =>
@@ -224,7 +249,12 @@ function run() {
       return
     if (key === 'launchAtLogin')
       app.setLoginItemSettings({ openAtLogin: value })
+    if (key === 'privacy') {
+      discardGestures()
+      input?.clearMotion()
+    }
     config[key] = value
+    if (key === 'cat') permission?.refreshLanguage()
     if (key === 'language') {
       if (value === 'auto') systemLang = preferredLanguage()
       permission?.refreshLanguage()
@@ -247,6 +277,13 @@ function run() {
     reconcile()
     save()
     broadcast()
+  }
+  function enableSync() {
+    config.sync = true
+    config.paused = false
+    reconcile()
+    broadcast()
+    save()
   }
   function showSettings() {
     if (!ready) return
@@ -510,17 +547,14 @@ function run() {
       return
     }
     switch (act) {
+      case 'requestInput':
       case 'connect':
-        config.sync = true
-        config.paused = false
-        reconcile()
-        broadcast()
-        save()
+        enableSync()
         if (
           isMac &&
           (!input.allowed() || (!input.active && !locked && !quiet && !hidden))
         )
-          permission.show(true)
+          permission.show(true, !input.allowed())
         break
       case 'permission':
         if (isMac)
@@ -606,6 +640,9 @@ function run() {
         }
         break
       }
+      case 'author':
+        await shell.openExternal('https://xiaotongyu.com')
+        break
       case 'releases':
         await shell.openExternal(
           'https://github.com/XiaoTongYuCode/PawShift/releases'
@@ -654,12 +691,14 @@ function run() {
     stopWatching()
     endDrag()
     cancelDemo()
+    discardGestures()
     input?.stop()
     clearTimeout(persistTimer)
     flush()
   })
   app.whenReady().then(() => {
     filename = path.join(app.getPath('userData'), 'preferences.json')
+    const firstLaunch = !fs.existsSync(filename)
     let stored = {}
     try {
       stored = JSON.parse(fs.readFileSync(filename, 'utf8'))
@@ -773,17 +812,9 @@ function run() {
         id = x + ',' + y
       if (prevGaze === id) return
       prevGaze = id
-      const e = { type: 'gaze', x, y }
-      send(pet, 'gesture', e)
-      if (panel?.isVisible()) send(panel, 'gesture', e)
+      queueGesture({ type: 'gaze', x, y })
     }, 75).unref()
-    input = createInput(
-      (e) => {
-        send(pet, 'gesture', e)
-        if (panel?.isVisible()) send(panel, 'gesture', e)
-      },
-      () => config
-    )
+    input = createInput(queueGesture, () => config)
     if (isMac) {
       permission = require('./permission.cjs').createPermissionGuide({
         parent: () => panel,
@@ -805,12 +836,17 @@ function run() {
         }
       })
     }
-    const icon = nativeImage
-      .createFromPath(
-        path.join(base, 'assets', isMac ? 'trayTemplate.png' : 'icon.png')
-      )
-      .resize({ width: isMac ? 18 : 32 })
-    if (isMac) icon.setTemplateImage(true)
+    const logo = nativeImage.createFromPath(path.join(base, 'assets/icon.png'))
+    // The app artwork includes transparent margins. At 22 pt the faces fill
+    // about 18 pt. Supply Retina pixels separately and preserve the coat colors.
+    const icon = logo.resize({ width: isMac ? 22 : 32, quality: 'best' })
+    if (isMac) {
+      icon.addRepresentation({
+        scaleFactor: 2,
+        buffer: logo.resize({ width: 44, quality: 'best' }).toPNG()
+      })
+      icon.setTemplateImage(false)
+    }
     tray = new Tray(icon)
     tray.setToolTip('PawShift')
     if (!isMac) tray.on('click', showSettings)
@@ -818,14 +854,22 @@ function run() {
     if (config.quietApps.length) watchApps()
     reconcile()
     broadcast()
-    if (!stored?.prefs) showSettings()
+    if (!stored?.prefs) {
+      showSettings()
+      if (firstLaunch && isMac) {
+        // Persist the first visit even if the user dismisses the guide immediately.
+        flush()
+        panel.once('ready-to-show', () => {
+          if (!closing && !input.allowed()) permission.offerSetup(enableSync)
+        })
+      }
+    }
     let last = state().allowed
     setInterval(() => {
       if (!config.sync || closing) return
       const allowed = input.allowed()
       if (allowed !== last) {
         last = allowed
-        if (!allowed) input.stop()
         reconcile()
         broadcast()
       }

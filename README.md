@@ -1,28 +1,59 @@
-# PawShift
+<p align="center"><img src="assets/icon.png" width="112" alt="PawShift 四猫图标"></p>
 
-一只坐在键盘前陪你工作的桌面猫。它会看向光标、用靠近键位的前爪敲键、握住鼠标，也会和下一只当班猫碰头交接。内置黑猫、暹罗猫、橘白虎斑和缅因猫。角色与动作由同一个参数化模型绘制。
+<h1 align="center">PawShift</h1>
 
-![PawShift 的敲键、推鼠标与换班演示](docs/pawshift.gif)
+<p align="center">陪你敲键、推鼠标，也会在空闲时挠耳和理毛的桌面猫。</p>
 
-## 安装
+<p align="center"><a href="https://github.com/XiaoTongYuCode/PawShift/releases/latest">下载最新版</a> · <a href="#工作台">工作台</a> · <a href="#构建与验证">本地构建</a></p>
 
-从 [Releases](https://github.com/XiaoTongYuCode/PawShift/releases) 获取安装包。macOS 13 及以上版本打开 DMG，将 PawShift 拖进「应用程序」。Windows 10/11 x64 运行安装程序，可在安装时选择创建桌面快捷方式。
+![灰猫用后脚挠耳、橘猫坐着理毛、暹罗猫歪头蹭手](docs/preview/actions.gif)
 
-界面默认跟随系统的首选语言，支持简体中文和英文。可在「工作台 → 桌面 → 语言」或右键猫咪的「语言 / Language」中切换，立即生效。
+空闲约 20 秒，猫咪会随机挠耳或坐下来理毛。继续敲键或移动鼠标，它就收起后腿，回到键盘前。试着轻点或抚过猫头，它会朝你碰到的那一侧蹭过来。上图并排展示三个动作，桌面上每次由一只猫当班。
 
-第一次打开会进入工作台。「试敲键盘」和「试推鼠标」可以直接体验。在 Mac 上点「启用键鼠同步」，跟着小猫打开「输入监控」。引导卡片会贴在系统设置窗口旁边。按箭头方向，把猫咪图标拖进列表，再打开 PawShift 的开关。如果列表已有 PawShift，直接打开开关即可。点卡片上的「?」可以查看手动添加方法。授权后会自动连接。如果 macOS 提示重新打开应用，请按提示操作。以后可以从「工作台 → 键鼠 → 输入监控权限指南」再次打开引导。
+## 下载安装
 
-## 使用
+| 设备 | 安装包 |
+| --- | --- |
+| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-macOS-arm64.dmg) |
+| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-macOS-x64.dmg) |
+| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-Windows-x64-setup.exe) |
 
-- 拖动猫咪可贴到桌面边缘，在 Mac 上还能放到程序坞两侧的底角。鼠标移到桌宠上，再拖动键盘右下角的斜箭头可调整大小（40%–140%）。双击猫咪打开工作台。右键猫咪，或使用菜单栏、通知区域的猫头菜单，可以换班、暂停、隐藏桌宠或关闭鼠标穿透。
-- 在「伙伴」选择皮肤，调整大小，或设置立即换班、减少动态效果和换班叫声。快速连续选猫时，当前交接先结束，最后一次选择接班。
+Mac 支持 macOS 13 及以上版本。在苹果菜单的「关于本机」里查看芯片类型。打开对应的 DMG，把左侧的 PawShift 拖进右侧「应用程序」，再从「应用程序」启动。升级前请先退出正在运行的 PawShift。
+
+<img src="docs/preview/install.png" width="486" alt="访达安装窗口，左侧为四猫图标，右侧为应用程序文件夹">
+
+### 首次连接键鼠
+
+首次在 Mac 打开且缺少「输入监控」权限时，PawShift 会在工作台前显示引导。点击「打开系统设置」，按箭头把四猫图标拖进权限列表并打开开关。列表中已有 PawShift 时，直接打开开关即可。按 macOS 提示重新打开应用。
+
+<img src="docs/preview/permission.png" width="272" alt="首次启动的输入监控引导">
+
+可以先关掉引导，在工作台试演动作。再次启动或升级时，引导会保持关闭。需要同步时，点击工作台右上角的「连接键鼠」。
+
+Windows 用户运行安装程序，按提示完成安装。可以选择创建桌面快捷方式。
+
+## 工作台
+
+![窗边工作台，左侧试演动作，右侧选择伙伴、调整大小和换班设置](docs/preview/studio.png)
+
+双击桌宠打开工作台。界面支持简体中文和英文，默认跟随系统，也可以在「桌面」中切换语言。
+
+- 拖动猫咪可贴到桌面边缘，在 Mac 上还能放到程序坞两侧的底角。鼠标移到桌宠上，再拖动键盘右下角的斜箭头可调整大小（40%–140%）。双击猫咪打开工作台。右键猫咪，或使用菜单栏、通知区域的图标菜单，可以换班、暂停、隐藏桌宠或关闭鼠标穿透。
+- 在「伙伴」选择皮肤，调整大小，或设置换班动画、减少动态效果和换班叫声。快速连续选猫时，当前交接先结束，最后一次选择接班。
 - 「键鼠」控制键帽字符、键名气泡、美式或德式布局、音色和音量。隐私模式把敲击表现为轻拍。暂停、隐藏或锁屏会停止输入监听。
 - 在「桌面」选择全屏时收起桌宠的应用，或设置置顶、穿透和登录启动。macOS 支持在所有桌面显示。窗口位置会随显示器变化校正。
 - 导出皮肤会得到 JSON 模板。可调整体型、耳簇、花纹、毛色和眼睛颜色，再通过「导入皮肤」添加到工作台。所有皮肤共用同一套待机、伸爪、行走和转身动作。
 
+<details>
+<summary>查看敲键、推鼠标与换班演示</summary>
+
+![键鼠与换班演示](docs/pawshift.gif)
+
+</details>
+
 ### 用照片或模板制作皮肤
 
-打开「工作台 → 伙伴 → 制作皮肤」。选择一张双眼清晰的单猫正面照，程序会在本机从照片提取被毛、花纹和胸毛配色，沿用对应原画的眼睛与体型。在支持的 Mac 上会自动定位双眼；提示标记时，依次点两只眼睛的中心。可以对照照片和预览调整花色、体型，再点「保存到伙伴」。保存的是可导出的外观参数，原照片仅用于当次制作。
+打开「工作台 → 伙伴 → 制作皮肤」。选择一张双眼清晰的单猫正面照，程序会在本机从照片提取被毛、花纹和胸毛配色，沿用对应原画的眼睛与体型。在支持的 Mac 上会自动定位双眼。提示标记时，依次点两只眼睛的中心。可以对照照片和预览调整花色、体型，再点「保存到伙伴」。保存的是可导出的外观参数，原照片仅用于当次制作。
 
 「换个模板」提供六种预设，覆盖虎斑、纯色、双色和重点色。每只猫共用键鼠、待机、眨眼和换班动作。单张正面照看不到的背部、尾巴和脚采用所选花色的标准画法。
 
@@ -53,7 +84,26 @@ npm run package
 node tests/smoke.cjs --packaged
 ```
 
-Windows 安装程序由 Inno Setup 6 读取 `scripts/installer.iss` 构建。Mac 本地构建使用 ad-hoc 签名。GitHub Actions 会在两个平台启动已打包的应用，检查渲染、换班、皮肤导入导出和设置恢复；Windows 还会通过系统输入发送 F8、开启再关闭 Caps Lock，验证真实事件到桌宠的完整路径。
+Windows 上运行 `npm run package -- win32 x64`，再用 Inno Setup 6 编译 `scripts/installer.iss`。构建脚本从 `package.json` 生成安装版本号。
+
+GitHub Actions 在 macOS 和 Windows 上启动打包后的应用，检查换班、皮肤导入导出、缩放和设置恢复。Mac 还会运行 `node tests/first-launch.cjs`，用模拟权限检查首次引导。Actions 中的 Mac 构建采用本地签名，正式安装请使用 Releases。
+
+运行 `node scripts/preview.cjs` 可用 Chrome 和 FFmpeg 从当前绘制代码重新生成页首动画。
+
+### 精简 macOS 安装包
+
+Apple 芯片版只打包 arm64 运行框架，可同时减少下载和安装占用。构建 Intel 版时，将下面命令中的 `arm64` 换成 `x64`。脚本使用 LZMA 压缩磁盘映像，并保留 App 原有的签名和架构。
+
+```sh
+tools=$(mktemp -d)
+python3 -m venv "$tools"
+. "$tools/bin/activate"
+python -m pip install dmgbuild==2.0.0
+npm run package -- darwin arm64
+sh scripts/dmg.sh dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-arm64.dmg
+```
+
+对外分发时，先用 Developer ID 签名 App，再制作 DMG。对生成的 DMG 签名、提交 Apple 公证并附加公证票据后，挂载验证安装。
 
 ## 动作对照
 

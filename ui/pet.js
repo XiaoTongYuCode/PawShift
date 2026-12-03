@@ -54,12 +54,17 @@ function sync(s) {
     })
     pet.audio = true
   } else pet.configure({ ...s.prefs, lang: s.lang, listening: s.active })
+  if (!s.hidden && !s.quiet && !s.prefs.privacy && !s.prefs.paused) {
+    if (s.prefs.exchange && s.prefs.exchangeSound && !s.prefs.reducedMotion) PawSound.prepare('exchange')
+    if (s.prefs.keyVolume) PawSound.prepare(s.prefs.keySound)
+    if (s.prefs.mouseVolume) PawSound.prepare(s.prefs.mouseSound)
+  }
   if (s.active) pet.setCaps(s.caps, performance.now(), true)
 }
 desk.on('geometry', setGeometry)
 desk.on('state', sync)
 desk.state().then(sync)
-desk.on('gesture', (e) => pet?.input(e))
+desk.on('gestures', events => pet?.inputBatch(events))
 desk.on('visible', (value) => pet?.setVisible(value))
 desk.on('demo', (e) => pet?.input(e, performance.now(), true))
 window.addEventListener('contextmenu', (e) => {

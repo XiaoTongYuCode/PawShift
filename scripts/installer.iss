@@ -1,14 +1,16 @@
+#include "..\dist\version.iss"
+
 [Setup]
 AppId=studio.pawshift.companion
 AppName=PawShift
-AppVersion=1.0.28
+AppVersion={#PawVersion}
 DefaultDirName={localappdata}\Programs\PawShift
 DefaultGroupName=PawShift
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
-OutputBaseFilename=PawShift-1.0.28-Windows-x64-setup
+OutputBaseFilename=PawShift-{#PawVersion}-Windows-x64-setup
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\PawShift.exe
 Compression=lzma2/fast

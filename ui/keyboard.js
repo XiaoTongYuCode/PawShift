@@ -85,8 +85,8 @@
   const chinese = { Space: '空格', Backspace: '退格', Enter: '回车' }
   const english = { Space: 'Space', Backspace: 'Backspace', Enter: 'Enter' }
 
-  function paintBoard(c, keys, pressed, legends, lang) {
-    const { path, ellipse, round } = PawArt
+  function paintCase(c) {
+    const { path, ellipse } = PawArt
     ellipse(c, 290, 395, 198, 8, 'rgba(47,51,47,.12)')
     c.save()
     c.translate(42, 50)
@@ -106,109 +106,144 @@
       '#aba69d'
     )
     c.restore()
-    // Draw the rear row first so the nearer keys cover the bevel behind them.
-    for (let n = keys.length - 1; n >= 0; n--) {
-      const k = keys[n]
-      const hit = pressed.has(k.code)
-      const accent = k.code === 'Escape' || k.code === 'Enter'
-      const fill = hit ? '#cbb394' : accent ? '#f6bf60' : '#faf8f1'
-      const sections = k.arm ? [k.arm, k] : [k]
-      for (const cap of sections) {
-        const cx = cap.x + cap.w / 2,
-          cy = cap.y + cap.h / 2
-        const narrow = cap.h < 4
-        const depth = narrow ? 1 : cap.h * 0.76
-        const pressed = hit ? Math.min(1.5, depth) : 0
-        c.save()
-        c.translate(cx, cy)
-        c.transform(1, 0, (cx - 303.5) / 370, 1, 0, 0)
-        const l = -cap.w / 2,
-          r = cap.w / 2,
-          top = -cap.h / 2 + pressed,
-          lip = cap.h / 2 + pressed,
-          foot = cap.h / 2 + depth,
-          flare = narrow ? 0.6 : 1.8
-        // The sides splay towards the base. Pressing a key lowers its
-        // upper face and shortens the exposed bevel against the fixed deck.
-        path(
-          c,
-          `M${l} ${top} L${r} ${top} L${r + flare} ${top + depth * 0.62} L${r + flare} ${foot} L${l - flare} ${foot} L${l - flare} ${top + depth * 0.62}Z`,
-          accent ? '#cb9e5c' : '#d3cdbf'
-        )
-        path(
-          c,
-          `M${l} ${lip - 0.5} L${r} ${lip - 0.5} L${r + flare} ${foot} L${l - flare} ${foot}Z`,
-          accent ? '#b88948' : '#b7b0a4'
-        )
-        round(c, l, top, cap.w, cap.h, narrow ? 0.7 : 1.25, fill)
-        c.restore()
-      }
-      if (k.arm) {
-        const a = k.arm,
-          l = Math.max(a.x, k.x),
-          r = Math.min(a.x + a.w, k.x + k.w)
-        c.fillStyle = fill
-        c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
-      }
-      if (!legends) continue
-      const legend = (lang === 'zh' ? chinese : english)[k.code] || k.label
-      c.save()
-      c.translate(k.x + k.w / 2, k.y + k.h / 2 + (hit ? 1.5 : 0))
-      c.rotate(Math.PI)
-      c.scale(1, 0.71)
-      c.fillStyle = '#5c5752'
-      c.font = '550 ' + (k.h < 4 ? 5.6 : 8.3) + 'px sans-serif'
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      c.fillText(legend, 0, 0.5, k.w - 1)
-      c.restore()
-    }
   }
 
-  // Store only the current keyboard, at its exact device-pixel position and scale.
-  // Its bevels and text change together when a press, layout or language changes.
+  function paintCap(c, k, hit, legends, lang) {
+    const { path, round } = PawArt
+    const accent = k.code === 'Escape' || k.code === 'Enter'
+    const fill = hit ? '#cbb394' : accent ? '#f6bf60' : '#faf8f1'
+    const sections = k.arm ? [k.arm, k] : [k]
+    for (const cap of sections) {
+      const cx = cap.x + cap.w / 2,
+        cy = cap.y + cap.h / 2
+      const narrow = cap.h < 4
+      const depth = narrow ? 1 : cap.h * 0.76
+      const pressed = hit ? Math.min(1.5, depth) : 0
+      c.save()
+      c.translate(cx, cy)
+      c.transform(1, 0, (cx - 303.5) / 370, 1, 0, 0)
+      const l = -cap.w / 2,
+        r = cap.w / 2,
+        top = -cap.h / 2 + pressed,
+        lip = cap.h / 2 + pressed,
+        foot = cap.h / 2 + depth,
+        flare = narrow ? 0.6 : 1.8
+      // The sides splay towards the base. Pressing a key lowers its
+      // upper face and shortens the exposed bevel against the fixed deck.
+      path(
+        c,
+        `M${l} ${top} L${r} ${top} L${r + flare} ${top + depth * 0.62} L${r + flare} ${foot} L${l - flare} ${foot} L${l - flare} ${top + depth * 0.62}Z`,
+        accent ? '#cb9e5c' : '#d3cdbf'
+      )
+      path(
+        c,
+        `M${l} ${lip - 0.5} L${r} ${lip - 0.5} L${r + flare} ${foot} L${l - flare} ${foot}Z`,
+        accent ? '#b88948' : '#b7b0a4'
+      )
+      round(c, l, top, cap.w, cap.h, narrow ? 0.7 : 1.25, fill)
+      c.restore()
+    }
+    if (k.arm) {
+      const a = k.arm,
+        l = Math.max(a.x, k.x),
+        r = Math.min(a.x + a.w, k.x + k.w)
+      c.fillStyle = fill
+      c.fillRect(l + 0.6, k.y + k.h - 1, r - l - 1.2, a.y - k.y - k.h + 2)
+    }
+    if (!legends) return
+    const legend = (lang === 'zh' ? chinese : english)[k.code] || k.label
+    c.save()
+    c.translate(k.x + k.w / 2, k.y + k.h / 2 + (hit ? 1.5 : 0))
+    c.rotate(Math.PI)
+    c.scale(1, 0.71)
+    c.fillStyle = '#5c5752'
+    c.font = '550 ' + (k.h < 4 ? 5.6 : 8.3) + 'px sans-serif'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.fillText(legend, 0, 0.5, k.w - 1)
+    c.restore()
+  }
+
+  // Each key has two rasterized poses. Keep their pixel origins aligned to the
+  // board, including the sloped bevels and both parts of the ISO Return key.
+  function capTile(key, m) {
+    const parts = key.arm ? [key, key.arm] : [key]
+    const left = Math.min(...parts.map(p => p.x)) - 10
+    const right = Math.max(...parts.map(p => p.x + p.w)) + 10
+    const top = Math.min(...parts.map(p => p.y)) - 3
+    const bottom = Math.max(...parts.map(p => p.y + 2 * p.h)) + 3
+    const x = Math.floor(m.e + left * m.a), y = Math.floor(m.f + top * m.d)
+    return { key, x, y, w: Math.ceil(m.e + right * m.a) - x,
+      h: Math.ceil(m.f + bottom * m.d) - y }
+  }
   class KeyboardLayer {
-    draw(c, keys, config, held, paws, time) {
-      const m = c.getTransform()
+    prepare(keys, config, m) {
+      this.keys = keys
+      this.x = Math.floor(m.e + 82 * m.a)
+      this.y = Math.floor(m.f + 322 * m.d)
+      this.width = Math.ceil(m.e + 505 * m.a) - this.x
+      this.height = Math.ceil(m.f + 410 * m.d) - this.y
+      this.surface = new OffscreenCanvas(this.width, this.height)
+      this.case = new OffscreenCanvas(this.width, this.height)
+      const deck = this.case.getContext('2d')
+      deck.setTransform(m.a, 0, 0, m.d, m.e - this.x, m.f - this.y)
+      paintCase(deck)
+      this.tiles = keys.map(key => capTile(key, m)).reverse()
+      // Pack sprites in rows instead of allocating a canvas for every key.
+      const columns = 8, cellW = Math.max(...this.tiles.map(t => t.w))
+      const cellH = Math.max(...this.tiles.map(t => t.h))
+      this.atlas = new OffscreenCanvas(columns * cellW, 2 * cellH * Math.ceil(keys.length / columns))
+      const atlas = this.atlas.getContext('2d')
+      this.tiles.forEach((t, i) => {
+        t.u = (i % columns) * cellW
+        t.v = Math.floor(i / columns) * 2 * cellH
+        t.pressedV = t.v + cellH
+        for (const pressed of [false, true]) {
+          const v = pressed ? t.pressedV : t.v
+          atlas.setTransform(m.a, 0, 0, m.d, m.e - t.x + t.u, m.f - t.y + v)
+          paintCap(atlas, t.key, pressed, config.keyLegends !== false, config.lang)
+        }
+      })
+      this.pressed = null
+    }
+    draw(c, keys, config, held, paws, time, basis) {
+      const current = c.getTransform()
+      const m = basis || current
+      const signature = [m.a, m.d, m.e, m.f, config.lang, config.keyLegends].join('|')
+      if (keys !== this.keys || signature !== this.signature) {
+        this.prepare(keys, config, m)
+        this.signature = signature
+      }
       const pressed = new Set(held.keys())
       for (const paw of paws) {
         if (paw?.code && time - paw.t < 132) pressed.add(paw.code)
       }
-      const signature = [
-        m.a,
-        m.d,
-        m.e,
-        m.f,
-        config.lang,
-        config.keyLegends,
-        ...pressed
-      ].join('|')
-      if (keys !== this.keys || signature !== this.signature) {
-        this.keys = keys
-        this.signature = signature
-        // Include the entire deck and its ground shadow. Round only the outer
-        // bounds so that the keys keep their subpixel positions on Retina.
-        this.x = Math.floor(m.e + 82 * m.a)
-        this.y = Math.floor(m.f + 322 * m.d)
-        const w = Math.ceil(m.e + 505 * m.a) - this.x
-        const h = Math.ceil(m.f + 410 * m.d) - this.y
-        this.surface ||= new OffscreenCanvas(w, h)
-        if (this.surface.width !== w) this.surface.width = w
-        if (this.surface.height !== h) this.surface.height = h
+      const previous = this.pressed
+      const dirty = previous && this.tiles.filter(t => pressed.has(t.key.code) !== previous.has(t.key.code))
+      if (!previous || dirty.length) {
         const layer = this.surface.getContext('2d')
-        layer.resetTransform()
-        layer.clearRect(0, 0, w, h)
-        layer.setTransform(m.a, 0, 0, m.d, m.e - this.x, m.f - this.y)
-        paintBoard(
-          layer,
-          keys,
-          pressed,
-          config.keyLegends !== false,
-          config.lang
-        )
+        layer.save()
+        if (dirty) {
+          layer.beginPath()
+          for (const t of dirty) layer.rect(t.x - this.x, t.y - this.y, t.w, t.h)
+          layer.clip()
+        }
+        layer.clearRect(0, 0, this.width, this.height)
+        layer.drawImage(this.case, 0, 0)
+        // A lowered bevel may expose its neighbour. Composite nearby keys in
+        // their original back-to-front order, including the ISO return arm.
+        for (const t of this.tiles) {
+          if (dirty && !dirty.some(r => t.x < r.x + r.w && r.x < t.x + t.w &&
+              t.y < r.y + r.h && r.y < t.y + t.h)) continue
+          const v = pressed.has(t.key.code) ? t.pressedV : t.v
+          layer.drawImage(this.atlas, t.u, v, t.w, t.h, t.x - this.x, t.y - this.y, t.w, t.h)
+        }
+        layer.restore()
+        this.pressed = pressed
       }
       c.save()
-      c.resetTransform()
+      const scale = current.a / m.a
+      c.setTransform(scale, 0, 0, scale, current.e - scale * m.e, current.f - scale * m.f)
       c.drawImage(this.surface, this.x, this.y)
       c.restore()
     }

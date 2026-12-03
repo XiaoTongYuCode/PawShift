@@ -56,6 +56,10 @@ async function main() {
     })
     execFileSync('codesign', ['--verify', '--deep', '--strict', bundle])
   }
+  if (platform === 'win32') {
+    const version = require('../package.json').version
+    fs.writeFileSync(path.join(dir, '..', 'version.iss'), '#define PawVersion "' + version + '"\n')
+  }
   console.log(dir)
 }
 main().catch((e) => {

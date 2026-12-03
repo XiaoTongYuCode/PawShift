@@ -32,6 +32,14 @@
         "pattern": {
           "enum": ["solid", "tabby", "tuxedo", "point"]
         },
+        "marking": {"enum": ["solid", "tabby", "classic", "spotted", "rosette", "ticked", "tuxedo", "bicolor", "harlequin", "van", "tortie", "torbie", "calico", "point", "mitted", "maskV", "lynx", "shaded", "chinchilla", "smoke", "mink", "sepia"]},
+        "chest": {"enum": ["auto", "none", "cardigan", "smallScarf", "largeScarf", "locket", "tie"]},
+        "profile": {"enum": ["domestic", "round", "forest", "plush", "flat", "oriental", "athletic", "rex", "bare", "fold", "curl", "short", "bob", "manx"]},
+        "longhair": {"type": "boolean"},
+        "accent": {"$ref": "#/$defs/color"},
+        "eyeSize": {"$ref": "#/$defs/proportion"},
+        "eyeSpacing": {"$ref": "#/$defs/proportion"},
+        "earHeight": {"$ref": "#/$defs/proportion"},
         "tufts": {
           "type": "boolean"
         },

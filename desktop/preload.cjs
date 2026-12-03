@@ -6,7 +6,9 @@ contextBridge.exposeInMainWorld('desk', {
   set: (key, value) => ipcRenderer.invoke('set', key, value),
   act: (action) => ipcRenderer.invoke('act', action),
   on: (channel, fn) => {
-    if (['state', 'gesture', 'visible', 'demo', 'geometry'].includes(channel))
+    if (channel === 'gesture') {
+      ipcRenderer.on('gestures', (_, events) => events.forEach(event => fn(event)))
+    } else if (['state', 'gestures', 'visible', 'demo', 'geometry'].includes(channel))
       ipcRenderer.on(channel, (_, value) => fn(value))
   }
 })

@@ -18,12 +18,12 @@
       <button id="close" aria-label="关闭">×</button>
     </header>
     <main>
-      <img id="smallIcon" src="../assets/icon.png" alt="" draggable="false" />
+      <span id="smallIcon" aria-hidden="true"><img src="../assets/icon.png" alt="" draggable="false" /></span>
       <h1 id="heading"></h1>
       <div id="dragArea" hidden>
         <span class="arrow" aria-hidden="true"></span>
         <button id="tile" draggable="true" aria-describedby="hint">
-          <img id="icon" src="../assets/icon.png" alt="" draggable="false" />
+          <span id="icon" aria-hidden="true"><img src="../assets/icon.png" alt="" draggable="false" /></span>
           <span id="appname"></span>
         </button>
       </div>

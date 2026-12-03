@@ -1,6 +1,21 @@
 ;(() => {
-  let audio
+  let audio, exchange
+  function exchangeClip() {
+    if (!exchange) {
+      exchange = new Audio('../assets/handover.wav')
+      exchange.preload = 'auto'
+    }
+    return exchange
+  }
+  function stopExchange() {
+    if (!exchange) return
+    exchange.pause()
+    exchange.currentTime = 0
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopExchange() })
   const buffers = new Map()
+  const preparing = new Set()
+  let suspending
   function voice(type, start, end, duration, gain, delay = 0) {
     const osc = audio.createOscillator(),
       amp = audio.createGain(),
@@ -20,26 +35,66 @@
       amp.disconnect()
     }
   }
+  function decodeBytes(encoded) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(encoded)
+    const binary = atob(encoded)
+    const bytes = new Uint8Array(binary.length)
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
+    return bytes
+  }
+  function loadSample(style, recording) {
+    if (!buffers.has(style)) {
+      const bytes = decodeBytes(recording),
+        pcm = new DataView(bytes.buffer),
+        buffer = audio.createBuffer(1, bytes.length / 2, 32000),
+        samples = buffer.getChannelData(0)
+      for (let i = 0; i < samples.length; i++)
+        samples[i] = pcm.getInt16(i * 2, true) / 32768
+      buffers.set(style, buffer)
+    }
+  }
+  function prepare(style) {
+    if (style === 'exchange') { exchangeClip(); return }
+    const recording = globalThis.PawSamples?.[style]
+    if (!style || style === 'off' || preparing.has(style) ||
+        (recording ? buffers.has(style) : audio)) return
+    preparing.add(style)
+    const warm = () => {
+      preparing.delete(style)
+      try {
+        if (!audio) {
+          audio = new AudioContext()
+          // Warm the device outside input handling. Leave its clock asleep until a sound is needed.
+          suspending = audio.suspend().catch(() => {}).finally(() => { suspending = undefined })
+        }
+        if (recording) loadSample(style, recording)
+      } catch {}
+    }
+    if (window.requestIdleCallback) window.requestIdleCallback(warm, {timeout: 200})
+    else setTimeout(warm, 0)
+  }
   function play(style, volume = 45, pitch = 0) {
     if (!style || style === 'off' || !volume) return
+    if (style === 'exchange') {
+      const clip = exchangeClip()
+      if (clip.paused) {
+        clip.volume = volume / 100
+        void clip.play().catch(() => {})
+      }
+      return
+    }
     try {
       audio ||= new AudioContext()
+      if (suspending) {
+        void suspending.then(() => play(style, volume, pitch))
+        return
+      }
       if (audio.state === 'suspended') void audio.resume().catch(() => {})
     } catch {
       return
     }
     if (globalThis.PawSamples?.[style]) {
-      if (!buffers.has(style)) {
-        const bytes = Uint8Array.from(atob(PawSamples[style]), (c) =>
-            c.charCodeAt(0)
-          ),
-          pcm = new DataView(bytes.buffer),
-          buffer = audio.createBuffer(1, bytes.length / 2, 32000),
-          samples = buffer.getChannelData(0)
-        for (let i = 0; i < samples.length; i++)
-          samples[i] = pcm.getInt16(i * 2, true) / 32768
-        buffers.set(style, buffer)
-      }
+      loadSample(style, PawSamples[style])
       const src = audio.createBufferSource(),
         gain = audio.createGain()
       src.buffer = buffers.get(style)
@@ -56,12 +111,6 @@
     }
     const v = (volume / 100) * 0.34,
       f = 1 + (pitch % 9) * 0.024
-    if (style === 'exchange') {
-      voice('triangle', 470, 710, 0.15, v * 0.55)
-      voice('sine', 690, 480, 0.25, v, 0.12)
-      voice('triangle', 570, 355, 0.18, v * 0.5, 0.36)
-      return
-    }
     const [hz, harm, tail] = {
       felt: [290, 900, 0.055],
       switch: [680, 2190, 0.065],
@@ -72,5 +121,5 @@
     voice('triangle', hz * f, hz * 0.32, tail, v)
     voice('sine', harm * f, harm * 0.55, tail * 0.55, v * 0.55, 0.004)
   }
-  globalThis.PawSound = { play }
+  globalThis.PawSound = { prepare, play, stopExchange }
 })()

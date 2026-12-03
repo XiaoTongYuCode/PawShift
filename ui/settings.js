@@ -1,4 +1,6 @@
+const root = document.body
 const $ = (id) => document.getElementById(id)
+let rosterSelection
 let state,
   scene,
   tab = 'cat',
@@ -82,17 +84,31 @@ function drawRoster() {
       textContent: tx(count + ' 只', String(count))
     })
   )
-  for (const [step, symbol, label] of [
-    [-1, '‹', tx('上一组猫咪', 'Previous companions')],
-    [1, '›', tx('下一组猫咪', 'Next companions')]
+  const rail = node('div', {className:'roster-rail'})
+  rail.dataset.overflow = String(count > 4)
+  wrap.id = 'companion-list'
+  rail.append(wrap)
+  let pageTarget = null
+  const useCurrentOffset = () => { pageTarget = null }
+  for (const event of ['wheel', 'pointerdown', 'keydown', 'scrollend'])
+    wrap.addEventListener(event, useCurrentOffset, {passive:true})
+  for (const [step, label] of [
+    [-1, tx('上一组猫咪', 'Previous companions')],
+    [1, tx('下一组猫咪', 'Next companions')]
   ]) {
-    const b = node('button', { className: 'roster-arrow', textContent: symbol })
-    b.type = 'button'
-    b.dataset.step = String(step)
-    b.dataset.focus = 'page-' + step
-    b.setAttribute('aria-label', label)
-    b.onclick = () => wrap.scrollBy({ left: step * wrap.clientWidth })
-    tools.append(b)
+    const button = node('button', {className:'roster-arrow', type:'button'})
+    button.dataset.step = String(step)
+    button.dataset.focus = 'page-' + step
+    button.setAttribute('aria-label', label)
+    button.setAttribute('aria-controls', wrap.id)
+    button.onclick = () => {
+      const stride = wrap.children[1].offsetLeft - wrap.children[0].offsetLeft
+      pageTarget = Math.max(0, Math.min(wrap.scrollWidth - wrap.clientWidth,
+        (pageTarget ?? wrap.scrollLeft) + step * stride * 3))
+      wrap.scrollTo({left:pageTarget, behavior:
+        state.prefs.reducedMotion || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
+    }
+    rail.append(button)
   }
   const head = node('div', { className: 'roster-head' })
   heading.replaceWith(head)
@@ -118,33 +134,40 @@ function drawRoster() {
     rosterOffset = wrap.scrollLeft
     updateRosterButtons()
   }
-  $('panel').append(wrap)
+  $('panel').append(rail)
   wrap.scrollLeft = rosterOffset
-  if (!lastView) {
+  if (rosterSelection !== state.prefs.cat) {
     const selected = wrap.querySelector('.selected')
-    if (selected && selected.offsetLeft - wrap.offsetLeft >= wrap.clientWidth)
-      wrap.scrollLeft =
-        selected.offsetLeft -
-        wrap.offsetLeft -
-        (wrap.clientWidth - selected.offsetWidth) / 2
+    if (selected) {
+      const box = wrap.getBoundingClientRect(), item = selected.getBoundingClientRect()
+      if (item.right > box.right || item.left < box.left)
+        wrap.scrollLeft += (item.left + item.right - box.left - box.right) / 2
+    }
   }
+  rosterSelection = state.prefs.cat
   rosterObserver.observe(wrap)
   updateRosterButtons()
 }
 function updateRosterButtons() {
-  const list = document.querySelector('.roster')
+  const list = root.querySelector('.roster')
   if (!list) return
   const end = list.scrollWidth - list.clientWidth
-  for (const b of document.querySelectorAll('.roster-arrow')) {
-    b.hidden = end < 2
-    b.setAttribute(
-      'aria-disabled',
-      String(
-        b.dataset.step === '-1'
-          ? list.scrollLeft <= 3
-          : list.scrollLeft >= end - 3
-      )
-    )
+  const rail = list.parentElement
+  const canBack = list.scrollLeft > 1
+  const canForward = list.scrollLeft < end - 1
+  rail.dataset.back = String(canBack)
+  rail.dataset.forward = String(canForward)
+  for (const button of rail.querySelectorAll('.roster-arrow')) {
+    button.hidden = end < 2
+    button.disabled = button.dataset.step === '-1' ? !canBack : !canForward
+  }
+  const bounds = list.getBoundingClientRect()
+  if (!bounds.width) return
+  const center = bounds.left + bounds.width / 2
+  for (const item of list.children) {
+    const r = item.getBoundingClientRect()
+    const distance = Math.min(1, Math.abs(r.left + r.width / 2 - center) / (bounds.width / 2))
+    item.style.setProperty('--portrait-scale', (1.023 - distance * .069).toFixed(3))
   }
 }
 const views = [
@@ -191,7 +214,7 @@ function render(s) {
   state = s
   lang = s.lang
   PawSkinMaker.setLanguage(lang)
-  document.documentElement.lang = lang
+  root.lang = lang
   if (!scene)
     scene = new PawScene($('preview'), {
       ...s.prefs,
@@ -201,6 +224,7 @@ function render(s) {
       lang: s.lang
     })
   else scene.configure({ ...s.prefs, lang: s.lang, listening: s.active })
+  scene.audio = s.hidden || s.quiet
   if (s.active) scene.setCaps(s.caps, performance.now(), true)
   const key = JSON.stringify([
     s.prefs,
@@ -221,13 +245,12 @@ function render(s) {
   )
   $('catname').textContent = cat[lang]
   $('breed').textContent = cat.breed[lang === 'zh' ? 1 : 0]
-  $('preview-label').textContent = tx('实时预览', 'Live preview')
   $('tabs').setAttribute('aria-label', tx('工作台设置', 'Studio settings'))
   document
     .querySelector('.audition')
     .setAttribute('aria-label', tx('动作试演', 'Try an action'))
-  document.body.classList.toggle('native-titlebar', Boolean(s.nativeTitlebar))
-  document.body.classList.toggle('reduce-motion', s.prefs.reducedMotion)
+  root.classList.toggle('native-titlebar', Boolean(s.nativeTitlebar))
+  root.classList.toggle('reduce-motion', s.prefs.reducedMotion)
   for (const [id, short, full] of [
     ['typeDemo', tx('敲键', 'Type'), tx('试敲键盘', 'Try typing')],
     ['holdDemo', tx('长按', 'Hold'), tx('组合长按', 'Hold keys')],
@@ -248,7 +271,9 @@ function render(s) {
         : s.active
           ? tx('键鼠已连接', 'Input connected')
           : tx('连接键鼠', 'Connect input')
-  $('status').textContent = status
+  const dot = node('span', {className:'status-dot'})
+  dot.setAttribute('aria-hidden','true')
+  if (!$('status').firstElementChild || $('status').textContent !== status) $('status').replaceChildren(dot, document.createTextNode(status))
   $('status').className =
     s.active && !s.quiet && !s.hidden && !s.prefs.paused ? 'live' : ''
   $('status').onclick = () => {
@@ -260,12 +285,12 @@ function render(s) {
       render(s)
     }
   }
-  const scroller = document.querySelector('.controls')
+  const scroller = root.querySelector('.controls')
   const changedView = lastView !== tab
   const focusKey = document.activeElement?.dataset.focus
   if (lastView) scrollPositions.set(lastView, scroller.scrollTop)
   rosterObserver.disconnect()
-  const roster = document.querySelector('.roster')
+  const roster = root.querySelector('.roster')
   if (roster) rosterOffset = roster.scrollLeft
   for (const [id, zh, en] of views) {
     const b = $('tab-' + id)
@@ -294,16 +319,27 @@ function render(s) {
     row('换班叫声', 'Handover chirp', 'exchangeSound')
   } else if (tab === 'input') {
     title('键鼠同步', 'Input sync')
-    if (!s.active && !s.prefs.paused) {
+    if (s.platform === 'darwin') {
       note(
-        '点击右上角的「连接键鼠」，让猫咪跟随其他应用里的键鼠动作。',
-        'Choose Connect input in the toolbar to follow keyboard and mouse activity in other apps.'
+        'PawShift 需要「输入监控」权限，才能响应其他应用中的键盘和鼠标操作。',
+        'PawShift needs Input Monitoring permission to respond to keyboard and mouse activity in other apps.'
       )
+      const check = action('检查权限', 'Check permission', async () => {
+        const latest = await desk.state()
+        if (!check.isConnected) return
+        if (!latest.allowed) {
+          desk.act('requestInput')
+          return
+        }
+        let result = $('panel').querySelector('.permission-result')
+        if (!result) {
+          result = node('div', {className:'permission-result'})
+          result.setAttribute('role','status')
+          check.after(result)
+        }
+        result.textContent = tx('已授予输入监控权限。','Input Monitoring is allowed.')
+      })
     }
-    if (s.platform === 'darwin')
-      action('输入监控权限指南', 'Input Monitoring guide', () =>
-        desk.act('permission')
-      )
     row('隐私模式', 'Privacy mode', 'privacy')
     row('暂停同步', 'Pause sync', 'paused')
     row('显示键帽字符', 'Keycap legends', 'keyLegends')
@@ -340,13 +376,19 @@ function render(s) {
       ['zh', '简体中文', '简体中文'],
       ['en', 'English', 'English']
     ])
-    action('移回屏幕角落', 'Reset position', () => desk.act('reset'))
-    action(
-      s.hidden ? '显示桌宠' : '隐藏桌宠',
-      s.hidden ? 'Show cat' : 'Hide cat',
-      () => desk.act(s.hidden ? 'show' : 'hide')
+    const windowActions = node('div', {className:'desk-actions'})
+    windowActions.append(
+      action('移回屏幕角落', 'Reset position', () => desk.act('reset')),
+      action(s.hidden ? '显示桌宠' : '隐藏桌宠', s.hidden ? 'Show cat' : 'Hide cat',
+        () => desk.act(s.hidden ? 'show' : 'hide'))
     )
-    title('全屏时收起', 'Hide during fullscreen')
+    $('panel').append(windowActions)
+    title('更多', 'More')
+    const credit = node('p', {className:'author-credit'})
+    const website = node('a', {href:'https://xiaotongyu.com', textContent:'xiaotongyu.com', target:'_blank', rel:'noopener noreferrer'})
+    website.onclick = event => { event.preventDefault(); desk.act('author') }
+    credit.append(tx('作者 ', 'By '), website)
+    $('panel').append(credit)
     for (const target of s.prefs.quietApps) {
       const item = node('div', { className: 'row' })
       item.append(
@@ -362,12 +404,9 @@ function render(s) {
       )
       $('panel').append(item)
     }
-    action('选择应用', 'Choose application', () => desk.act('addQuietApp'))
-    action('版本与下载', 'Releases', () => desk.act('releases'))
-    note(
-      '拖动猫咪可贴到桌面边缘，拖动键盘右下角的箭头可调整大小。右键猫咪或点击菜单栏图标可打开菜单。',
-      'Drag the cat to the desktop edge or drag the arrow at the keyboard’s lower right to resize it. Right-click it or open its tray icon for more controls.'
-    )
+    const moreActions = node('div', {className:'desk-actions'})
+    moreActions.append(action('版本与下载', 'Releases', () => desk.act('releases')))
+    $('panel').append(moreActions)
   }
   if (!changedView && focusKey) {
     const control = Array.from(
@@ -383,7 +422,7 @@ $('mouseDemo').onclick = () => desk.act('demoMouse')
 $('holdDemo').onclick = () => desk.act('demoHold')
 $('pettingDemo').onclick = () => desk.act('demoPetting')
 window.addEventListener('keydown', (e) => {
-  if (!e.repeat && e.target === document.body && !state?.active)
+  if (!e.repeat && (e.target === root || e.target === document.body) && !state?.active)
     scene?.input(
       {
         type: 'key',
@@ -404,9 +443,174 @@ window.addEventListener('blur', () =>
 )
 desk.on('demo', (e) => scene?.input(e, performance.now(), true))
 desk.on('state', render)
-desk.on('gesture', (e) => scene?.input(e))
+desk.on('gestures', events => scene?.inputBatch(events))
 desk.state().then(render)
 
 document.addEventListener('visibilitychange', () =>
   scene?.setVisible(!document.hidden)
 )
+
+function animateWindow(root) {
+  const stage = root.querySelector('.stage');
+  const mural = stage.querySelector('.room-mural');
+  const eventLayer = mural.querySelector('.window-event');
+  const preview = stage.querySelector('#preview');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const ns = 'http://www.w3.org/2000/svg';
+  const between = (lo, hi) => lo + Math.random() * (hi - lo);
+  let visible = false, timer, flight, lastEvent;
+  // Local clock, with warm light between the daytime and moonlit palettes.
+  // Each stop paints the room and the view through the same window.
+  const colors = {
+    'wall-glow': ['#fff4db', '#ffe4b8', '#45546a'],
+    'wall-left': ['#f4dfbc', '#dbb592', '#30384d'],
+    'wall-center': ['#f9ebd2', '#edd1b6', '#374559'],
+    'wall-right': ['#eddbbb', '#d3aaaa', '#293548'],
+    'desk-light': ['#efd1a6', '#dfb490', '#948574'],
+    'desk-middle': ['#e7c296', '#cfa182', '#7e7166'],
+    'desk-shadow': ['#ddb78b', '#be937d', '#706461'],
+    'window-light': ['#fff1c5', '#ffdda8', '#c4cadc'],
+    'sky-top': ['#a5cbd0', '#adaccc', '#253954'],
+    'sky-middle': ['#d2e3d7', '#f1c9b6', '#455877'],
+    'sky-horizon': ['#ecdfb5', '#f4d3a1', '#73778a'],
+    'far-hills': ['#adbfac', '#b6a6a2', '#506178'],
+    'middle-hills': ['#8fae91', '#a29991', '#414f61'],
+    'tree-top': ['#91aa77', '#98916f', '#465551'],
+    'tree-base': ['#80996d', '#847f69', '#384844'],
+    'cloud': ['#fff9e6', '#ffe4c9', '#708098']
+  };
+  let clockTimer, period, previousMinute;
+  function lightRoom() {
+    clearTimeout(clockTimer);
+    const now = new Date();
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    if (minutes !== previousMinute) {
+      previousMinute = minutes;
+      const clamp = n => Math.max(0, Math.min(1, n));
+      const twilight = Math.max(clamp((420 - minutes) / 90), clamp((minutes - 1050) / 90));
+      const night = twilight * twilight * (3 - 2 * twilight);
+      period = night >= .68 ? 'night' : night <= .08 ? 'day' : 'twilight';
+      stage.dataset.timeOfDay = period;
+      stage.style.setProperty('--night', night.toFixed(4));
+      const a = night < .5 ? 0 : 1;
+      const f = night < .5 ? night * 2 : (night - .5) * 2;
+      let wallLuminance;
+      for (const [name, palette] of Object.entries(colors)) {
+        const channels = [1,3,5].map(i => {
+          const channel = hex => parseInt(hex.slice(i, i+2),16);
+          return Math.round(channel(palette[a]) * (1-f) + channel(palette[a+1]) * f);
+        });
+        if (name === 'wall-left') {
+          const [r,g,b] = channels.map(n => ((n/255 + .055)/1.055) ** 2.4);
+          wallLuminance = .2126*r + .7152*g + .0722*b;
+        }
+        const alpha = name === 'wall-glow' ? ' / .70' : '';
+        stage.style.setProperty('--'+name, 'rgb('+channels.join(' ')+alpha+')');
+      }
+      const title = wallLuminance < .19 ? '#fffbf4' : '#261f1b';
+      const subtitle = wallLuminance < .12 ? '#e5dcca' : wallLuminance > .40 ? '#5e5048' : title;
+      stage.style.setProperty('--room-title',title);
+      stage.style.setProperty('--room-subtitle',subtitle);
+    }
+    if (!document.hidden)
+      clockTimer = setTimeout(lightRoom, 60000 - (now.getSeconds()*1000 + now.getMilliseconds()) + 40);
+  }
+  lightRoom();
+  document.addEventListener('visibilitychange',lightRoom);
+  window.addEventListener('pageshow',lightRoom);
+  window.addEventListener('focus',lightRoom);
+  function placeDesk() {
+    const frame = stage.getBoundingClientRect();
+    if (!frame.height) return;
+    const art = preview.getBoundingClientRect();
+    const restScale = PawScene.studioRestScale(art.width, art.height);
+    const line = art.top - frame.top + art.height / 2 + 141 * restScale;
+    mural.style.setProperty('--horizon', Math.max(frame.height * .52, Math.min(frame.height * .76, line)) + 'px');
+  }
+  const geometry = new ResizeObserver(placeDesk);
+  for (const node of [stage, preview, stage.querySelector('.caption')]) geometry.observe(node);
+  function canPlay() {
+    return visible && !document.hidden && !motion.matches && !root.classList.contains('reduce-motion');
+  }
+  function queue(delay) {
+    clearTimeout(timer);
+    if (canPlay()) timer = setTimeout(play, delay);
+  }
+  function play() {
+    if (!canPlay()) return;
+    const pool = period === 'night' ? ['firefly','meteor','cloud']
+      : period === 'twilight' ? ['firefly','leaf','swallow','cloud']
+      : ['butterfly','swallow','leaf','cloud'];
+    const choices = pool.filter(kind => kind !== lastEvent);
+    const kind = choices[Math.floor(Math.random() * choices.length)];
+    lastEvent = kind;
+    const sprite = document.createElementNS(ns,'g');
+    const shape = document.createElementNS(ns,'path');
+    const altitude = between(45,77);
+    let poses, duration;
+    if (kind === 'swallow') {
+      shape.setAttribute('d','M-10-4Q-5-4 0-.5Q3-6 11-7Q6-3 1 1L-1 3Q-4-1-10-4Z');
+      shape.setAttribute('fill','#667e79');
+      const forward = Math.random() < .5;
+      const start = forward ? 14 : 184, end = forward ? 184 : 14;
+      poses = [[start,altitude+8,-5],[79,altitude-5,1],[end,altitude+1,-6]].map(([x,y,r])=>({transform:'translate('+x+'px,'+y+'px) scaleX('+(forward?1:-1)+') rotate('+r+'deg)'}));
+      duration = between(3300,4500);
+    } else if (kind === 'leaf') {
+      shape.setAttribute('d','M-5 1Q-2-5 5-3Q5 2-3 4L-6 5L-4 2Z');
+      shape.setAttribute('fill','#bb8c50');
+      poses = [[144,14,-28],[133,50,33],[104,82,-23],[117,110,45],[83,155,-8],[68,180,36]]
+        .map(([x,y,r])=>({transform:'translate('+x+'px,'+y+'px) rotate('+r+'deg)'}));
+      duration = between(5400,6800);
+    } else if (kind === 'butterfly') {
+      shape.setAttribute('d','M0 1C-2-8-9-7-6-1Q-5 2-2 2Q-5 6-2 6Q0 6 0 2Q2 6 4 5Q6 3 3 1C11-5 4-8 0 1Z');
+      shape.setAttribute('fill','#ca854a');
+      shape.animate([{transform:'scaleX(.55)'},{transform:'scaleX(1)'},{transform:'scaleX(.55)'}],{duration:540,iterations:Infinity});
+      poses = [[23,90,-14],[55,74,8],[86,79,12],[118,60,-8],[148,66,10],[183,49,4]]
+        .map(([x,y,r])=>({transform:'translate('+x+'px,'+y+'px) rotate('+r+'deg)'}));
+      duration = 4900;
+    } else if (kind === 'meteor') {
+      shape.setAttribute('d','M-14-7Q-6-3 1 0Q-6-1-14-7Z');
+      shape.setAttribute('fill','#fff1c9');
+      const dot = document.createElementNS(ns,'circle');
+      dot.setAttribute('r','1.1'); dot.setAttribute('fill','#fff9e5');
+      sprite.append(dot);
+      const y = between(39,57);
+      poses = [{opacity:0,transform:'translate(65px,'+y+'px)'},{opacity:1,offset:.29,transform:'translate(89px,'+(y+12)+'px)'},{opacity:0,transform:'translate(151px,'+(y+43)+'px)'}];
+      duration = 1450;
+    } else if (kind === 'firefly') {
+      shape.setAttribute('d','M-2 0a2 2 0 1 0 4 0a2 2 0 1 0-4 0');
+      shape.setAttribute('fill','#ffedac');
+      const x = between(48,106);
+      poses = [[x,140,0],[x+14,127,.85],[x+6,119,.42],[x+21,115,.92],[x+25,103,0]]
+        .map(([px,y,opacity])=>({transform:'translate('+px+'px,'+y+'px)',opacity}));
+      duration = between(2900,4100);
+    } else {
+      shape.setAttribute('d','M-18 4Q-18-1-11-2Q-8-12 1-9Q7-9 9-4Q16-5 19 3Q5 5-18 4Z');
+      shape.setAttribute('fill','var(--cloud)');
+      poses = [{transform:'translate(2px,'+altitude+'px)'},{transform:'translate(196px,'+(altitude-4)+'px)'}];
+      duration = between(8100,9900);
+    }
+    sprite.dataset.event = kind;
+    sprite.append(shape);
+    eventLayer.replaceChildren(sprite);
+    flight = sprite.animate(poses,{duration,easing:'linear',fill:'both'});
+    flight.onfinish = () => {
+      flight.cancel();
+      flight = null;
+      eventLayer.replaceChildren();
+      queue(between(6500,14000));
+    };
+  }
+  function sync() {
+    if (!canPlay()) {
+      clearTimeout(timer);
+      if (flight) { flight.onfinish=null; flight.cancel(); flight=null; }
+      eventLayer.replaceChildren();
+    } else if (!flight) queue(between(1800,4000));
+  }
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(stage);
+  new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['class']});
+  motion.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+}
+animateWindow(root);

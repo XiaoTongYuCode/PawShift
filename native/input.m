@@ -10,6 +10,28 @@ static CFMachPortRef tap;
 static CFRunLoopSourceRef source;
 static napi_env env;
 static napi_ref listener;
+// The listen-only tap and the JS sampler both run on the main run loop.
+static int64_t motionX, motionY;
+static bool hasMotion, reportedCaps;
+static void clear_motion(void) {
+    motionX = motionY = 0;
+    hasMotion = false;
+}
+static napi_value take_motion(napi_env e, napi_callback_info info) {
+    napi_value result;
+    if (!hasMotion) {
+        napi_get_undefined(e, &result);
+        return result;
+    }
+    napi_create_array_with_length(e, 2, &result);
+    napi_value x, y;
+    napi_create_double(e, (double)motionX, &x);
+    napi_create_double(e, (double)motionY, &y);
+    napi_set_element(e, result, 0, x);
+    napi_set_element(e, result, 1, y);
+    clear_motion();
+    return result;
+}
 // flagsChanged describes the transition in this event. The current hardware
 // state can already differ when queued events arrive at the main run loop.
 static CGEventFlags heldModifierSides;
@@ -41,6 +63,7 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
         if (tap) CGEventTapEnable(tap, true);
         return event;
     }
+    if (!listener) return event;
     int kind = 0, a = 0, b = 0;
     bool caps = (CGEventGetFlags(event) & kCGEventFlagMaskAlphaShift) != 0;
     switch (type) {
@@ -53,8 +76,11 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
             a=(int)CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode);
             kind=(a == 57 || modifier_down((CGKeyCode)a, CGEventGetFlags(event))) ? 1 : 6; break;
         case kCGEventMouseMoved: case kCGEventLeftMouseDragged: case kCGEventRightMouseDragged: case kCGEventOtherMouseDragged:
-            kind=2; a=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaX);
-            b=(int)CGEventGetIntegerValueField(event,kCGMouseEventDeltaY); break;
+            motionX += CGEventGetIntegerValueField(event,kCGMouseEventDeltaX);
+            motionY += CGEventGetIntegerValueField(event,kCGMouseEventDeltaY);
+            hasMotion = true;
+            if (caps == reportedCaps) return event;
+            kind=2; break; // Deliver a changed Caps Lock flag even on a pointer-only event.
         case kCGEventLeftMouseDown: case kCGEventRightMouseDown: case kCGEventOtherMouseDown:
             kind=3; a=1+(int)CGEventGetIntegerValueField(event,kCGMouseEventButtonNumber); break;
         case kCGEventLeftMouseUp: case kCGEventRightMouseUp: case kCGEventOtherMouseUp:
@@ -63,6 +89,7 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
             kind=4; a=(int)CGEventGetIntegerValueField(event,kCGScrollWheelEventDeltaAxis1); break;
         default: return event;
     }
+    reportedCaps = caps;
     napi_handle_scope scope;
     if (napi_open_handle_scope(env,&scope) != napi_ok) return event;
     napi_value fn, self, args[4];
@@ -74,6 +101,7 @@ static CGEventRef on_event(CGEventTapProxy proxy, CGEventType type, CGEventRef e
     return event;
 }
 static void tear_down(void) {
+    clear_motion();
     heldModifierSides = 0;
     if (tap) {
         CGEventTapEnable(tap,false);
@@ -91,6 +119,7 @@ static napi_value start(napi_env e,napi_callback_info i) {
     napi_value fn; size_t argc=1; napi_get_cb_info(e,i,&argc,&fn,NULL,NULL);
     napi_valuetype t; if (argc!=1 || napi_typeof(e,fn,&t)!=napi_ok || t!=napi_function) return boolean(e,false);
     tear_down();
+    reportedCaps = (CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState) & kCGEventFlagMaskAlphaShift) != 0;
     CGEventMask mask=0; CGEventType events[]={kCGEventKeyDown,kCGEventKeyUp,kCGEventFlagsChanged,kCGEventMouseMoved,kCGEventLeftMouseDragged,kCGEventRightMouseDragged,kCGEventOtherMouseDragged,kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventLeftMouseUp,kCGEventRightMouseUp,kCGEventOtherMouseUp,kCGEventScrollWheel};
     for (size_t j=0;j<sizeof(events)/sizeof(*events);j++) mask|=CGEventMaskBit(events[j]);
     tap=CGEventTapCreate(kCGSessionEventTap,kCGHeadInsertEventTap,kCGEventTapOptionListenOnly,mask,on_event,NULL);
@@ -193,6 +222,7 @@ static napi_value resize_glass(napi_env e, napi_callback_info info) {
 }
 static napi_value init(napi_env e,napi_value exports) {
     napi_property_descriptor props[]={
+        {"takeMotion",0,take_motion,0,0,0,napi_default,0},
         {"allowed",0,allowed,0,0,0,napi_default,0},{"request",0,request,0,0,0,napi_default,0},
         {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
         {"resizeGlass",0,resize_glass,0,0,0,napi_default,0},

@@ -57,7 +57,33 @@ async function main() {
     await studio.waitForFunction(
       () => document.querySelectorAll('.cat').length === 4
     )
+    if (process.platform === 'darwin') {
+      const first = await studio.evaluate(() => desk.state())
+      assert.equal(first.prefs.sync, false)
+      if (!first.allowed) {
+        const guide = await windowBy(app, 'permission')
+        await guide.locator('#smallIcon img').waitFor()
+        assert.equal(await guide.evaluate(() => document.querySelector('#smallIcon img').naturalWidth), 1024)
+        assert.equal(await guide.locator('#dragArea').isVisible(), false)
+        await Promise.all([
+          guide.waitForEvent('close', { timeout: 5000 }),
+          guide.evaluate(() => { setTimeout(() => document.getElementById('close').click(), 50) })
+        ])
+      } else {
+        assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
+      }
+    }
     await studio.evaluate(() => desk.set('language', 'zh'))
+    await studio.getByRole('button', { name: '制作皮肤', exact: true }).click()
+    assert.equal(await studio.locator('#skin-name').inputValue(), '花生')
+    assert.equal(await studio.locator('#skin-pattern').inputValue(), 'calico')
+    assert.equal(await studio.locator('#skin-breed option:checked').textContent(), '中华田园猫')
+    assert.equal(await studio.locator('#skin-palette option:checked').textContent(), '黑橘白')
+    await studio.locator('#maker-close').click()
+    if (process.platform === 'darwin') {
+      const brandLeft = await studio.locator('.toolbar .mark').evaluate(el => el.getBoundingClientRect().left)
+      assert.ok(brandLeft >= 75, 'The brand clears the macOS window controls')
+    }
     await studio.getByRole('tab', { name: '桌面', exact: true }).click()
     await studio.getByLabel('语言', { exact: true }).selectOption('en')
     await studio.getByRole('tab', { name: 'Desktop', exact: true }).waitFor()
@@ -66,14 +92,25 @@ async function main() {
     await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
     await pet.getByRole('button', { name: '本次关闭提示' }).click()
     assert.equal(await pet.locator('#disconnected').isVisible(), false)
-    await studio.getByRole('button', { name: '米酥', exact: true }).click()
-    await pet.waitForFunction(() => pet?.shift?.to === 'miso')
+    // A translated Intel run may finish the handover before click() returns.
     await pet.evaluate(() => {
-      pet.shift.at = performance.now() - 12000
+      const change = pet.change
+      pet.change = function (...args) {
+        change.apply(this, args)
+        if (this.shift?.to === 'miso') {
+          window.sawHandover = true
+          this.change = change
+        }
+      }
+    })
+    await studio.getByRole('button', { name: '白米酥', exact: true }).click()
+    await pet.waitForFunction(() => window.sawHandover, null, { polling: 100 })
+    await pet.evaluate(() => {
+      if (pet.shift) pet.shift.at = performance.now() - 12000
       pet.paint(performance.now())
     })
     await studio.evaluate(() => {
-      scene.shift.at = performance.now() - 12000
+      if (scene.shift) scene.shift.at = performance.now() - 12000
       scene.paint(performance.now())
     })
     if (artifacts) {
@@ -86,7 +123,13 @@ async function main() {
     }
     if (process.platform === 'darwin') {
       await studio.getByRole('tab', { name: '键鼠', exact: true }).click()
-      await studio.getByRole('button', { name: '输入监控权限指南' }).click()
+      const allowed = await studio.evaluate(async () => (await desk.state()).allowed)
+      if (allowed) {
+        await studio.getByRole('button', { name: '检查权限' }).click()
+        await studio.getByRole('status').filter({hasText:'输入监控权限'}).waitFor()
+      }
+      // The native permission guide also has an independent entry from the app menu.
+      await studio.evaluate(() => desk.act('permission'))
       const guide = await windowBy(app, 'permission')
       const state = await studio.evaluate(() => desk.state())
       await guide
@@ -153,8 +196,8 @@ async function main() {
         PawArt.cats['skin-test-lynx'].headRoundness === 1.12 &&
         PawArt.cats['skin-test-lynx'].rumpWidth === 0.91
     )
-    await studio.getByRole('button', { name: '糖枫', exact: true }).click()
-    await studio.getByRole('button', { name: '米酥', exact: true }).click()
+    await studio.getByRole('button', { name: '黄菠菜', exact: true }).click()
+    await studio.getByRole('button', { name: '白米酥', exact: true }).click()
     const checked = await pet.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 580
@@ -287,6 +330,7 @@ async function main() {
     await app.close()
     app = await launch()
     const resumed = await windowBy(app, 'pet')
+    assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
     const s = await resumed.evaluate(() => desk.state())
     assert.equal(s.prefs.cat, 'miso')
     assert.equal(s.prefs.scale, 120)
