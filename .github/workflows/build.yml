@@ -46,4 +46,4 @@ jobs:
         with:
           name: PawShift-${{ matrix.target }}-${{ matrix.arch }}
           path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || 'dist/PawShift-macOS-arm64-local.dmg' }}
-          retention-days: 5
+          retention-days: 1
