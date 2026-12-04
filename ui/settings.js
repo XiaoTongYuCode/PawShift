@@ -384,11 +384,6 @@ function render(s) {
     )
     $('panel').append(windowActions)
     title('更多', 'More')
-    const credit = node('p', {className:'author-credit'})
-    const website = node('a', {href:'https://xiaotongyu.com', textContent:'xiaotongyu.com', target:'_blank', rel:'noopener noreferrer'})
-    website.onclick = event => { event.preventDefault(); desk.act('author') }
-    credit.append(tx('作者 ', 'By '), website)
-    $('panel').append(credit)
     for (const target of s.prefs.quietApps) {
       const item = node('div', { className: 'row' })
       item.append(

@@ -666,9 +666,6 @@ function run() {
         }
         break
       }
-      case 'author':
-        await shell.openExternal('https://xiaotongyu.com')
-        break
       case 'releases':
         await shell.openExternal(
           'https://github.com/XiaoTongYuCode/PawShift/releases'

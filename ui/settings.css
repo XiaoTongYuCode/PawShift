@@ -403,9 +403,6 @@ label.row:has(input[type=checkbox]) { cursor: pointer }
 
 .controls{scrollbar-color:#d6dbe1 transparent}
 .controls:hover{scrollbar-color:#cdd2d9 transparent}
-.author-credit{margin:5px 0 10px;color:var(--sub);font-size:12px;line-height:1.5}
-.author-credit a{color:inherit;text-underline-offset:3px;text-decoration-color:#a7aeb6}
-.author-credit a:hover{color:var(--ink)}
 #status::before{content:none}
 #status{--signal:#bf8633}
 #status.live{--signal:#23815e}
