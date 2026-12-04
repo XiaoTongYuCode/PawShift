@@ -40,6 +40,16 @@ class ReleaseTests(unittest.TestCase):
             p.validate_assets([], [self.file])
         self.assertEqual(p.validate_assets([], [self.file], partial=True), set())
 
+    def test_staged_windows_digest_is_required(self):
+        remote = p.windows_asset([self.asset], self.file.name)
+        p.validate_assets([self.asset], [], staged=remote)
+        with self.assertRaises(RuntimeError):
+            p.validate_assets([], [], staged=remote)
+        with self.assertRaises(RuntimeError):
+            p.windows_asset([dict(self.asset, digest=None)], self.file.name)
+        with self.assertRaises(RuntimeError):
+            p.validate_assets([dict(self.asset, size=9)], [], staged=remote)
+
     def test_resume_only_uploads_missing_asset(self):
         extra = self.file.with_name("second")
         extra.write_bytes(b"abc")
