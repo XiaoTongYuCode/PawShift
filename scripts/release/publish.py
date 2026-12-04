@@ -1,6 +1,6 @@
 """Release from the maintainer Mac. The keychain stays local."""
 
-import argparse, concurrent.futures, contextlib, fcntl, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, contextlib, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from uuid import uuid4
 
@@ -34,7 +34,13 @@ def read(*args, **kw):
 
 
 def api(path):
-    return json.loads(read("gh", "api", "repos/" + path))
+    for attempt in range(3):
+        try:
+            return json.loads(read("gh", "api", "repos/" + path))
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+            time.sleep(3 * (attempt + 1))
 
 
 def git(*args, cwd=ROOT):
@@ -124,7 +130,7 @@ def prepare(version, tag):
     return commit
 
 
-def windows(tag, commit, exe, tmp):
+def windows(tag, commit, exe):
     def completed():
         runs = api(
             APP + "/actions/workflows/build.yml/runs?head_sha=" + commit + "&event=push"
@@ -171,21 +177,22 @@ def windows(tag, commit, exe, tmp):
         return job["html_url"]
 
     print("Windows staged", wait("Windows draft upload", staged))
-    dest = tmp / "windows"
-    dest.mkdir()
-    run("gh", "release", "download", tag, "-R", APP, "-p", exe.name, "-D", dest)
-    src = dest / exe.name
-    with src.open("rb") as f:
-        b = f.read(4096)
-    i = struct.unpack_from("<I", b, 60)[0]
-    check(b[:2] == b"MZ" and b[i : i + 4] == b"PE\0\0", "Invalid Windows installer")
-    offset = i + 24
-    directory = 96 if b[offset : offset + 2] == b"\x0b\x01" else 112
+    # The staging job compares the CI file with the draft digest. The website
+    # independently downloads all three public files before changing any links.
+    return windows_asset(release(tag)["assets"], exe.name)
+
+
+def windows_asset(assets, name):
+    matches = [a for a in assets if a["name"] == name]
+    check(len(matches) == 1, "Expected one Windows installer")
+    a = matches[0]
     check(
-        struct.unpack_from("<Q", b, offset + directory + 32)[0] == 0,
-        "Update website signing information for signed Windows packages",
+        a["state"] == "uploaded"
+        and a["size"] > 0
+        and re.fullmatch("sha256:[0-9a-f]{64}", a["digest"] or ""),
+        "Invalid Windows digest",
     )
-    shutil.copyfile(src, exe)
+    return {name: (a["digest"], a["size"])}
 
 
 def build(app, tmp, out, version, identity, profile, tag, commit, exe):
@@ -198,7 +205,8 @@ def build(app, tmp, out, version, identity, profile, tag, commit, exe):
     run("npm", "ci", cwd=app)
     run("npm", "test", cwd=app)
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(windows, tag, commit, exe, tmp)]
+        win = pool.submit(windows, tag, commit, exe)
+        jobs = []
         for arch in ("arm64", "x64"):
             run("npm", "run", "package", "--", "darwin", arch, cwd=app)
             run(
@@ -225,6 +233,7 @@ def build(app, tmp, out, version, identity, profile, tag, commit, exe):
             )
         for job in jobs:
             job.result()
+        return win.result()
 
 
 def release(tag):
@@ -233,8 +242,9 @@ def release(tag):
     )
 
 
-def validate_assets(assets, files, partial=False):
+def validate_assets(assets, files, partial=False, staged=None):
     expected = {p.name: ("sha256:" + sha(p), p.stat().st_size) for p in files}
+    expected.update(staged or {})
     seen = set()
     for a in assets:
         name = a["name"]
@@ -269,14 +279,14 @@ def draft(tag, version, notes):
     return r
 
 
-def publish(tag, version, files, notes):
+def publish(tag, version, files, notes, staged=None):
     r = draft(tag, version, notes)
-    seen = validate_assets(r["assets"], files, partial=True)
-    for f in files:
-        if f.name not in seen:
-            print("Uploading", f.name)
-            run("gh", "release", "upload", tag, str(f), "-R", APP)
-    validate_assets(release(tag)["assets"], files)
+    seen = validate_assets(r["assets"], files, partial=True, staged=staged)
+    pending = [str(f) for f in files if f.name not in seen]
+    if pending:
+        print("Uploading", pending)
+        run("gh", "release", "upload", tag, *pending, "-R", APP)
+    validate_assets(release(tag)["assets"], files, staged=staged)
     run("gh", "release", "edit", tag, "-R", APP, "--draft=false", "--latest")
 
 
@@ -424,10 +434,18 @@ def main():
         if not r or r["draft"]:
             draft(tag, version, args.notes)
             with checkout(ROOT, tmp / "app", commit) as app:
-                build(app, tmp, out, version, identity, profile, tag, commit, files[0])
-            sums.write_text("".join(sha(f) + "  " + f.name + "\n" for f in files))
-            publish(tag, version, files + [sums], args.notes)
-        for f in files + [sums]:
+                staged = build(
+                    app, tmp, out, version, identity, profile, tag, commit, files[0]
+                )
+            sums.write_text(
+                staged[files[0].name][0].removeprefix("sha256:")
+                + "  "
+                + files[0].name
+                + "\n"
+                + "".join(sha(f) + "  " + f.name + "\n" for f in files[1:])
+            )
+            publish(tag, version, files[1:] + [sums], args.notes, staged)
+        for f in files[1:] + [sums]:
             if not f.exists():
                 run(
                     "gh", "release", "download", tag, "-R", APP, "-p", f.name, "-D", out
@@ -437,7 +455,13 @@ def main():
             latest["tag_name"] == tag and not latest["draft"],
             "Verify latest public release",
         )
-        validate_assets(latest["assets"], files + [sums])
+        staged = windows_asset(latest["assets"], files[0].name)
+        validate_assets(latest["assets"], files[1:] + [sums], staged=staged)
+        check(
+            staged[files[0].name][0][7:] + "  " + files[0].name
+            in sums.read_text().splitlines(),
+            "Published Windows checksum mismatch",
+        )
         (out / "github.json").write_text(json.dumps(latest, indent=2) + "\n")
         git("fetch", "origin", "main")
         if not git("branch", "-r", "--contains", commit, "--list", "origin/main"):

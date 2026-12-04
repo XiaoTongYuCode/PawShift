@@ -39,7 +39,18 @@ jobs:
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           name="PawShift-${TAG#v}-Windows-x64-setup.exe"
           gh run download "$BUILD" -n PawShift-win32-x64
-          test -f "$name"
+          python3 - "$name" <<'PYTHON'
+          import struct, sys
+          with open(sys.argv[1], "rb") as f:
+              b = f.read(4096)
+          i = struct.unpack_from("<I", b, 60)[0]
+          if b[:2] != b"MZ" or b[i:i+4] != bytes.fromhex("50450000"):
+              sys.exit("Invalid Windows installer")
+          offset = i + 24
+          directory = 96 if b[offset:offset+2] == bytes.fromhex("0b01") else 112
+          if struct.unpack_from("<Q", b, offset + directory + 32)[0]:
+              sys.exit("Update website signing information for signed Windows packages")
+          PYTHON
           digest="sha256:$(sha256sum "$name" | cut -d' ' -f1)"
           assets() { gh release view "$TAG" --json assets | jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest'; }
           if [[ -z "$(assets)" ]]; then gh release upload "$TAG" "$name"; fi
