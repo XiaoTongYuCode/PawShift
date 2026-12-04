@@ -13,7 +13,7 @@ PawShift 是一款适用于 macOS 和 Windows 的桌面猫咪应用。把猫咪�
 
 PawShift 的灵感来自[这条抖音视频](https://www.douyin.com/video/7710469087717885858)。感谢原作者分享。
 
-四只猫咪可以轮流陪你工作，也可以用照片制作自己的猫。选中下一位伙伴，两只猫会在键盘旁碰头交班。下面是黑墨团把位置让给黄菠菜的过程。
+五只猫咪可以轮流陪你工作，也可以用照片制作自己的猫。选中下一位伙伴，两只猫会在键盘旁碰头交班。下面是黑墨团把位置让给黄菠菜的过程。
 
 <p align="center">
   <a href="docs/preview/handover.mp4?raw=true"><img src="docs/preview/handover.gif" width="640" alt="黄菠菜走到键盘旁，与黑墨团碰头，接替它坐下"></a><br>

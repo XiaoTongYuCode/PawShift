@@ -17,6 +17,7 @@ test('skin files contain bounded appearance data', () => {
     { rumpWidth: null },
     { headRoundness: '1.0' },
     { backStripe: 'transparent' },
+    { pawMarking: 'unknown' },
     { eye: 'url(https://example.com)' },
     { pattern: 'script' },
     { breed: [] }

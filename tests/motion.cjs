@@ -551,8 +551,9 @@ async function main() {
         canvas.height = 160
         const ctx = canvas.getContext('2d')
         const idle = PawRig.actionPose('rub', t, side)
-        // Atlas has pointed cheek tufts above the neck when nearly upright.
-        const top = id === 'atlas' && Math.abs(idle.roll) < 0.15 ? 460 : 504
+        // Near upright, pointed cheek fur sits above the neck sample.
+        const { tufts, longhair } = PawSkins.cats[id]
+        const top = (tufts || longhair) && Math.abs(idle.roll) < 0.15 ? 460 : 504
         ctx.setTransform(2, 0, 0, 2, 200, top)
         PawRig.draw(ctx, id, 0, 0, {
           t, idle, turnHead: idle.turn, actionWeight: 1, softEyes: idle.soft
@@ -577,7 +578,7 @@ async function main() {
         }
         return bend
       }
-      for (const id of ['cinder', 'miso', 'maple', 'atlas'])
+      for (const id of Object.keys(PawSkins.cats))
         for (const side of [-1, 1])
           for (const t of [0.48, 0.75, 1, 1.6, 2.1, 2.45]) {
             const bend = rubNeckBend(id, side, t)
@@ -760,8 +761,25 @@ async function main() {
         keyboardImage('en', 'us', ['KeyA']) !== englishBoard &&
         keyboardImage('en', 'us', [], false) !== englishBoard &&
         keyboardImage('en', 'us', []) === englishBoard
+      const pawsCanvas = document.createElement('canvas')
+      pawsCanvas.width = 350
+      pawsCanvas.height = 250
+      const pawsContext = pawsCanvas.getContext('2d', { willReadFrequently: true })
+      pawsContext.setTransform(0.9, 0, 0, 0.9, 159, 239)
+      PawRig.draw(pawsContext, 'sesame-milk', 0, 0, {
+        ...PawRig.handover(2.95, 0).outgoing, t: 2.95
+      })
+      const pawMarkings = [
+        [60, 213, true], [81, 225, true],   // Both front toes.
+        [64, 204, false], [89, 218, false], // Dark fur just above each toe.
+        [202, 208, true], [211, 214, true], // Full far hind foot.
+        [249, 217, true], [260, 225, true]  // Full near hind foot.
+      ].every(([x, y, white]) => {
+        const [red, green, blue, alpha] = pawsContext.getImageData(x, y, 1, 1).data
+        return alpha > 240 && (white ? Math.min(red, green, blue) > 190 : Math.max(red, green, blue) < 80)
+      })
       return {
-        keyboardUpdates, chordPixels, burstReleased, privateBurst,
+        keyboardUpdates, chordPixels, burstReleased, privateBurst, pawMarkings,
         eyesTurnFirst,
         maxEarSeamPixels,
         noseVisible,
@@ -835,6 +853,7 @@ async function main() {
         metrics.switchPreservesInput
     )
     assert.ok(metrics.keyboardUpdates)
+    assert.ok(metrics.pawMarkings, 'Sesame Milk has white front toes and fully white hind feet in profile')
     assert.ok(metrics.chordPixels && metrics.burstReleased && metrics.privateBurst)
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)

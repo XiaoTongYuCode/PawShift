@@ -684,7 +684,7 @@
       ])
         path(
           c,
-          `M${ear.cap} l${3 * k} -9 ${2 * k} 7 ${3 * k} -6 ${-4 * k} 10Z`,
+          `M${p.longhair ? ear.tip : ear.cap} l${3 * k} -9 ${2 * k} 7 ${3 * k} -6 ${-4 * k} 10Z`,
           p.shadow
         )
     }

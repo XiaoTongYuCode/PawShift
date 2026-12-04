@@ -36,6 +36,7 @@
         "chest": {"enum": ["auto", "none", "cardigan", "smallScarf", "largeScarf", "locket", "tie"]},
         "profile": {"enum": ["domestic", "round", "forest", "plush", "flat", "oriental", "athletic", "rex", "bare", "fold", "curl", "short", "bob", "manx"]},
         "longhair": {"type": "boolean"},
+        "pawMarking": {"const": "toesAndHindFeet", "description": "Use the bib color on the front toes and the full hind feet of a tuxedo coat."},
         "accent": {"$ref": "#/$defs/color"},
         "eyeSize": {"$ref": "#/$defs/proportion"},
         "eyeSpacing": {"$ref": "#/$defs/proportion"},

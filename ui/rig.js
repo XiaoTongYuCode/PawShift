@@ -301,6 +301,11 @@
     return patch
   }
 
+  function whiteHindFoot(c, x, y, color) {
+    const cuff = y - 8
+    path(c, `M${x - 24} ${cuff} Q${x} ${cuff + 3} ${x + 24} ${cuff} V${y + 20} H${x - 24}Z`, color)
+  }
+
   function limb(
     c,
     p,
@@ -334,6 +339,7 @@
       r = (width + 1.1 * reaching) * (0.78 + 0.24 * keyPaw)
     let d = `M${sx + nx * width} ${sy + ny * width} Q${mx + nx * shaft} ${my + ny * shaft} ${ex + nx * r} ${ey + ny * r} Q${ex + (dx / len) * tipLength} ${ey + (dy / len) * tipLength} ${ex - nx * r} ${ey - ny * r} Q${mx - nx * shaft * 0.8} ${my - ny * shaft * 0.8} ${sx - nx * width} ${sy - ny * width}Z`
     let elbowEdge, outerArm, palm
+    let toeX = ex, toeY = ey + mix(7, 3, Math.max(reaching, keyPaw))
     const rounded = 1 - (1 - planted) * (1 - reaching) * (1 - keyPaw)
     if (rounded > 0) {
       // At the mouse the wrist narrows and ends in a vertical half-circle.
@@ -451,6 +457,8 @@
       // The lifted palm travels with the shoulder while the toes roll in.
       // At contact the paw still resolves to the absolute key position.
       const wrist = ex + 0.68 * (sx - ex) - k * 8.5
+      toeX = mix(toeX, wrist - k * 6, curl)
+      toeY = mix(toeY, ey + 13, curl)
       const tip = [ex + (dx / len) * tipLength, ey + (dy / len) * tipLength]
       const outerToe = end?.[1] ?? between(e, tip, 2 / 3)
       const innerToe = end?.[2] ?? between(f, tip, 2 / 3)
@@ -619,6 +627,17 @@
       }
       const sock =
         p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
+      if (p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet') {
+        const white = blend(p.bib, p.shadow, shade * 0.12)
+        if (hind) {
+          whiteHindFoot(c, ex, ey, white)
+        } else {
+          const side = yaw < 0 ? -1 : 1
+          ellipse(c, toeX + side * 10 * profile, mix(toeY, ey + 4, profile),
+            mix(width, 8, profile), 6, white)
+        }
+        return
+      }
       if (shade < 1 && p.pattern === 'point') {
         const extension = Math.min(1, Math.max(0, (len - 109) / 72))
         const extended = 1 - (1 - extension) ** 2.25
@@ -648,7 +667,7 @@
         )
         c.globalAlpha *= 1 - shade
         path(c, d, tip)
-      } else if (shade < 1 && p.pattern !== 'solid' && p.pattern !== 'point') {
+      } else if (shade < 1 && p.pattern === 'tuxedo') {
         c.save()
         c.globalAlpha *= 1 - shade
         const f = 0.66,
@@ -788,7 +807,8 @@ function restingContour(source,left,right,amount) {
     const len=Math.max(1,Math.hypot(dx,dy)), u=[dx/len,dy/len], n=[-u[1],u[0]]
     const at=(f,side=0,along=0)=>[hock[0]+dx*f+n[0]*side+u[0]*along,hock[1]+dy*f+n[1]*side+u[1]*along]
     const edge=blend(p.fur,p.pattern==='solid'?'#666064':p.shadow,.61)
-    const cuff=p.pattern==='point'?p.shadow:p.pattern==='tabby'?p.bib:p.fur
+    const whiteFoot = p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet'
+    const cuff=p.pattern==='point'?p.shadow:p.pattern==='tabby'||whiteFoot?p.bib:p.fur
     const footPath=new Path2D()
     footPath.moveTo(...at(0,-10))
     footPath.bezierCurveTo(...at(.22,-13),...at(.64,-6),...at(.82,-9))
@@ -822,6 +842,8 @@ function restingContour(source,left,right,amount) {
       if(p.pattern==='tabby') {
         for(const f of [.26,.48]) path(c,'M'+at(f,-15)+' Q'+at(f+.08)+' '+at(f,15)+' L'+at(f+.07,15)+' Q'+at(f+.14)+' '+at(f+.045,-15)+'Z',blend(p.fur,p.shadow,.56))
         path(c,'M'+at(.73,-15)+' Q'+at(.79,0)+' '+at(.72,15)+' L'+at(1.9,16)+' L'+at(1.9,-16)+'Z',cuff)
+      } else if (whiteFoot) {
+        path(c, `M${at(.08,-18)} Q${at(.14,0)} ${at(.08,18)} L${at(1,18,18)} L${at(1,-18,18)}Z`, cuff)
       }
       path(c,'M'+at(1,-3,7)+' Q'+at(1,-4,4)+' '+at(1,-4,1),null,blend(cuff,p.shadow,.43),.9)
     })
@@ -865,14 +887,16 @@ function restingContour(source,left,right,amount) {
     outline.closePath()
     const shade=blend(p.fur,p.shadow,near?.26:.38)
     const sock=p.pattern==='tabby'||p.pattern==='tuxedo'?p.bib:p.pattern==='point'?p.shadow:p.fur
-    const fill=gradient(c,sx,sy,ex,ey,[[0,p.fur],[.32,p.fur],[.65,blend(p.fur,p.shadow,.10)],[1,sock]])
+    const whiteToes = p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet'
+    const fill=gradient(c,sx,sy,ex,ey,[[0,p.fur],[.32,p.fur],[.65,blend(p.fur,p.shadow,.10)],[1,whiteToes ? p.fur : sock]])
     path(c,outline,fill)
     clipped(c,outline,()=>{
       if(p.pattern==='tabby'){
         const bands=near?[.29,.48,.63]:[.35,.53,.65]
         for(const h of bands)path(c,'M'+pos(h-.09,-31,-2)+' Q'+pos(h+.025,-8,2)+' '+pos(h+.006,7,-1)+' Q'+pos(h-.022,13,-4)+' '+pos(h-.04,16,-5)+' Q'+pos(h+.08,10,-1)+' '+pos(h+.09,-1,1)+' Q'+pos(h+.09,-15,1)+' '+pos(h+.032,-35,0)+'Z',shade)
       }
-      path(c,'M'+pos(.80,-26,0)+' Q'+pos(.78,-5,-1)+' '+pos(.76,3,0)+' Q'+pos(.75,8,-1)+' '+pos(.76,25,-3)+' L'+[ex+35,ey+15]+' L'+[ex-33,ey+15]+'Z',sock)
+      if (whiteToes) ellipse(c, ex, ey + 6, 12, 5, sock)
+      else path(c,'M'+pos(.80,-26,0)+' Q'+pos(.78,-5,-1)+' '+pos(.76,3,0)+' Q'+pos(.75,8,-1)+' '+pos(.76,25,-3)+' L'+[ex+35,ey+15]+' L'+[ex-33,ey+15]+'Z',sock)
       const ink=blend(sock,p.pattern==='solid'?'#887d75':p.shadow,.52)
       path(c,'M'+[ex,ey+6]+'q.8 -3.4 -.6 -5.8 M'+[ex+6.1,ey+5.2]+'q.8 -2.3 -.8 -4.8',null,ink,1.08)
     })
@@ -935,6 +959,7 @@ function restingContour(source,left,right,amount) {
     d.closePath()
     const edge=blend(p.fur,p.pattern==='solid'?'#675e65':p.shadow,.55)
     const sock=p.pattern==='point'?p.shadow:p.pattern==='tabby'||p.pattern==='tuxedo'?p.bib:p.fur
+    const whiteFoot = p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet'
     const thigh=blend(p.fur,p.light,.20)
     const fill=gradient(c,...root,...toe,[[0,thigh],[.36,p.fur],[.75,blend(p.fur,sock,.17)],[1,blend(p.fur,sock,.45)]])
     c.save();c.globalAlpha*=phase(f,0,.14)
@@ -951,7 +976,9 @@ function restingContour(source,left,right,amount) {
         for(const band of [.30,.53]) path(c,'M'+at(band-.075,-16)+' Q'+at(band+.12,-1)+' '+at(band+.045,10)+' Q'+at(band+.02,-1)+' '+at(band-.16,-16)+'Z',blend(p.fur,p.shadow,.59))
         if(raised)path(c,'M'+v(-118,-62)+' Q'+v(-106,-64)+' '+v(-102,-73)+' Q'+v(-102,-60)+' '+v(-118,-57)+'Z',blend(p.fur,p.shadow,.42))
       }
-      if(p.pattern!=='solid') path(c,'M'+at(.78,-20)+' Q'+at(.71,0)+' '+at(.77,20)+' L'+at(1,21,23)+' L'+at(1,-21,23)+'Z',sock)
+      if (whiteFoot) {
+        path(c, `M${at(.08,-25)} Q${at(.13,0)} ${at(.08,25)} L${at(1,25,23)} L${at(1,-25,23)}Z`, sock)
+      } else if(p.pattern!=='solid') path(c,'M'+at(.78,-20)+' Q'+at(.71,0)+' '+at(.77,20)+' L'+at(1,21,23)+' L'+at(1,-21,23)+'Z',sock)
       pawSole(c,p,...toe,Math.atan2(vy,vx)+Math.PI/2,raised?.97:1.15,phase(f,.36,.94))
     })
     c.restore()
@@ -1858,7 +1885,8 @@ function restingContour(source,left,right,amount) {
     }
 
     hindToes('outline')
-    shape(c, d, coat(c, p, top, bottom), edge)
+    // Keep the light anchored to the cat when the torso switches projection.
+    shape(c, d, coat(c, p, neckY - 14, hipY + 27.8), edge)
     if (backArch * side > 0) {
       // Anchor the hairs to the same cubic as the spine as it rolls away.
       const t = 0.56,
@@ -1882,7 +1910,18 @@ function restingContour(source,left,right,amount) {
       c.restore()
     }
     clipped(c, d, () => {
-      if (blendPose && p.pattern !== 'solid' && p.pattern !== 'tabby') {
+      const distinctPaws = p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet'
+      if (blendPose && distinctPaws) {
+        // The near legs are part of the torso in profile.
+        const profileNear = faceDir > 0 ? 0 : 1
+        const [hindX, hindY] = feet[profileNear]
+        const [frontX, frontY] = feet[profileNear + 2]
+        c.save()
+        c.globalAlpha *= phase(blendPose, 0.25, 0.88)
+        whiteHindFoot(c, hindX, hindY, p.bib)
+        ellipse(c, frontX + faceDir * 10, frontY + 4, 8, 6, p.bib)
+        c.restore()
+      } else if (blendPose && p.pattern !== 'solid' && p.pattern !== 'tabby') {
         c.save()
         c.globalAlpha *= blendPose
         const color = p.pattern === 'point' ? pointTone(p, 0.67) : p.bib
@@ -1982,7 +2021,7 @@ function restingContour(source,left,right,amount) {
         if (p.chest) {
           // Warp the drawing from the jaw to the breastbone as the cat turns.
           const at = (offset, depth) => throat(
-            mix(hx, hipX, depth) + k * offset * build,
+            mix(hx, hipX, depth) + offset * build,
             mix(hy + 25, bottom + 6, depth),
             mix(75, 67, depth) + offset * .32,
             mix(-135, -73, depth) + offset * .12
