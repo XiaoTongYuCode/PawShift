@@ -79,7 +79,27 @@ async function main() {
     assert.equal(await studio.locator('#skin-pattern').inputValue(), 'calico')
     assert.equal(await studio.locator('#skin-breed option:checked').textContent(), '中华田园猫')
     assert.equal(await studio.locator('#skin-palette option:checked').textContent(), '黑橘白')
-    await studio.locator('#maker-close').click()
+    // Expanded controls scroll independently of the native title bar and actions.
+    await studio.locator('#maker summary').first().click()
+    await studio.locator('.maker-options').evaluate(el => { el.scrollTop = el.scrollHeight })
+    assert.ok(await studio.evaluate(() => {
+      const dialog = document.querySelector('#maker')
+      const options = dialog.querySelector('.maker-options')
+      return getComputedStyle(document.querySelector('.toolbar')).webkitAppRegion === 'no-drag' &&
+        getComputedStyle(options).scrollbarWidth === 'none' &&
+        dialog.scrollHeight <= dialog.clientHeight &&
+        ['#maker-close', '#save-skin'].every(selector => {
+          const button = dialog.querySelector(selector)
+          const rect = button.getBoundingClientRect()
+          return button.contains(document.elementFromPoint(rect.right - 4, rect.top + rect.height / 2))
+        })
+    }), 'Dialog actions stay clickable while editing the last field')
+    await studio.locator('#maker-close').click({ position: { x: 27, y: 14 } })
+    assert.equal(await studio.locator('#maker').isVisible(), false)
+    await studio.getByRole('button', { name: '制作皮肤', exact: true }).click()
+    assert.equal(await studio.locator('.maker-options').evaluate(el => el.scrollTop), 0)
+    await studio.keyboard.press('Escape')
+    await studio.locator('#maker').waitFor({ state: 'hidden' })
     if (process.platform === 'darwin') {
       const brandLeft = await studio.locator('.toolbar .mark').evaluate(el => el.getBoundingClientRect().left)
       assert.ok(brandLeft >= 75, 'The brand clears the macOS window controls')

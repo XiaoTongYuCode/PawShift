@@ -207,8 +207,8 @@ label.row:has(input[type=checkbox]) { cursor: pointer }
 :scope.reduce-motion *, :scope.reduce-motion *::before { transition-duration: 0s !important; scroll-behavior: auto !important }
 #maker {
   width: min(540px, 91vw);
-  max-height: 92vh;
-  overflow: auto;
+  overflow: clip;
+  -webkit-app-region: no-drag;
   padding: 0;
   box-sizing: border-box;
   color: var(--ink);
@@ -221,7 +221,6 @@ label.row:has(input[type=checkbox]) { cursor: pointer }
   background: #19223550;
 }
 #maker form {
-  padding: 17px 21px;
   margin: 0;
 }
 .maker-top,
@@ -445,14 +444,37 @@ label.row:has(input[type=checkbox]) { cursor: pointer }
 
 #maker {width:min(658px,calc(100vw - 30px));margin:auto;max-height:calc(100dvh - 32px);border:1px solid #1f211f20;border-radius:22px;color:#222320;background:#fbfbf9f5;box-shadow:0 18px 65px #16161632;backdrop-filter:blur(24px);overscroll-behavior:contain}
 #maker::backdrop{background:#23242238;backdrop-filter:blur(5px)}
-#maker form{padding:21px}
+/* The native drag strip behind a modal can intercept clicks on its header. */
+:scope:has(#maker[open]) .toolbar { -webkit-app-region: no-drag }
+#maker form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(100dvh - 34px);
+  padding: 18px 21px;
+}
+#maker .maker-workspace { min-height: 0; grid-template-rows: minmax(0, 1fr) }
+#maker .maker-options {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  margin: -4px;
+  padding: 4px;
+}
+#maker #maker-close::after { content: ""; position: absolute; inset: -8px }
+#maker #save-skin { flex: none }
+@media (max-height: 650px) {
+  #maker form { padding-block: 15px }
+  #maker form .maker-top { padding-bottom: 12px }
+  #maker form .maker-footer { margin-top: 12px; padding-top: 10px }
+}
 #maker .maker-top{position:static;background:none;padding:0 0 16px;margin:0;align-items:center}
 #maker .maker-top h2{font-size:20px;line-height:1.3;letter-spacing:-.035em}
 #maker button{font:inherit;cursor:pointer}
-#maker #maker-close{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#eaeae7;color:#474843;font-size:20px;line-height:1}
+#maker #maker-close{position:relative;flex:none;-webkit-app-region:no-drag;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:#eaeae7;color:#474843;font-size:20px;line-height:1}
 .maker-workspace{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1fr);gap:22px;align-items:stretch}
-.portrait-studio{position:relative;isolation:isolate;display:grid;grid-template-rows:36px minmax(130px,1fr) 36px;align-items:center;justify-items:center;min-height:285px;padding:15px 9px 11px;border:1px solid #d7cebc;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 30% 20%,#fff8e8,transparent 65%),#e9dfcc}
-#skin-preview{display:block;width:100%;max-height:260px;object-fit:contain;min-width:0}
+.portrait-studio{position:relative;isolation:isolate;display:grid;grid-template-rows:36px minmax(0,1fr) 36px;align-items:center;justify-items:center;min-height:0;padding:15px 9px 11px;border:1px solid #d7cebc;border-radius:16px;overflow:hidden;background:radial-gradient(ellipse at 30% 20%,#fff8e8,transparent 65%),#e9dfcc}
+#skin-preview{display:block;width:100%;min-height:0;max-height:min(260px,100%);object-fit:contain;min-width:0}
 .view-options,.edit-options{display:flex;gap:2px;padding:3px;border-radius:10px;background:#e8e8e4}
 #maker .view-options{align-self:start;justify-self:center;background:#fffcf18f}
 #maker :is(.view-options,.edit-options) button{min-height:27px;flex:1;padding:3px 11px;color:#575954;background:transparent;border-radius:7px;border:0;white-space:nowrap;font-size:12px;font-weight:550}
@@ -494,9 +516,13 @@ label.row:has(input[type=checkbox]) { cursor: pointer }
 #maker #save-skin{height:33px;min-height:0;padding:0 13px;border:1px solid #20211e;border-radius:9px;background:#272824;color:white;font-size:13px;font-weight:550}
 #maker #save-skin:disabled{opacity:.45}
 #maker :is(button,input,summary,select):focus-visible{outline:2px solid #545e76;outline-offset:2px}
+@media (max-width:520px), (max-height:400px) {
+ #maker .maker-workspace{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;margin:-4px;padding:4px;grid-template-rows:auto}
+ #maker .maker-options{overflow:visible;min-height:max-content;margin:0;padding:0}
+}
 @media (width <= 520px){
  #maker form{padding:15px}
- .maker-workspace{grid-template-columns:1fr;gap:12px}
+ #maker .maker-workspace{grid-template-columns:minmax(0,1fr);gap:12px}
  .portrait-studio{min-height:0;height:165px;display:flex;justify-content:center;align-items:center}
  #skin-preview{height:155px;width:auto;max-width:60%}
  .portrait-studio .view-options{position:absolute;top:8px;left:8px;max-width:35%;flex-wrap:wrap}

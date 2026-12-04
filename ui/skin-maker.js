@@ -373,6 +373,8 @@
     controls()
     refreshPhoto()
     dialog.showModal()
+    dialog.querySelector('.maker-workspace').scrollTop = 0
+    dialog.querySelector('.maker-options').scrollTop = 0
   }
   function translate() {
     for (const n of dialog.querySelectorAll('[data-zh]'))
