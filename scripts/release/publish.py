@@ -33,17 +33,23 @@ def read(*args, **kw):
     return run(*args, capture=True, **kw)
 
 
-def api(path):
+def retry(operation):
     for attempt in range(3):
         try:
-            return json.loads(read("gh", "api", "repos/" + path))
+            return operation()
         except subprocess.CalledProcessError:
             if attempt == 2:
                 raise
             time.sleep(3 * (attempt + 1))
 
 
+def api(path):
+    return retry(lambda: json.loads(read("gh", "api", "repos/" + path)))
+
+
 def git(*args, cwd=ROOT):
+    if args[0] in ("fetch", "push"):
+        return retry(lambda: read("git", *args, cwd=cwd))
     return read("git", *args, cwd=cwd)
 
 
@@ -280,12 +286,15 @@ def draft(tag, version, notes):
 
 
 def publish(tag, version, files, notes, staged=None):
-    r = draft(tag, version, notes)
-    seen = validate_assets(r["assets"], files, partial=True, staged=staged)
-    pending = [str(f) for f in files if f.name not in seen]
-    if pending:
-        print("Uploading", pending)
-        run("gh", "release", "upload", tag, *pending, "-R", APP)
+    def upload_missing():
+        r = draft(tag, version, notes)
+        seen = validate_assets(r["assets"], files, partial=True, staged=staged)
+        pending = [str(f) for f in files if f.name not in seen]
+        if pending:
+            print("Uploading", pending)
+            run("gh", "release", "upload", tag, *pending, "-R", APP)
+
+    retry(upload_missing)
     validate_assets(release(tag)["assets"], files, staged=staged)
     run("gh", "release", "edit", tag, "-R", APP, "--draft=false", "--latest")
 
@@ -351,8 +360,10 @@ def sync_site(repo, tmp, version, out):
             return True
 
         wait("public download metadata", live, 10)
-        result = read(
-            "node", "scripts/verify-pawshift-downloads.mjs", URL, version, cwd=site
+        result = retry(
+            lambda: read(
+                "node", "scripts/verify-pawshift-downloads.mjs", URL, version, cwd=site
+            )
         )
         print(result)
         (out / "live.txt").write_text(commit + "\n" + result + "\n")
