@@ -30,9 +30,9 @@ PawShift 的灵感来自[这条抖音视频](https://www.douyin.com/video/771046
 
 | 设备 | 安装包 |
 | --- | --- |
-| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-macOS-arm64.dmg) |
-| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-macOS-x64.dmg) |
-| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.33/PawShift-1.0.33-Windows-x64-setup.exe) |
+| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.35/PawShift-1.0.35-macOS-arm64.dmg) |
+| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.35/PawShift-1.0.35-macOS-x64.dmg) |
+| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.0.35/PawShift-1.0.35-Windows-x64-setup.exe) |
 
 Mac 支持 macOS 13 及以上版本。在苹果菜单的「关于本机」里查看芯片类型。打开对应的 DMG，把左侧的 PawShift 拖进右侧「应用程序」，再从「应用程序」启动。升级前请先退出正在运行的 PawShift。
 
