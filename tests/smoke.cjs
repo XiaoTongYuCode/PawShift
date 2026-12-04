@@ -54,9 +54,7 @@ async function main() {
     app.on('window', (w) => w.on('pageerror', (e) => errors.push(String(e))))
     const studio = await windowBy(app, 'settings'),
       pet = await windowBy(app, 'pet')
-    await studio.waitForFunction(
-      () => document.querySelectorAll('.cat').length === 4
-    )
+    await studio.locator('.cat[data-focus="sesame-milk"]').waitFor()
     if (process.platform === 'darwin') {
       const first = await studio.evaluate(() => desk.state())
       assert.equal(first.prefs.sync, false)
@@ -351,6 +349,8 @@ async function main() {
     await studio.getByLabel('鼠标穿透').uncheck()
     await studio.getByRole('button', { name: '移回屏幕角落' }).click()
     await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
+    await studio.getByRole('button', { name: '芝麻奶', exact: true }).click()
+    await pet.waitForFunction(() => pet.conf.cat === 'sesame-milk')
     await studio.getByLabel('桌宠大小').fill('120')
     await pet.waitForFunction(() => pet.conf.scale === 120)
     const data = await app.evaluate(({ BrowserWindow }) =>
@@ -364,7 +364,7 @@ async function main() {
     const resumed = await windowBy(app, 'pet')
     assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
     const s = await resumed.evaluate(() => desk.state())
-    assert.equal(s.prefs.cat, 'miso')
+    assert.equal(s.prefs.cat, 'sesame-milk')
     assert.equal(s.prefs.scale, 120)
     await resumed.getByRole('button', { name: '本次关闭提示' }).waitFor()
     assert.ok(s.skins['skin-test-lynx'].tufts)

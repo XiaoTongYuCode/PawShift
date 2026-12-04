@@ -1,3 +1,5 @@
+const { cats } = require('../ui/skins.js')
+
 const defaults = Object.freeze({
   cat: 'maple',
   language: 'auto',
@@ -22,7 +24,7 @@ const defaults = Object.freeze({
   quietApps: []
 })
 const lists = {
-  cat: ['cinder', 'miso', 'maple', 'atlas'],
+  cat: Object.keys(cats),
   language: ['auto', 'zh', 'en'],
   layout: ['us', 'de'],
   keySound: ['off', 'felt', 'switch', 'ceramic'],

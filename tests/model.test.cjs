@@ -1,6 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict')
 const { place, preferences } = require('../desktop/model.cjs')
+const { cats } = require('../ui/skins.js')
 const { macKeys, windowsCode } = require('../desktop/input.cjs')
 test('old settings migrate and malformed settings use defaults', () => {
   const p = preferences({
@@ -26,6 +27,10 @@ test('secondary displays may have negative coordinates', () => {
     ),
     { x: -1600, y: 0, width: 400, height: 300 }
   )
+})
+test('every built-in companion can be restored from preferences', () => {
+  for (const cat of Object.keys(cats))
+    assert.equal(preferences({ cat }).cat, cat)
 })
 test('physical keyboard identity stays consistent across OSes', () => {
   assert.equal(macKeys[6], windowsCode('Z'))

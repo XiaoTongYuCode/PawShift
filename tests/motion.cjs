@@ -551,8 +551,9 @@ async function main() {
         canvas.height = 160
         const ctx = canvas.getContext('2d')
         const idle = PawRig.actionPose('rub', t, side)
-        // Atlas has pointed cheek tufts above the neck when nearly upright.
-        const top = id === 'atlas' && Math.abs(idle.roll) < 0.15 ? 460 : 504
+        // Near upright, pointed cheek fur sits above the neck sample.
+        const { tufts, longhair } = PawSkins.cats[id]
+        const top = (tufts || longhair) && Math.abs(idle.roll) < 0.15 ? 460 : 504
         ctx.setTransform(2, 0, 0, 2, 200, top)
         PawRig.draw(ctx, id, 0, 0, {
           t, idle, turnHead: idle.turn, actionWeight: 1, softEyes: idle.soft
@@ -577,13 +578,29 @@ async function main() {
         }
         return bend
       }
-      for (const id of ['cinder', 'miso', 'maple', 'atlas'])
+      for (const id of Object.keys(PawSkins.cats))
         for (const side of [-1, 1])
           for (const t of [0.48, 0.75, 1, 1.6, 2.1, 2.45]) {
             const bend = rubNeckBend(id, side, t)
             if (bend > 35) throw Error(`${id} rub ${side} at ${t}s bends ${bend}° at the neck`)
           }
       const neckBends = ['cinder', 'maple'].map(neckBend)
+      const grip = new PawScene(document.createElement('canvas'), {
+        cat: 'sesame-milk',
+        framing: 'desktop'
+      })
+      grip.observer.disconnect()
+      grip.size = { width: 888, height: 756 }
+      grip.started = grip.lastActivity = 0
+      grip.nextBlink = 8
+      for (let at = 0; at <= 1140; at += 10) {
+        if (at >= 350 && at <= 650)
+          grip.input({ type: 'move', x: -2.1, y: -0.3, gx: -0.48, gy: 0.63 }, at)
+        if (at === 700) grip.input({ type: 'button', button: 1, held: true }, at)
+        grip.paint(at)
+      }
+      const shoulder = Array.from(grip.ctx.getImageData(275, 378, 1, 1).data)
+      const mousePaw = Array.from(grip.ctx.getImageData(185, 553, 1, 1).data)
       const busy = new PawScene(el, { cat: 'cinder', sync: true })
       busy.setVisible(false)
       busy.dip = 1
@@ -760,14 +777,33 @@ async function main() {
         keyboardImage('en', 'us', ['KeyA']) !== englishBoard &&
         keyboardImage('en', 'us', [], false) !== englishBoard &&
         keyboardImage('en', 'us', []) === englishBoard
+      const pawsCanvas = document.createElement('canvas')
+      pawsCanvas.width = 350
+      pawsCanvas.height = 250
+      const pawsContext = pawsCanvas.getContext('2d', { willReadFrequently: true })
+      pawsContext.setTransform(0.9, 0, 0, 0.9, 159, 239)
+      PawRig.draw(pawsContext, 'sesame-milk', 0, 0, {
+        ...PawRig.handover(2.95, 0).outgoing, t: 2.95
+      })
+      const pawMarkings = [
+        [60, 213, true], [81, 225, true],   // Both front toes.
+        [64, 204, false], [89, 218, false], // Dark fur just above each toe.
+        [202, 208, true], [211, 214, true], // Full far hind foot.
+        [249, 217, true], [260, 225, true]  // Full near hind foot.
+      ].every(([x, y, white]) => {
+        const [red, green, blue, alpha] = pawsContext.getImageData(x, y, 1, 1).data
+        return alpha > 240 && (white ? Math.min(red, green, blue) > 190 : Math.max(red, green, blue) < 80)
+      })
       return {
-        keyboardUpdates, chordPixels, burstReleased, privateBurst,
+        keyboardUpdates, chordPixels, burstReleased, privateBurst, pawMarkings,
         eyesTurnFirst,
         maxEarSeamPixels,
         noseVisible,
         maxTurnPixels,
         maxSettledPixels,
         neckBends,
+        shoulder,
+        mousePaw,
         busyInput,
         maxCrossingPixels: Math.max(...crossings),
         capsVisual,
@@ -835,6 +871,7 @@ async function main() {
         metrics.switchPreservesInput
     )
     assert.ok(metrics.keyboardUpdates)
+    assert.ok(metrics.pawMarkings, 'Sesame Milk has white front toes and fully white hind feet in profile')
     assert.ok(metrics.chordPixels && metrics.burstReleased && metrics.privateBurst)
     assert.ok(metrics.eyesTurnFirst)
     assert.equal(metrics.maxEarSeamPixels, 0)
@@ -849,6 +886,10 @@ async function main() {
     )
     assert.ok(busy.freePaw && busy.stroked > 0.92 && busy.reopened < 0.02)
     assert.ok(metrics.neckBends.every((degrees) => degrees < 35))
+    assert.ok(metrics.shoulder[0] > 220 && metrics.shoulder[3] === 255,
+      'The chest ruff covers the proximal foreleg during a left click')
+    assert.ok(metrics.mousePaw[0] < 75 && metrics.mousePaw[3] === 255,
+      'The reaching forepaw stays opaque on the mouse')
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)

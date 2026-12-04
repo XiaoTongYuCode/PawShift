@@ -68,6 +68,28 @@
       ear: '#c99c99',
       eye: '#dab978',
       nose: '#a87977'
+    },
+    'sesame-milk': {
+      pattern: 'tuxedo',
+      chest: 'largeScarf',
+      longhair: true,
+      pawMarking: 'toesAndHindFeet',
+      tufts: true,
+      build: 1.045,
+      headRoundness: 1.015,
+      rumpWidth: 1.08,
+      earHeight: 1.02,
+      eyeSize: 1.07,
+      en: 'Sesame Milk',
+      zh: '芝麻奶',
+      breed: ['Black-and-white longhair', '黑白长毛猫'],
+      fur: '#292a30',
+      shadow: '#191a20',
+      light: '#55565d',
+      bib: '#f1efeb',
+      ear: '#777179',
+      eye: '#e5be51',
+      nose: '#353239'
     }
   }
 // An extended coat keeps a base pattern understood by older skin files.
@@ -221,6 +243,7 @@
     if (p.chest !== undefined && (typeof p.chest !== 'string' || !Object.hasOwn(chestStyles,p.chest))) throw Error('chest')
     if (p.profile !== undefined && (typeof p.profile !== 'string' || !Object.hasOwn(shapesByBreed,p.profile))) throw Error('profile')
     if (p.longhair !== undefined && typeof p.longhair !== 'boolean') throw Error('shape')
+    if (p.pawMarking !== undefined && p.pawMarking !== 'toesAndHindFeet') throw Error('marking')
     if (p.accent !== undefined && (typeof p.accent !== 'string' || !/^#[a-f0-9]{6}$/i.test(p.accent))) throw Error('color')
     for (const value of [p.headRoundness, p.rumpWidth]) {
       if (
@@ -264,6 +287,7 @@
       ...(p.accent ? {accent:p.accent} : {}),
       ...(p.profile ? {profile:p.profile} : {}),
       ...(p.longhair !== undefined ? {longhair:p.longhair} : {}),
+      ...(p.pawMarking ? {pawMarking:p.pawMarking} : {}),
       ...(p.backStripe ? { backStripe: p.backStripe } : {}),
       tufts: p.tufts,
       build: p.build,
