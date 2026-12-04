@@ -153,21 +153,23 @@ def windows(tag, commit, exe):
     rid = wait("tag tests and Windows installer", completed)
     print("Verified CI", rid)
     request = uuid4().hex
-    run(
-        "gh",
-        "workflow",
-        "run",
-        "stage-windows.yml",
-        "-R",
-        APP,
-        "--ref",
-        "main",
-        "-f",
-        "tag=" + tag,
-        "-f",
-        "build=" + rid,
-        "-f",
-        "request=" + request,
+    retry(
+        lambda: run(
+            "gh",
+            "workflow",
+            "run",
+            "stage-windows.yml",
+            "-R",
+            APP,
+            "--ref",
+            "main",
+            "-f",
+            "tag=" + tag,
+            "-f",
+            "build=" + rid,
+            "-f",
+            "request=" + request,
+        )
     )
 
     def staged():
@@ -296,7 +298,11 @@ def publish(tag, version, files, notes, staged=None):
 
     retry(upload_missing)
     validate_assets(release(tag)["assets"], files, staged=staged)
-    run("gh", "release", "edit", tag, "-R", APP, "--draft=false", "--latest")
+    retry(
+        lambda: run(
+            "gh", "release", "edit", tag, "-R", APP, "--draft=false", "--latest"
+        )
+    )
 
 
 def sync_site(repo, tmp, version, out):
@@ -306,12 +312,14 @@ def sync_site(repo, tmp, version, out):
         current = json.loads((folder / "release.json").read_text())["version"]
         check(number(current) <= number(version), "Website already has a newer version")
         if current != version:
-            run(
-                "node",
-                "scripts/pawshift-release.mjs",
-                version,
-                "--same-signing-and-requirements",
-                cwd=site,
+            retry(
+                lambda: run(
+                    "node",
+                    "scripts/pawshift-release.mjs",
+                    version,
+                    "--same-signing-and-requirements",
+                    cwd=site,
+                )
             )
             run("node", "--test", "tests/pawshift-release.test.mjs", cwd=site)
         check(

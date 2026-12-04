@@ -66,6 +66,19 @@ class ReleaseTests(unittest.TestCase):
             )
             self.assertEqual(run.call_args_list[0].args[4], str(extra))
 
+    def test_retry_rechecks_which_files_arrived(self):
+        empty = dict(draft=True, assets=[])
+        done = dict(draft=True, assets=[self.asset])
+        with patch.object(p, "release", side_effect=[empty, done, done]), patch.object(
+            p.time, "sleep"
+        ), patch.object(
+            p, "run", side_effect=[p.subprocess.CalledProcessError(1, "gh"), None]
+        ) as run:
+            p.publish("v1.2.3", "1.2.3", [self.file], None)
+            self.assertEqual(
+                [c.args[2] for c in run.call_args_list], ["upload", "edit"]
+            )
+
     def test_bad_remote_digest_keeps_release_private(self):
         bad = dict(draft=True, assets=[dict(self.asset, digest="wrong")])
         with patch.object(
