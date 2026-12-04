@@ -2,6 +2,7 @@
 
 import argparse, concurrent.futures, contextlib, fcntl, hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
 from pathlib import Path
+from uuid import uuid4
 
 APP = "XiaoTongYuCode/PawShift"
 SITE = "XiaoTongYuCode/xiaotongyu.com"
@@ -115,7 +116,7 @@ def prepare(version, tag):
         "Tag version mismatch",
     )
     check(
-        commit == git("rev-parse", "HEAD") or latest == tag,
+        git("merge-base", commit, "HEAD") == commit or latest == tag,
         "Resume from the tagged commit",
     )
     git("push", "origin", "refs/tags/" + tag)
@@ -139,8 +140,40 @@ def windows(tag, commit, exe, tmp):
 
     rid = wait("tag tests and Windows installer", completed)
     print("Verified CI", rid)
+    request = uuid4().hex
+    run(
+        "gh",
+        "workflow",
+        "run",
+        "stage-windows.yml",
+        "-R",
+        APP,
+        "--ref",
+        "main",
+        "-f",
+        "tag=" + tag,
+        "-f",
+        "build=" + rid,
+        "-f",
+        "request=" + request,
+    )
+
+    def staged():
+        runs = api(
+            APP + "/actions/workflows/stage-windows.yml/runs?event=workflow_dispatch"
+        )["workflow_runs"]
+        job = next(
+            (r for r in runs if r["display_title"] == f"Stage {tag} / {request}"), None
+        )
+        if not job or job["status"] != "completed":
+            return
+        check(job["conclusion"] == "success", "Review " + job["html_url"])
+        return job["html_url"]
+
+    print("Windows staged", wait("Windows draft upload", staged))
     dest = tmp / "windows"
-    run("gh", "run", "download", rid, "-R", APP, "-n", "PawShift-win32-x64", "-D", dest)
+    dest.mkdir()
+    run("gh", "release", "download", tag, "-R", APP, "-p", exe.name, "-D", dest)
     src = dest / exe.name
     with src.open("rb") as f:
         b = f.read(4096)
@@ -214,7 +247,7 @@ def validate_assets(assets, files, partial=False):
     return seen
 
 
-def publish(tag, version, files, notes):
+def draft(tag, version, notes):
     r = release(tag)
     if not r:
         args = ["--notes-file", notes] if notes else ["--generate-notes"]
@@ -233,6 +266,11 @@ def publish(tag, version, files, notes):
         )
         r = release(tag)
     check(r and r["draft"], "Expected release draft")
+    return r
+
+
+def publish(tag, version, files, notes):
+    r = draft(tag, version, notes)
     seen = validate_assets(r["assets"], files, partial=True)
     for f in files:
         if f.name not in seen:
@@ -384,6 +422,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="pawshift-release-") as tmpdir:
         tmp = Path(tmpdir)
         if not r or r["draft"]:
+            draft(tag, version, args.notes)
             with checkout(ROOT, tmp / "app", commit) as app:
                 build(app, tmp, out, version, identity, profile, tag, commit, files[0])
             sums.write_text("".join(sha(f) + "  " + f.name + "\n" for f in files))
@@ -402,7 +441,26 @@ def main():
         (out / "github.json").write_text(json.dumps(latest, indent=2) + "\n")
         git("fetch", "origin", "main")
         if not git("branch", "-r", "--contains", commit, "--list", "origin/main"):
-            git("push", "origin", commit + ":refs/heads/main")
+            check(
+                git("merge-base", commit, "HEAD") == commit,
+                "Merge the version commit into main",
+            )
+            check(
+                not git(
+                    "diff",
+                    "--name-only",
+                    commit,
+                    "HEAD",
+                    "--",
+                    "ui",
+                    "desktop",
+                    "native",
+                    "package.json",
+                    "package-lock.json",
+                ),
+                "Push concurrent application changes separately",
+            )
+            git("push", "origin", "HEAD:refs/heads/main")
         sync_site(repo, tmp, version, out)
     print("Verified", latest["html_url"], URL, out)
 
