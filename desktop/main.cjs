@@ -55,6 +55,8 @@ function run() {
     ready = false
   const pending = new Set(),
     extras = Object.create(null)
+  const expelled = new Set()
+  const roster = () => skins.roster({ skins: extras, expelled: [...expelled] })
   let stopWatching = () => {},
     quiet = false
   function watchApps() {
@@ -88,6 +90,7 @@ function run() {
     hidden,
     quiet,
     skins: extras,
+    expelled: [...expelled],
     geometry: placement && viewGeometry(placement)
   })
   function send(win, topic, value) {
@@ -154,7 +157,7 @@ function run() {
     fs.mkdirSync(path.dirname(filename), { recursive: true })
     fs.writeFileSync(
       temp,
-      JSON.stringify({ prefs: config, location, skins: extras })
+      JSON.stringify({ prefs: config, location, skins: extras, expelled: [...expelled] })
     )
     fs.renameSync(temp, filename)
   }
@@ -262,12 +265,7 @@ function run() {
   function setPref(key, incoming) {
     const value = normalize(key, incoming)
     if (value === undefined || config[key] === value) return
-    if (
-      key === 'cat' &&
-      !Object.hasOwn(skins.cats, value) &&
-      !Object.hasOwn(extras, value)
-    )
-      return
+    if (key === 'cat' && !Object.hasOwn(roster(), value)) return
     if (key === 'launchAtLogin')
       app.setLoginItemSettings({ openAtLogin: value })
     if (key === 'privacy') {
@@ -384,7 +382,7 @@ function run() {
   }
   function buildMenu() {
     if (!tray) return
-    const names = Object.entries({ ...skins.cats, ...extras }).map(
+    const names = Object.entries(roster()).map(
       ([id, skin]) => [id, skin[language()]]
     )
     menu = Menu.buildFromTemplate([
@@ -558,6 +556,40 @@ function run() {
       child.stdin.end(Buffer.from(bytes))
     })
   })
+  ipcMain.handle('manage-cat', (event, action, id) => {
+    if (!authorize(event) || event.sender !== panel?.webContents || typeof id !== 'string')
+      return false
+    const previous = config.cat
+    const custom = extras[id]
+    if (action === 'restore') {
+      if (!expelled.delete(id)) return false
+    } else if (action === 'expel') {
+      const available = Object.keys(roster())
+      if (!available.includes(id) || available.length < 2) return false
+      if (custom) delete extras[id]
+      else expelled.add(id)
+      if (previous === id) config.cat = available.find(key => key !== id)
+    } else return false
+    try {
+      flush()
+    } catch {
+      config.cat = previous
+      if (custom) extras[id] = custom
+      else if (action === 'restore') expelled.add(id)
+      else expelled.delete(id)
+      return false
+    }
+    if (previous !== config.cat) {
+      permission?.refreshLanguage()
+      layout()
+    }
+    broadcast()
+    return true
+  })
+  ipcMain.handle('export-skins', (event, ids) => {
+    if (!authorize(event) || event.sender !== panel?.webContents) return false
+    return require('./export-skins.cjs')(dialog, panel, ids, roster(), tr)
+  })
   ipcMain.handle('state', (e) => (authorize(e) ? state() : null))
   ipcMain.handle('set', (e, key, v) => {
     if (authorize(e) && e.sender === panel?.webContents) setPref(key, v)
@@ -627,42 +659,6 @@ function run() {
               'Invalid skin file. Export the current skin for a template.'
             )
           })
-        }
-        break
-      }
-      case 'exportSkin': {
-        const id = config.cat.replace(/^skin-/, ''),
-          picked = await dialog.showSaveDialog(panel, {
-            title: tr('导出皮肤', 'Export skin'),
-            buttonLabel: tr('保存', 'Save'),
-            defaultPath: id + '.pawshift.json',
-            filters: [
-              {
-                name: tr('PawShift 皮肤', 'PawShift skin'),
-                extensions: ['json']
-              }
-            ]
-          })
-        if (!picked.canceled && picked.filePath) {
-          try {
-            await fs.promises.writeFile(
-              picked.filePath,
-              JSON.stringify(
-                {
-                  version: 1,
-                  id,
-                  skin: extras[config.cat] || skins.cats[config.cat]
-                },
-                null,
-                2
-              ) + '\n'
-            )
-          } catch {
-            dialog.showErrorBox(
-              'PawShift',
-              tr('写入皮肤文件失败', 'Could not save the skin file')
-            )
-          }
         }
         break
       }
@@ -743,11 +739,11 @@ function run() {
       permission?.refreshLanguage()
       broadcast()
     })
-    if (
-      !Object.hasOwn(extras, config.cat) &&
-      !Object.hasOwn(skins.cats, config.cat)
-    )
-      config.cat = 'cinder'
+    if (Array.isArray(stored?.expelled))
+      for (const id of stored.expelled)
+        if (typeof id === 'string' && Object.hasOwn(skins.cats, id)) expelled.add(id)
+    if (!Object.keys(roster()).length) expelled.delete('cinder')
+    if (!Object.hasOwn(roster(), config.cat)) config.cat = Object.keys(roster())[0]
     if (
       Number.isFinite(stored?.location?.x) &&
       Number.isFinite(stored?.location?.y)

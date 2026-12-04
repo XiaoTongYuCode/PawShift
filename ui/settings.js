@@ -77,13 +77,15 @@ function drawRoster() {
   const wrap = node('div', { className: 'roster' })
   const heading = $('panel').querySelector('h2')
   const tools = node('span', { className: 'roster-tools' })
-  const count = Object.keys(PawArt.cats).length
+  const entries = Object.entries(PawSkins.roster(state))
+  const count = entries.length
   tools.append(
     node('span', {
       className: 'count',
       textContent: tx(count + ' 只', String(count))
     })
   )
+  tools.append(PawDialogs.gear(() => state))
   const rail = node('div', {className:'roster-rail'})
   rail.dataset.overflow = String(count > 4)
   wrap.id = 'companion-list'
@@ -113,7 +115,7 @@ function drawRoster() {
   const head = node('div', { className: 'roster-head' })
   heading.replaceWith(head)
   head.append(heading, tools)
-  for (const [id, p] of Object.entries(PawArt.cats)) {
+  for (const [id, p] of entries) {
     const selected = id === state.prefs.cat
     const b = node('button', {
       className: 'cat' + (selected ? ' selected' : ''),
@@ -233,6 +235,7 @@ function render(s) {
     s.hidden,
     s.quiet,
     s.skins,
+    s.expelled,
     tab,
     lang
   ])
@@ -310,7 +313,7 @@ function render(s) {
     actions.append(
       action('制作皮肤', 'Create skin', () => PawSkinMaker.open(lang), true),
       action('导入皮肤', 'Import skin', () => desk.act('importSkin')),
-      action('导出皮肤', 'Export skin', () => desk.act('exportSkin'))
+      action('导出皮肤', 'Export skin', () => PawDialogs.exportSkins(state))
     )
     $('panel').append(actions)
     title('换班', 'Shift change')
