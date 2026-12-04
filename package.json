@@ -11,7 +11,8 @@
     "test": "node --test tests/*.test.cjs",
     "package": "node scripts/package.cjs",
     "prestart": "node scripts/native.cjs",
-    "compare": "node scripts/compare.cjs"
+    "compare": "node scripts/compare.cjs",
+    "release": "python3 -u scripts/release/publish.py"
   },
   "dependencies": {
     "uiohook-napi": "1.5.5"

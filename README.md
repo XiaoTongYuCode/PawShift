@@ -99,6 +99,8 @@ GitHub Actions 在 macOS 和 Windows 上启动打包后的应用，检查换班�
 
 安装 Chrome 和 FFmpeg 后，运行 `node scripts/readme-video.cjs` 重新生成键鼠和换班演示的 MP4 与 GIF。运行 `node scripts/preview.cjs` 生成待机与摸头动图。
 
+正式发布使用 `npm run release -- X.Y.Z`，详见[发布指南](docs/release.md)。
+
 ### 精简 macOS 安装包
 
 Apple 芯片版只打包 arm64 运行框架，可同时减少下载和安装占用。构建 Intel 版时，将下面命令中的 `arm64` 换成 `x64`。脚本使用 LZMA 压缩磁盘映像，并保留 App 原有的签名和架构。
