@@ -1,5 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron')
 contextBridge.exposeInMainWorld('desk', {
+  manageCat: (action, id) => ipcRenderer.invoke('manage-cat', action, id),
+  exportSkins: (ids) => ipcRenderer.invoke('export-skins', ids),
   createSkin: (skin) => ipcRenderer.invoke('create-skin', skin),
   locateEyes: (image) => ipcRenderer.invoke('photo-landmarks', image),
   hit: (value) => ipcRenderer.send('pet-hit', value),

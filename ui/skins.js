@@ -302,7 +302,16 @@
     for (const k of fields) skin[k] = p[k]
     return { version: 1, id: obj.id, skin }
   }
-  const api = { cats, validate, coats, palettes, breeds, shapesByBreed, chestStyles }
+  // The renderer also keeps old portraits for handover animations.
+  // Only saved custom skins belong in the selectable roster.
+  const builtins = Object.keys(cats)
+  function roster({ skins = {}, expelled = [] }) {
+    return Object.fromEntries([
+      ...builtins.filter(id => !expelled.includes(id)).map(id => [id, cats[id]]),
+      ...Object.entries(skins)
+    ])
+  }
+  const api = { roster, cats, validate, coats, palettes, breeds, shapesByBreed, chestStyles }
   if (typeof module !== 'undefined' && module.exports) module.exports = api
   else globalThis.PawSkins = api
 })()

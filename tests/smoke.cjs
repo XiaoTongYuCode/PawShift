@@ -203,12 +203,28 @@ async function main() {
     const exported = path.join(profile, 'skin.json')
     await app.evaluate(({ dialog }, f) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: f })
-      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [f] })
+      dialog.showOpenDialog = async (_, opts) => ({
+        canceled: false,
+        filePaths: [opts.properties.includes('openDirectory') ? f + '.batch' : f]
+      })
     }, exported)
-    // The button handler returns the IPC promise after the file is fully written.
+    fs.mkdirSync(exported + '.batch')
+    const openExport = studio.getByRole('button', { name: '导出皮肤' })
+    await openExport.click()
+    const picker = studio.locator('#exporter')
+    const active = await picker.locator('[aria-pressed=true]').getAttribute('data-id')
+    const extra = active === 'sesame-milk' ? 'cinder' : 'sesame-milk'
+    await picker.locator('input').fill(extra === 'cinder' ? '黑猫' : '芝麻奶')
+    await picker.locator(`[data-id="${extra}"]`).click()
+    await picker.locator('.save').evaluate(b => b.onclick())
+    assert.equal(fs.readdirSync(exported + '.batch').length, 2)
+    const sesame = path.join(exported + '.batch', 'sesame-milk.pawshift.json')
+    assert.equal(JSON.parse(fs.readFileSync(sesame, 'utf8')).skin.zh, '芝麻奶')
+    await picker.waitFor({ state: 'detached' })
     await studio.getByRole('button', { name: '导出皮肤' }).evaluate((button) =>
       button.onclick()
     )
+    await picker.locator('.save').evaluate(b => b.onclick())
     const custom = JSON.parse(fs.readFileSync(exported, 'utf8'))
     custom.id = 'test-lynx'
     custom.skin.zh = '雪爪'
@@ -226,6 +242,33 @@ async function main() {
         PawArt.cats['skin-test-lynx'].headRoundness === 1.12 &&
         PawArt.cats['skin-test-lynx'].rumpWidth === 0.91
     )
+    const manager = studio.locator('#manager')
+    await studio.locator('.manage-gear').click()
+    {
+      const field = manager.locator('input')
+      await field.focus()
+      assert.equal(await field.evaluate(input =>
+        getComputedStyle(input).outlineStyle === 'none' &&
+        getComputedStyle(input).borderTopWidth === '0px' &&
+        getComputedStyle(input.parentElement).boxShadow !== 'none'
+      ), true)
+    }
+    const lynx = manager.locator('[data-id=skin-test-lynx]')
+    await lynx.click()
+    assert.equal(await manager.locator('.summary strong').innerText(), '驱逐 「雪爪」嘛？')
+    assert.match(await manager.innerText(), /此猫咪移除后将无法找回/)
+    await manager.locator('.cancel').click()
+    await lynx.click()
+    await manager.locator('.danger').click()
+    await manager.locator('.manage-tabs').waitFor()
+    await pet.waitForFunction(() => pet.conf.cat !== 'skin-test-lynx')
+    assert.equal((await studio.evaluate(() => desk.state())).skins['skin-test-lynx'], undefined)
+    await manager.locator('.dismiss').click()
+    await openExport.click()
+    assert.equal(await picker.locator('[data-id=skin-test-lynx]').count(), 0)
+    await picker.locator('.dismiss').click()
+    await studio.getByRole('button', { name: '导入皮肤' }).click()
+    await pet.waitForFunction(() => pet.conf.cat === 'skin-test-lynx')
     await studio.getByRole('button', { name: '黄菠菜', exact: true }).click()
     await studio.getByRole('button', { name: '白米酥', exact: true }).click()
     const checked = await pet.evaluate(() => {
@@ -359,11 +402,30 @@ async function main() {
         .getBounds()
     )
     assert.equal(data.width, 677)
+    await studio.locator('.manage-gear').click()
+    const atlas = manager.locator('[data-id=atlas]')
+    await atlas.click()
+    await manager.locator('.danger').click()
+    await manager.getByText('被逐出 1').click()
+    assert.doesNotMatch(await atlas.innerText(), /内置/)
+    await atlas.click()
+    await manager.getByText('被逐出 0').waitFor()
+    await manager.locator('.manage-tabs button').first().click()
+    await atlas.click()
+    await manager.locator('.danger').click()
+    await manager.getByText('被逐出 1').waitFor()
+    await manager.locator('.dismiss').click()
+    await openExport.click()
+    await picker.locator('input').focus()
+    assert.equal(await picker.locator('input').evaluate(i => getComputedStyle(i).outlineStyle), 'none')
+    assert.equal(await picker.locator('[data-id=atlas]').count(), 0)
+    await picker.locator('.dismiss').click()
     await app.close()
     app = await launch()
     const resumed = await windowBy(app, 'pet')
     assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
     const s = await resumed.evaluate(() => desk.state())
+    assert.deepEqual(s.expelled, ['atlas'])
     assert.equal(s.prefs.cat, 'sesame-milk')
     assert.equal(s.prefs.scale, 120)
     await resumed.getByRole('button', { name: '本次关闭提示' }).waitFor()

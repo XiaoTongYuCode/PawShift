@@ -1,0 +1,377 @@
+.skin-dialog {
+  --ink: #212221;
+  --sub: #656966;
+  --paper: #fcfcfa;
+  --soft: #f1f1ed;
+  --line: #2428221b;
+  --blue: #205ace;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  width: min(390px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  inset: 0;
+  padding: 0;
+  overflow: clip;
+  box-shadow:
+    0 18px 60px #161b2429,
+    0 2px 7px #1517230c;
+  font:
+    14px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Segoe UI',
+    sans-serif;
+  -webkit-app-region: no-drag;
+  color-scheme: light;
+}
+.skin-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: appear 0.18s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.skin-dialog::backdrop {
+  background: #20263138;
+  backdrop-filter: blur(6px);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.985);
+  }
+}
+.skin-dialog * {
+  box-sizing: border-box;
+}
+.skin-dialog [hidden] {
+  display: none !important;
+}
+.skin-dialog header,
+.skin-dialog footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex: none;
+  padding: 18px 23px;
+  position: relative;
+}
+.skin-dialog h2 {
+  font:
+    600 19px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.025em;
+}
+.skin-dialog button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.13s ease-out;
+}
+.skin-dialog button:active {
+  transform: scale(0.97);
+}
+.skin-dialog :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.skin-dialog svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex: none;
+}
+.skin-dialog .dismiss {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--soft);
+  margin-right: -1px;
+}
+.skin-dialog .dismiss:after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.skin-dialog footer {
+  margin: 0 23px;
+  padding: 14px 0 17px;
+  border-top: 1px solid var(--line);
+}
+.skin-dialog .note {
+  font-size: 12px;
+  color: var(--sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skin-dialog .save {
+  gap: 7px;
+  font-weight: 600;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 10px;
+  height: 36px;
+  padding: 0 18px;
+  flex: none;
+}
+.skin-dialog .save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.skin-dialog strong,
+.skin-dialog small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.skin-dialog strong {
+  font-size: 14px;
+  font-weight: 560;
+}
+.skin-dialog small {
+  font-size: 12px;
+  color: var(--sub);
+}
+.skin-dialog canvas {
+  display: block;
+  object-fit: contain;
+}
+.skin-dialog .find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--soft);
+  padding: 0 11px;
+  border-radius: 10px;
+  color: var(--sub);
+  margin: 0 23px 10px;
+  min-height: 37px;
+}
+.skin-dialog .find:focus-within {
+  box-shadow: 0 0 0 2px var(--blue);
+}
+.skin-dialog input {
+  outline: 0;
+  background: none;
+  border: 0;
+  font: inherit;
+  color: var(--ink);
+  min-width: 0;
+  flex: 1;
+}
+.skin-dialog .results {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin: 0 19px 10px;
+  min-height: 0;
+  height: 288px;
+}
+.skin-dialog .entry {
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  width: 100%;
+  padding: 7px 12px 7px 8px;
+  border-radius: 11px;
+}
+.skin-dialog .entry canvas {
+  width: 42px;
+  height: 42px;
+  background: var(--soft);
+  border-radius: 50%;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.skin-dialog .copy {
+  min-width: 0;
+  flex: 1;
+}
+.skin-dialog .entry svg {
+  visibility: hidden;
+  color: var(--ink);
+  stroke-width: 2.1;
+}
+.skin-dialog .entry[aria-pressed='true'] {
+  background: var(--selected);
+}
+.skin-dialog .entry[aria-pressed='true'] svg {
+  visibility: visible;
+}
+.skin-dialog .empty {
+  text-align: center;
+  color: var(--sub);
+}
+@media (hover: hover) {
+  .skin-dialog button:not([aria-pressed='true']):hover {
+    filter: brightness(0.95);
+    background-color: var(--soft);
+  }
+  .skin-dialog .save:not(:disabled):hover {
+    background: var(--ink);
+    opacity: 0.9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skin-dialog[open] {
+    animation: none;
+  }
+  .skin-dialog button {
+    transition: none;
+  }
+}
+.skin-dialog h2:focus {
+  outline: none;
+}
+.skin-dialog {
+  --selected: #edeeee;
+}
+.skin-dialog .all {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--sub);
+  min-height: 34px;
+}
+.skin-dialog .note {
+  font-variant-numeric: tabular-nums;
+}
+.skin-dialog .results::-webkit-scrollbar {
+  width: 9px;
+}
+.skin-dialog .results::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 21%, transparent) padding-box;
+}
+.skin-dialog .results::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .skin-dialog .results {
+    scrollbar-width: thin;
+    scrollbar-color: var(--sub) transparent;
+  }
+}
+body:has(.skin-dialog[open]) .toolbar {
+  -webkit-app-region: no-drag;
+}
+@media (max-height: 440px) {
+  .skin-dialog header,
+  .skin-dialog footer {
+    padding-block: 8px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  .skin-dialog {
+    --ink: #f6f6f4;
+    --sub: #bfc1bc;
+    --paper: #262726;
+    --soft: #333433;
+    --line: #fff2;
+    --blue: #8db4ff;
+    --selected: #424444;
+    color-scheme: dark;
+  }
+}
+.skin-dialog .find input:focus {
+  outline: none;
+  border: 0;
+  box-shadow: none;
+}
+.manage-gear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+.manage-gear:hover {
+  background: #8882;
+}
+.manage-gear svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.skin-dialog .manage-tabs {
+  display: flex;
+  flex: none;
+  margin: 0 23px 13px;
+  background: var(--soft);
+  padding: 3px;
+  border-radius: 12px;
+}
+.skin-dialog .manage-tabs button {
+  flex: 1;
+  height: 31px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.skin-dialog .manage-tabs button[aria-pressed='true'] {
+  background: var(--paper);
+  border-radius: 9px;
+  color: var(--ink);
+  box-shadow: 0 1px 4px #0001;
+}
+.skin-dialog .minus {
+  width: 24px;
+  text-align: center;
+  font-size: 18px;
+}
+.skin-dialog .restore,
+.skin-dialog .cancel {
+  font-size: 12px;
+  color: var(--sub);
+  padding: 8px;
+}
+.skin-dialog .save.danger,
+.skin-dialog .save.danger:not(:disabled):hover {
+  background: #ab3833;
+  color: white;
+}
+.skin-dialog .entry:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.skin-dialog .summary {
+  margin: 0 24px 22px;
+  line-height: 1.75;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.skin-dialog .summary strong {
+  font-size: 18px;
+  white-space: normal;
+}
+.skin-dialog > .empty {
+  margin: 24px;
+}
