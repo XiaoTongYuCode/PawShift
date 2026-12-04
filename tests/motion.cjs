@@ -585,6 +585,22 @@ async function main() {
             if (bend > 35) throw Error(`${id} rub ${side} at ${t}s bends ${bend}° at the neck`)
           }
       const neckBends = ['cinder', 'maple'].map(neckBend)
+      const grip = new PawScene(document.createElement('canvas'), {
+        cat: 'sesame-milk',
+        framing: 'desktop'
+      })
+      grip.observer.disconnect()
+      grip.size = { width: 888, height: 756 }
+      grip.started = grip.lastActivity = 0
+      grip.nextBlink = 8
+      for (let at = 0; at <= 1140; at += 10) {
+        if (at >= 350 && at <= 650)
+          grip.input({ type: 'move', x: -2.1, y: -0.3, gx: -0.48, gy: 0.63 }, at)
+        if (at === 700) grip.input({ type: 'button', button: 1, held: true }, at)
+        grip.paint(at)
+      }
+      const shoulder = Array.from(grip.ctx.getImageData(275, 378, 1, 1).data)
+      const mousePaw = Array.from(grip.ctx.getImageData(185, 553, 1, 1).data)
       const busy = new PawScene(el, { cat: 'cinder', sync: true })
       busy.setVisible(false)
       busy.dip = 1
@@ -786,6 +802,8 @@ async function main() {
         maxTurnPixels,
         maxSettledPixels,
         neckBends,
+        shoulder,
+        mousePaw,
         busyInput,
         maxCrossingPixels: Math.max(...crossings),
         capsVisual,
@@ -868,6 +886,10 @@ async function main() {
     )
     assert.ok(busy.freePaw && busy.stroked > 0.92 && busy.reopened < 0.02)
     assert.ok(metrics.neckBends.every((degrees) => degrees < 35))
+    assert.ok(metrics.shoulder[0] > 220 && metrics.shoulder[3] === 255,
+      'The chest ruff covers the proximal foreleg during a left click')
+    assert.ok(metrics.mousePaw[0] < 75 && metrics.mousePaw[3] === 255,
+      'The reaching forepaw stays opaque on the mouse')
     assert.ok(metrics.maxCrossingPixels < 90)
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)

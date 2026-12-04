@@ -323,7 +323,8 @@
     yaw = 0,
     hind = false,
     keyPaw = 0,
-    padVisible = true
+    padVisible = true,
+    coverShoulder = false
   ) {
     if (p.marking === 'van' || p.marking === 'harlequin') p = {...p,fur:p.bib,light:p.bib}
     const [sx, sy] = start,
@@ -558,12 +559,15 @@
     )
     const transparent = (color) =>
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
+    const cover = coverShoulder ? phase(reaching, 0.08, 0.9) : 0
+    const shoulderAlpha = Math.max(reaching, phase(stand, 0.73, 0.97)) * (1 - cover)
     const shoulderTone = skin
       .replace('rgb(', 'rgba(')
-      .replace(')', ',' + Math.max(reaching, phase(stand, 0.73, 0.97)) + ')')
+      .replace(')', ',' + shoulderAlpha + ')')
     const fill = gradient(c, sx, sy, ex, ey, [
       [0, shoulderTone],
-      [0.15, skin],
+      [0.17 * cover, shoulderTone],
+      [0.15 + 0.07 * cover, skin],
       [
         1,
         p.pattern === 'solid'
@@ -1357,7 +1361,7 @@ function restingContour(source,left,right,amount) {
           : Number(yaw > 0)
     const farIndex = rightDepth > 0.5 ? 1 : 0,
       nearIndex = 1 - farIndex
-    function leg(i, depth) {
+    function leg(i, depth, inFront = false) {
       const washFore=i>=2 ? idle.photoFore : 0
       if(washFore){
         const footprint=washingFore(c,p,shoulders[i],feet[i],i===2)
@@ -1412,7 +1416,8 @@ function restingContour(source,left,right,amount) {
         yaw,
         i < 2,
         i < 2 ? 0 : keyPaws * (1 - stand) * (i === 2 ? 1 - armReach : 1),
-        q.unfold === undefined
+        q.unfold === undefined,
+        inFront && i === 2 && p.chest === 'largeScarf'
       )
       if(washFore)c.restore()
       return contour
@@ -2290,13 +2295,14 @@ function restingContour(source,left,right,amount) {
       }
     } else {
       c.globalAlpha *= (q.fold ? phase(q.fold, 0, 0.44) : seatedLegs)
+      // The reaching shoulder was already painted behind the chest.
       if (side < 0.7) {
         c.save()
         c.globalAlpha *= 1 - ease((side - 0.4) / 0.3)
-        leg(2 + farIndex, false)
+        leg(2 + farIndex, false, true)
         c.restore()
       }
-      if(!idle.photoFore)leg(2 + nearIndex, false)
+      if(!idle.photoFore)leg(2 + nearIndex, false, true)
     }
     c.restore()
     c.save()
