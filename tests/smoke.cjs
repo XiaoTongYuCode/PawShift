@@ -55,6 +55,9 @@ async function main() {
     const studio = await windowBy(app, 'settings'),
       pet = await windowBy(app, 'pet')
     await studio.locator('.cat[data-focus="sesame-milk"]').waitFor()
+    await studio.waitForFunction(
+      () => document.querySelectorAll('.cat').length === 9
+    )
     if (process.platform === 'darwin') {
       const first = await studio.evaluate(() => desk.state())
       assert.equal(first.prefs.sync, false)
@@ -270,6 +273,11 @@ async function main() {
     await studio.getByRole('button', { name: '导入皮肤' }).click()
     await pet.waitForFunction(() => pet.conf.cat === 'skin-test-lynx')
     await studio.getByRole('button', { name: '黄菠菜', exact: true }).click()
+    await studio.getByRole('button', { name: '山姆', exact: true }).click()
+    await studio.getByLabel('随 AI 工具自动换班').check()
+    assert.equal((await studio.evaluate(() => desk.state())).prefs.autoShift, true)
+    await studio.getByLabel('随 AI 工具自动换班').uncheck()
+    assert.equal((await studio.evaluate(() => desk.state())).prefs.autoShift, false)
     await studio.getByRole('button', { name: '白米酥', exact: true }).click()
     const checked = await pet.evaluate(() => {
       const canvas = document.createElement('canvas')

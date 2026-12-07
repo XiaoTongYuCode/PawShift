@@ -126,8 +126,10 @@ function drawRoster() {
     b.setAttribute('aria-pressed', String(selected))
     const portrait = node('canvas', { width: 100, height: 100 }),
       c = portrait.getContext('2d')
-    c.translate(50, 56)
-    c.scale(0.62, 0.62)
+    const portraitScale =
+      p.hairStyle === 'highCurls' ? 0.56 : p.hairStyle ? 0.59 : 0.62
+    c.translate(50, p.hairStyle === 'highCurls' ? 59 : 56)
+    c.scale(portraitScale, portraitScale)
     PawArt.head(c, id)
     b.append(portrait, node('span', { textContent: p[lang] }))
     wrap.append(b)
@@ -317,6 +319,11 @@ function render(s) {
     )
     $('panel').append(actions)
     title('换班', 'Shift change')
+    row('随 AI 工具自动换班', 'Auto-switch for AI apps', 'autoShift')
+    note(
+      '使用 Codex、Claude / Claude Code、Grok Bot 或 Antigravity 时自动切换对应猫咪，离开后自动回到普通猫咪。',
+      'Switches to Sam for Codex, Dario for Claude / Claude Code, Elon for Grok Bot, and Demis for Antigravity, then returns to your normal cat when you leave.'
+    )
     row('减少动态效果', 'Reduce motion', 'reducedMotion')
     row('播放换班动画', 'Animate the handover', 'exchange')
     row('换班叫声', 'Handover chirp', 'exchangeSound')

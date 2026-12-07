@@ -18,6 +18,12 @@ test('skin files contain bounded appearance data', () => {
     { headRoundness: '1.0' },
     { backStripe: 'transparent' },
     { pawMarking: 'unknown' },
+    { hairStyle: 'mohawk' },
+    { charm: 'unknown' },
+    { glasses: 'monocle' },
+    { eyeStyle: 'laser' },
+    { eyelid: 'yes' },
+    { faceFur: 'white' },
     { eye: 'url(https://example.com)' },
     { pattern: 'script' },
     { breed: [] }
@@ -34,4 +40,17 @@ test('version 1 skins retain neutral proportions when the new fields are omitted
   const { headRoundness, rumpWidth, ...legacy } = cats.miso
   const { skin } = validate({ version: 1, id: 'legacy', skin: legacy })
   assert.deepEqual(skin, { ...legacy, headRoundness: 1, rumpWidth: 1 })
+})
+
+test('built-in AI leader cat skins preserve caricature and logo metadata', () => {
+  for (const [id, charm] of [
+    ['sam', 'openai'],
+    ['dario', 'claude'],
+    ['elon', 'grok'],
+    ['demis', 'gemini']
+  ]) {
+    assert.equal(cats[id].charm, charm)
+    const { skin } = validate({ version: 1, id, skin: cats[id] })
+    assert.deepEqual(skin, cats[id])
+  }
 })

@@ -277,6 +277,10 @@
       curve(4,.63,8,.60,10,.56)
       curve(11,.46,5,.35,5,.25)
       curve(8,.22,14,.20,15,.08)
+    } else if (style === 'tuxV') {
+      move(-41, -.03)
+      curve(-28, .20, -11, .42, 0, .59)
+      curve(11, .42, 28, .20, 41, -.03)
     } else if (style === 'cardigan') {
       move(-43,-.04)
       curve(-43,.13,-31,.21,-24,.34)
@@ -551,11 +555,12 @@
         d += ' Q' + projected[i] + ' ' + projected[i + 1]
       d += 'Z'
     }
-    const solidReach = p.pattern === 'solid' ? reaching : 0
+    const isPersona = Boolean(p.collarColor || p.hairStyle || p.faceShape)
+    const solidReach = p.pattern === 'solid' && !isPersona ? reaching : 0
     const skin = blend(
       p.fur,
       p.shadow,
-      shade * 0.3 * (p.pattern === 'solid' ? stand : 1)
+      shade * 0.3 * (p.pattern === 'solid' && !isPersona ? stand : 1)
     )
     const transparent = (color) =>
       color.replace('rgb(', 'rgba(').replace(')', ',0)')
@@ -570,11 +575,13 @@
       [0.15 + 0.07 * cover, skin],
       [
         1,
-        p.pattern === 'solid'
-          ? blend(p.fur, p.shadow, stand * mix(0.35, 1, shade))
-          : p.pattern === 'point'
-            ? pointTone(p, shade * (1 - 0.2 * stand))
-            : skin
+        isPersona
+          ? blend(p.fur, p.shadow, shade * 0.34)
+          : p.pattern === 'solid'
+            ? blend(p.fur, p.shadow, stand * mix(0.35, 1, shade))
+            : p.pattern === 'point'
+              ? pointTone(p, shade * (1 - 0.2 * stand))
+              : skin
       ]
     ])
     path(
@@ -589,24 +596,35 @@
         : fill
     )
     const contour = d.slice(0, -1),
-      edge =
-        p.pattern === 'solid'
+      edge = isPersona
+        ? p.pattern === 'tuxedo'
+          ? '#171917'
+          : '#3d332d'
+        : p.pattern === 'solid'
           ? blend(p.fur, '#eeeae2', (0.93 - stand * 0.62) * (1 - solidReach))
           : blend(p.fur, p.shadow, 0.42)
     path(
       c,
       contour,
       null,
-      gradient(c, sx, sy, ex, ey, [
-        [0, transparent(edge)],
-        [0.22 + reaching * 0.32, transparent(edge)],
-        [
-          p.pattern === 'solid' ? 0.88 - stand * 0.36 : 0.52 + reaching * 0.28,
-          edge
-        ],
-        [1, edge]
-      ]),
-      p.pattern === 'solid' ? 1.25 + (1 - stand) * 0.65 : 1.25
+      isPersona
+        ? gradient(c, sx, sy, ex, ey, [
+            [0, 'rgba(61,51,45,0)'],
+            [0.16, edge],
+            [1, edge]
+          ])
+        : gradient(c, sx, sy, ex, ey, [
+            [0, transparent(edge)],
+            [0.22 + reaching * 0.32, transparent(edge)],
+            [
+              p.pattern === 'solid'
+                ? 0.88 - stand * 0.36
+                : 0.52 + reaching * 0.28,
+              edge
+            ],
+            [1, edge]
+          ]),
+      isPersona ? 2.05 : p.pattern === 'solid' ? 1.25 + (1 - stand) * 0.65 : 1.25
     )
     if (elbowEdge) {
       // A narrow highlight separates the dark forearm from the chest
@@ -629,8 +647,13 @@
         tabbyFoot(c, p, sx, sy, ex, ey, curl, direction, stand, shade)
         return
       }
-      const sock =
-        p.pattern === 'point' ? p.shadow : p.pattern === 'solid' ? p.fur : p.bib
+      const sock = p.socks
+        ? p.socks
+        : p.pattern === 'point'
+          ? p.shadow
+          : p.pattern === 'solid'
+            ? p.fur
+            : p.bib
       if (p.pattern === 'tuxedo' && p.pawMarking === 'toesAndHindFeet') {
         const white = blend(p.bib, p.shadow, shade * 0.12)
         if (hind) {
@@ -642,7 +665,19 @@
         }
         return
       }
-      if (shade < 1 && p.pattern === 'point') {
+      if (p.socks) {
+        c.save()
+        const f = p.charm === 'grok' ? mix(0.84, 0.78, stand) : mix(0.74, 0.72, stand),
+          cx = mix(sx, ex, f),
+          cy = mix(sy, ey, f)
+        const sockFill = shade ? blend(p.socks, p.shadow, 0.28 * shade) : p.socks
+        path(
+          c,
+          `M${cx + nx * 31} ${cy + ny * 31} Q${cx} ${cy - 4.5} ${cx - nx * 31} ${cy - ny * 31} L${ex - nx * 35 + dx * 0.45} ${ey - ny * 35 + dy * 0.45} L${ex + nx * 35 + dx * 0.45} ${ey + ny * 35 + dy * 0.45}Z`,
+          sockFill
+        )
+        c.restore()
+      } else if (shade < 1 && p.pattern === 'point') {
         const extension = Math.min(1, Math.max(0, (len - 109) / 72))
         const extended = 1 - (1 - extension) ** 2.25
         const straight = (1 - stand) * (1 - curl)
@@ -691,29 +726,58 @@
         path(c,`M${cx+nx*35} ${cy+ny*35} Q${cx} ${cy+3} ${cx-nx*35} ${cy-ny*35} L${ex-nx*40+dx*.5} ${ey-ny*40+dy*.5} L${ex+nx*40+dx*.5} ${ey+ny*40+dy*.5}Z`,p.bib)
         c.restore()
       }
-      if (p.pattern !== 'point' || p.marking==='mitted' || p.marking==='maskV')
+      if (p.pattern !== 'point' || p.marking==='mitted' || p.marking==='maskV' || p.socks)
         ellipse(
           c,
           ex,
           ey + 2,
           width * 1.3,
           10,
-          p.marking==='mitted' || p.marking==='maskV' ? blend(p.bib,p.shadow,shade*.24) : shade ? blend(sock, p.shadow, 0.35 * shade) : solidReach ? skin : sock
+          p.socks
+            ? blend(p.socks, p.shadow, shade * 0.28)
+            : p.marking==='mitted' || p.marking==='maskV'
+              ? blend(p.bib,p.shadow,shade*.24)
+              : shade
+                ? blend(sock, p.shadow, 0.35 * shade)
+                : solidReach
+                  ? skin
+                  : sock
         )
+      if (isPersona && shade < 0.7 && stand < 0.35) {
+        // Confident rounded 3-toe paw notches matching v10's warm storybook linework.
+        c.save()
+        c.globalAlpha *= (1 - stand / 0.35) * (1 - Math.max(0, (shade - 0.4) / 0.3))
+        const toeInk = blend(p.socks || p.fur, '#2a221d', 0.72)
+        path(
+          c,
+          `M${ex - 5.2} ${ey + 1.5} l0 7.5 M${ex + 5.2} ${ey + 1.5} l0 7.5`,
+          null,
+          toeInk,
+          1.55
+        )
+        c.restore()
+      }
     })
     if (padVisible && stand > 0.55 && profile < 1) {
       c.save()
       c.globalAlpha *= ease((stand - 0.55) / 0.45) * (1 - profile)
-      const foot =
-        p.pattern === 'point' ? p.shadow : p.pattern === 'tabby' ? p.bib : skin
+      const foot = p.socks
+        ? p.socks
+        : p.pattern === 'point'
+          ? p.shadow
+          : p.pattern === 'tabby'
+            ? p.bib
+            : skin
       const pad = shade
-        ? p.pattern === 'point'
-          ? blend(p.shadow, p.fur, 0.16 * shade)
-          : blend(
-              p.pattern === 'tabby' ? p.bib : p.fur,
-              p.shadow,
-              (p.pattern === 'tabby' ? 0.16 : 0.2) * shade
-            )
+        ? p.socks
+          ? blend(p.socks, p.shadow, 0.26 * shade)
+          : p.pattern === 'point'
+            ? blend(p.shadow, p.fur, 0.16 * shade)
+            : blend(
+                p.pattern === 'tabby' ? p.bib : p.fur,
+                p.shadow,
+                (p.pattern === 'tabby' ? 0.16 : 0.2) * shade
+              )
         : foot
       PawArt.round(
         c,
@@ -987,6 +1051,152 @@ function restingContour(source,left,right,amount) {
     })
     c.restore()
   }
+
+  function drawCollarAndCharm(c, p, headX, headY, bodyNeckX, bodyNeckY, headYaw, stand, arch, tilt, bodyPath = null) {
+    if (!p.collarColor && !p.charm) return
+    const s = Math.abs(headYaw)
+    const dir = headYaw < 0 ? -1 : 1
+    const side = Math.min(1, Math.max(0, (s - 0.35) / 0.65))
+    const profileWalk = stand * side
+    const chinOffset =
+      p.faceShape === 'slim' ? 67 : p.faceShape === 'square' ? 75.5 : 61
+    const frontX = headX + dir * mix(8, 5, side) * s
+    const frontY = headY + chinOffset - 7 * stand + 3 * arch
+    // In walking/arching side profile, anchor strictly to the true head-to-neck throat junction (never floating on the foreleg!).
+    const walkX = mix(headX, bodyNeckX, 0.42) - dir * 14
+    const walkY = headY + 34 - arch * 3
+    const collarX = mix(frontX, walkX, profileWalk)
+    const collarY = mix(frontY, walkY, profileWalk)
+    const frontHalfW = p.faceShape === 'slim' ? 35 : p.faceShape === 'square' ? 43 : 40
+    const halfW = mix(mix(frontHalfW, 22, side), 18, profileWalk)
+    const bandDrop = mix(p.faceShape === 'square' ? 11.5 : 10, 5.5, Math.max(side, profileWalk))
+    const rot = tilt * 0.45 + dir * 0.14 * side - dir * 0.68 * profileWalk
+    if (p.collarColor) {
+      // Curved collar band hugging cleanly beneath the cat's chin & wrapping the neck.
+      // Clip inside the seated torso silhouette so collar ends never protrude past a slim neck.
+      c.save()
+      if (bodyPath && stand < 0.5) c.clip(bodyPath)
+      c.translate(collarX, collarY)
+      c.rotate(rot)
+      const col = `M${-halfW} ${-4} Q0 ${bandDrop} ${halfW} ${-4}`
+      const outerW = p.faceShape === 'square' ? 10.2 : 9.0
+      const innerW = p.faceShape === 'square' ? 7.2 : 6.2
+      path(c, col, null, '#3a332e', outerW)
+      path(c, col, null, p.collarColor, innerW)
+      c.save()
+      c.globalAlpha *= 0.24
+      path(
+        c,
+        `M${-halfW * 0.8} ${-2.4} Q0 ${bandDrop - 2.4} ${halfW * 0.8} ${-2.4}`,
+        null,
+        '#ffffff',
+        1.3
+      )
+      c.restore()
+      c.restore()
+    }
+    c.save()
+    c.translate(collarX, collarY)
+    c.rotate(rot)
+    if (p.charm) {
+      // Actual product logo pendant hanging cleanly at the top center of the chest (or throat in profile).
+      const px = dir * mix(11 * side, 12, profileWalk)
+      const py = bandDrop + mix(11.6, 8.8, profileWalk)
+      const r = mix(10.8, 9.2, profileWalk)
+      const scaleX = mix(1, 0.72, side)
+      c.save()
+      c.translate(px, py)
+      c.rotate(dir * 0.68 * profileWalk)
+      c.scale(scaleX, 1)
+      ellipse(c, 0, -r - 0.8, 2.3, 2.6, null, '#413b37', 1.3)
+      if (p.charm === 'openai') {
+        // OpenAI blossom (6 interlocking geometric loops) on crisp white badge
+        ellipse(c, 0, 0, r, r, '#ffffff', '#413b37', 1.3)
+        c.save()
+        c.strokeStyle = '#1f2328'
+        c.lineWidth = 1.7
+        c.lineCap = 'round'
+        c.lineJoin = 'round'
+        for (let i = 0; i < 6; i++) {
+          c.save()
+          c.rotate((i * Math.PI) / 3)
+          c.beginPath()
+          c.moveTo(0, -2.2)
+          c.lineTo(0, -6.3)
+          c.arc(2.55, -5.0, 2.75, -Math.PI * 0.86, Math.PI * 0.24)
+          c.lineTo(2.1, -1.2)
+          c.stroke()
+          c.restore()
+        }
+        c.restore()
+      } else if (p.charm === 'claude') {
+        // Anthropic / Claude iconic 12-ray starburst on warm terracotta badge
+        ellipse(c, 0, 0, r, r, '#d97757', '#413b37', 1.3)
+        c.save()
+        const fg = p.charmColor || '#fff7ee'
+        c.strokeStyle = fg
+        c.lineCap = 'round'
+        const rays = [
+          [-90, 7.2, 1.55],
+          [-62, 6.2, 1.3],
+          [-30, 7.1, 1.5],
+          [-4, 5.8, 1.25],
+          [24, 7.3, 1.55],
+          [55, 6.1, 1.3],
+          [88, 7.2, 1.55],
+          [118, 6.0, 1.3],
+          [148, 7.1, 1.5],
+          [176, 5.9, 1.25],
+          [-154, 7.2, 1.5],
+          [-123, 6.1, 1.3]
+        ]
+        for (const [deg, len, lw] of rays) {
+          const rad = (deg * Math.PI) / 180
+          c.lineWidth = lw
+          c.beginPath()
+          c.moveTo(Math.cos(rad) * 1.1, Math.sin(rad) * 1.1)
+          c.lineTo(Math.cos(rad) * len, Math.sin(rad) * len)
+          c.stroke()
+        }
+        ellipse(c, 0, 0, 1.8, 1.8, fg)
+        c.restore()
+      } else if (p.charm === 'grok') {
+        // xAI / Grok iconic dynamic broken orbital crescent ring + bold extending diagonal slash
+        ellipse(c, 0, 0, r, r, '#15171a', '#413b37', 1.3)
+        c.save()
+        const fg = p.charmColor || '#f7f8fa'
+        c.strokeStyle = fg
+        c.lineCap = 'round'
+        // Open black-hole crescent ring (distinct break at upper-right so it never reads as ∅)
+        c.lineWidth = 2.0
+        c.beginPath()
+        c.arc(0, 0.5, 5.1, 0.25, Math.PI * 1.42)
+        c.stroke()
+        // Swooping diagonal slash piercing out cleanly past upper-right & lower-left
+        c.lineWidth = 2.2
+        c.beginPath()
+        c.moveTo(-6.9, 6.8)
+        c.quadraticCurveTo(0.2, -0.5, 7.3, -6.9)
+        c.stroke()
+        c.restore()
+      } else if (p.charm === 'gemini') {
+        // Google Gemini iconic 4-point concave diamond spark in glowing blue gradient
+        ellipse(c, 0, 0, r, r, '#192640', '#413b37', 1.25)
+        const g = gradient(c, -6, -6, 6, 6, [
+          [0, '#a8c7fa'],
+          [0.48, '#4285f4'],
+          [1, '#79a9ff']
+        ])
+        path(
+          c,
+          'M0 -8.2 C0.9 -2.7 2.7 -0.9 8.2 0 C2.7 0.9 0.9 2.7 0 8.2 C-0.9 2.7 -2.7 0.9 -8.2 0 C-2.7 -0.9 -0.9 -2.7 0 -8.2Z',
+          g
+        )
+      }
+      c.restore()
+    }
+    c.restore()
+  }
   function draw(c, id, x, ground, q = {}) {
     const idle = q.idle || seatedPose
     const p = cats[id],
@@ -1111,14 +1321,27 @@ function restingContour(source,left,right,amount) {
     }
     const tail = `M${tx} ${ty} C${t1x} ${t1y} ${t2x} ${t2y} ${endX} ${endY}`
     const tailWidth = p.longhair ? 27 : p.tufts ? 23 : 18
-    path(c, tail, null, blend(p.fur, p.shadow, 0.58), tailWidth+2)
+    const tailFill =
+      p.socks && p.pattern === 'solid'
+        ? p.charm === 'openai'
+          ? gradient(c, tx, ty, endX, endY, [
+              [0, p.fur],
+              [0.42, p.fur],
+              [0.62, p.socks],
+              [1, p.socks]
+            ])
+          : p.socks
+        : p.pattern === 'point'
+          ? p.shadow
+          : p.fur
     path(
       c,
       tail,
       null,
-      p.pattern === 'point' ? p.shadow : p.fur,
-      tailWidth
+      p.collarColor || p.socks ? '#413b37' : blend(p.fur, p.shadow, 0.58),
+      tailWidth + 2
     )
+    path(c, tail, null, tailFill, tailWidth)
     if (p.pattern === 'tabby') {
       c.save()
       // Split the tail's own Bézier at each marking. The tip and rings
@@ -1796,16 +2019,17 @@ function restingContour(source,left,right,amount) {
       // landmarks from the temple towards the chin on the matching side.
       const mirrored = cheeks.slice().reverse()
       cheekRims = toBody.a < 0 ? [cheeks, mirrored] : [mirrored, cheeks]
+      const rubPos = p.faceShape === 'square' ? 1.22 : 1.7
       joinNeck(
         sides[0],
         cheekRims[0],
-        mix(mix(1.28, 2.15, reach), 1.7, rub),
+        mix(mix(1.28, 2.15, reach), rubPos, rub),
         mix(0.57, 0.84, reach),
         neckWeight,
         mouseArm,
         phase(reach * armReach, 0.08, 0.9)
       )
-      joinNeck(sides[1], cheekRims[1], mix(1.28, 1.7, rub), 0.57, neckWeight)
+      joinNeck(sides[1], cheekRims[1], mix(1.28, rubPos, rub), 0.57, neckWeight)
     }
     const seat = [hipX,-5]
     if (idle.sideSit) {
@@ -1831,11 +2055,14 @@ function restingContour(source,left,right,amount) {
     }
     const d = outlinePath(sides)
     let chestMarking
-    const edge = blend(
-      p.fur,
-      p.pattern === 'solid' ? '#938b85' : p.shadow,
-      p.pattern === 'solid' ? blendPose * 0.29 : 0.61
-    )
+    const isPersona = Boolean(p.collarColor || p.hairStyle || p.faceShape)
+    const edge = isPersona
+      ? '#413b37'
+      : blend(
+          p.fur,
+          p.pattern === 'solid' ? '#938b85' : p.shadow,
+          p.pattern === 'solid' ? blendPose * 0.29 : 0.61
+        )
     const seatedLegs = 1 - ease((legStand - 0.15) / 0.75)
     let seatedToes = seatedLegs
     if (q.unfold !== undefined) seatedToes = 1 - phase(q.unfold, .02, .24)
@@ -1865,21 +2092,25 @@ function restingContour(source,left,right,amount) {
             : q.fold > 0
               ? 0.47 * (1 - q.fold)
               : 0
-        const sock =
-          p.pattern === 'solid'
+        const sock = p.socks
+          ? p.socks
+          : p.pattern === 'solid'
             ? p.fur
             : p.pattern === 'tabby' && toeShade
               ? blend(p.bib, p.fur, toeShade)
               : p.bib
-        const fill = p.marking==='mitted' || p.marking==='maskV' ? p.bib :
-          p.pattern === 'point'
-            ? gradient(c, 0, -8.1, 0, 7.3, [
-                [0, p.fur],
-                [0.36, pointTone(p, 0.48)],
-                [0.72, pointTone(p, 0.81)],
-                [1, p.shadow]
-              ])
-            : sock
+        const fill = p.socks
+          ? p.socks
+          : p.marking==='mitted' || p.marking==='maskV'
+            ? p.bib
+            : p.pattern === 'point'
+              ? gradient(c, 0, -8.1, 0, 7.3, [
+                  [0, p.fur],
+                  [0.36, pointTone(p, 0.48)],
+                  [0.72, pointTone(p, 0.81)],
+                  [1, p.shadow]
+                ])
+              : sock
         const toe = marking
           ? 'M-2 -11.5 C5.4 -11.5 12.8 -5.4 13.2 0.4 C13.4 7.1 7.3 11.1 0.2 11.1 C-7.7 11.1 -12.6 7.4 -12.6 0.3 C-12.6 -6.3 -8.8 -11.5 -2 -11.5Z'
           : 'M-2 -10.2 C4.6 -10.2 10.1 -6.2 10.1 0.4 C10.1 6.4 6.8 11.2 -0.3 11.2 C-7.6 11.2 -12.6 7.2 -12.6 0.3 C-12.6 -6.1 -8.7 -10.2 -2 -10.2Z'
@@ -1891,7 +2122,8 @@ function restingContour(source,left,right,amount) {
 
     hindToes('outline')
     // Keep the light anchored to the cat when the torso switches projection.
-    shape(c, d, coat(c, p, neckY - 14, hipY + 27.8), edge)
+    if (isPersona) path(c, d, coat(c, p, neckY - 14, hipY + 27.8), edge, 2.05)
+    else shape(c, d, coat(c, p, neckY - 14, hipY + 27.8), edge)
     if (backArch * side > 0) {
       // Anchor the hairs to the same cubic as the spine as it rolls away.
       const t = 0.56,
@@ -1926,7 +2158,7 @@ function restingContour(source,left,right,amount) {
         whiteHindFoot(c, hindX, hindY, p.bib)
         ellipse(c, frontX + faceDir * 10, frontY + 4, 8, 6, p.bib)
         c.restore()
-      } else if (blendPose && p.pattern !== 'solid' && p.pattern !== 'tabby') {
+      } else if (blendPose && p.pattern !== 'solid' && p.pattern !== 'tabby' && !p.socks) {
         c.save()
         c.globalAlpha *= blendPose
         const color = p.pattern === 'point' ? pointTone(p, 0.67) : p.bib
@@ -2234,6 +2466,21 @@ function restingContour(source,left,right,amount) {
           c.restore()
         }
       }
+      if (p.socks && blendPose > 0) {
+        // Crisp socks on near-side walking legs (shared with torso silhouette) so all 4 legs match!
+        c.save()
+        c.globalAlpha *= phase(blendPose, 0.2, 0.85)
+        const profileNear = faceDir > 0 ? 0 : 1
+        for (const i of [profileNear, 2 + profileNear]) {
+          const [fx, fy] = feet[i]
+          path(
+            c,
+            `M${fx - 30} ${fy - 22} Q${fx} ${fy - 26} ${fx + 30} ${fy - 22} L${fx + 32} ${fy + 22} L${fx - 32} ${fy + 22}Z`,
+            p.socks
+          )
+        }
+        c.restore()
+      }
     })
     if (p.pattern === 'tabby' && blendPose > 0) {
       c.save()
@@ -2308,6 +2555,13 @@ function restingContour(source,left,right,amount) {
     c.save()
     c.transform(headPose.a, 0, 0, headPose.d, headPose.e, headPose.f)
     const look = q.eyeTarget || q.look || [0, 0]
+    // Draw the collar & product-logo charm right beneath the chin (behind the chin outline so it NEVER chops off Sam's V-chin!).
+    if (p.collarColor || p.charm) {
+      c.save()
+      c.setTransform(bodyTransform)
+      drawCollarAndCharm(c, p, headX, headY, neckX, neckY, headYaw, stand, arch, tilt, d)
+      c.restore()
+    }
     head(
       c,
       id,

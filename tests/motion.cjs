@@ -551,9 +551,13 @@ async function main() {
         canvas.height = 160
         const ctx = canvas.getContext('2d')
         const idle = PawRig.actionPose('rub', t, side)
-        // Near upright, pointed cheek fur sits above the neck sample.
-        const { tufts, longhair } = PawSkins.cats[id]
-        const top = (tufts || longhair) && Math.abs(idle.roll) < 0.15 ? 460 : 504
+        // Near upright, pointed cheek fur, wide curls, or low whiskers sit above the neck sample.
+        const { tufts, longhair, hairStyle, faceShape } = PawSkins.cats[id]
+        const top =
+          (tufts || longhair || hairStyle === 'highCurls' || faceShape === 'square') &&
+          Math.abs(idle.roll) < 0.15
+            ? 460
+            : 504
         ctx.setTransform(2, 0, 0, 2, 200, top)
         PawRig.draw(ctx, id, 0, 0, {
           t, idle, turnHead: idle.turn, actionWeight: 1, softEyes: idle.soft
@@ -794,7 +798,50 @@ async function main() {
         const [red, green, blue, alpha] = pawsContext.getImageData(x, y, 1, 1).data
         return alpha > 240 && (white ? Math.min(red, green, blue) > 190 : Math.max(red, green, blue) < 80)
       })
+      const aiIds = ['sam', 'dario', 'elon', 'demis']
+      const aiCrossings = []
+      for (const id of aiIds) {
+        for (const reach of [0, 0.2, 1])
+          aiCrossings.push(
+            changedPixels(posture(id, -0.0001, reach), posture(id, 0.0001, reach))
+          )
+      }
+      const aiScene = new PawScene(el, {
+        cat: 'sam',
+        sync: true,
+        framing: 'desktop',
+        exchange: false
+      })
+      aiScene.setVisible(false)
+      aiScene.started = 0
+      const aiHeads = new Set()
+      for (const id of aiIds) {
+        aiScene.configure({ cat: id }, 500)
+        aiScene.paint(600)
+        aiHeads.add(el.toDataURL())
+      }
+      aiScene.configure({ cat: 'sam', exchange: false }, 1000)
+      aiScene.configure({ exchange: true }, 1000)
+      aiScene.change('dario', 1100)
+      aiScene.change('elon', 1300)
+      aiScene.change('demis', 1500)
+      aiScene.paint(4200)
+      const aiHandoverActive =
+        aiScene.shift?.from === 'sam' &&
+        aiScene.shift?.to === 'dario' &&
+        aiScene.queued === 'demis'
+      aiScene.paint(12000)
+      aiScene.paint(24000)
+      const aiHandoverDone = aiScene.cat === 'demis' && !aiScene.shift
+      aiScene.observer.disconnect()
+      const aiCats = {
+        maxCrossingPixels: Math.max(...aiCrossings),
+        distinctCount: aiHeads.size,
+        aiHandoverActive,
+        aiHandoverDone
+      }
       return {
+        aiCats,
         keyboardUpdates, chordPixels, burstReleased, privateBurst, pawMarkings,
         eyesTurnFirst,
         maxEarSeamPixels,
@@ -891,6 +938,12 @@ async function main() {
     assert.ok(metrics.mousePaw[0] < 75 && metrics.mousePaw[3] === 255,
       'The reaching forepaw stays opaque on the mouse')
     assert.ok(metrics.maxCrossingPixels < 90)
+    assert.ok(
+      metrics.aiCats.maxCrossingPixels < 90 &&
+        metrics.aiCats.distinctCount === 4 &&
+        metrics.aiCats.aiHandoverActive &&
+        metrics.aiCats.aiHandoverDone
+    )
     assert.ok(metrics.maxTurnPixels < 65)
     assert.ok(metrics.maxSettledPixels < 20)
     assert.ok(metrics.independentBlink && metrics.scriptedEyes)
