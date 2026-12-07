@@ -220,6 +220,26 @@ static napi_value resize_glass(napi_env e, napi_callback_info info) {
     glass.frame = NSMakeRect(x - size / 2.0, centerY - size / 2.0, size, size);
     return boolean(e, true);
 }
+static napi_value frontmost_app(napi_env e, napi_callback_info info) {
+    @autoreleasepool {
+        napi_value out, v;
+        napi_create_object(e, &out);
+        NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
+        if (!front) return out;
+        const char *bid = front.bundleIdentifier ? front.bundleIdentifier.UTF8String : "";
+        const char *name = front.localizedName ? front.localizedName.UTF8String : "";
+        const char *path = front.bundleURL ? front.bundleURL.path.UTF8String : "";
+        napi_create_string_utf8(e, bid, NAPI_AUTO_LENGTH, &v);
+        napi_set_named_property(e, out, "bundleId", v);
+        napi_create_string_utf8(e, name, NAPI_AUTO_LENGTH, &v);
+        napi_set_named_property(e, out, "name", v);
+        napi_create_string_utf8(e, path, NAPI_AUTO_LENGTH, &v);
+        napi_set_named_property(e, out, "path", v);
+        napi_create_int32(e, (int32_t)front.processIdentifier, &v);
+        napi_set_named_property(e, out, "pid", v);
+        return out;
+    }
+}
 static napi_value init(napi_env e,napi_value exports) {
     napi_property_descriptor props[]={
         {"takeMotion",0,take_motion,0,0,0,napi_default,0},
@@ -227,6 +247,7 @@ static napi_value init(napi_env e,napi_value exports) {
         {"start",0,start,0,0,0,napi_default,0},{"stop",0,stop,0,0,0,napi_default,0},
         {"resizeGlass",0,resize_glass,0,0,0,napi_default,0},
         {"settingsWindow",0,settings_window,0,0,0,napi_default,0},
+        {"frontmostApp",0,frontmost_app,0,0,0,napi_default,0},
         {"fullscreenApp",0,fullscreen_app,0,0,0,napi_default,0},{"caps",0,caps_state,0,0,0,napi_default,0}};
     napi_define_properties(e,exports,sizeof(props)/sizeof(*props),props); return exports;
 }

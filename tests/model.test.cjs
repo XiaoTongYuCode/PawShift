@@ -18,6 +18,11 @@ test('old settings migrate and malformed settings use defaults', () => {
   assert.equal(p.layout, 'us')
   assert.equal(p.paused, true)
   assert.equal(p.extra, undefined)
+  for (const id of ['sam', 'dario', 'elon', 'demis'])
+    assert.equal(preferences({ cat: id }).cat, id)
+  assert.equal(preferences({}).autoShift, false)
+  assert.equal(preferences({ autoShift: true }).autoShift, true)
+  assert.equal(preferences({ autoShift: 'yes' }).autoShift, false)
 })
 test('secondary displays may have negative coordinates', () => {
   assert.deepEqual(
@@ -53,8 +58,12 @@ test('the seated artwork and resize corner can reach every work-area edge', () =
   const { petFrame, positionPet } = require('../desktop/model.cjs')
   const area = { x: -1440, y: -90, width: 1440, height: 875 }
   for (const scale of [40, 80, 100, 140]) {
-    for (const tufts of [false, true]) {
-      const frame = petFrame(scale, { tufts })
+    for (const skin of [
+      { tufts: false },
+      { tufts: true },
+      { hairStyle: 'highCurls' }
+    ]) {
+      const frame = petFrame(scale, skin)
       for (const dx of [-1e4, 1e4]) {
         for (const dy of [-1e4, 1e4]) {
           const { ink, scene, window } = positionPet(

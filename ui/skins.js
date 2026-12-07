@@ -90,6 +90,128 @@
       ear: '#777179',
       eye: '#e5be51',
       nose: '#353239'
+    },
+    sam: {
+      pattern: 'solid',
+      tufts: false,
+      build: 0.94,
+      headRoundness: 0.9,
+      rumpWidth: 0.96,
+      en: 'Sam',
+      zh: '山姆',
+      breed: ['OpenAI Cat', '山姆猫'],
+      fur: '#f4e1d4',
+      shadow: '#9a8478',
+      light: '#fbf0e8',
+      bib: '#faeee5',
+      ear: '#e5b2a8',
+      eye: '#8eb6cf',
+      nose: '#d69288',
+      faceShape: 'slim',
+      hairStyle: 'quiff',
+      hairColor: '#8f755c',
+      eyeStyle: 'wide',
+      eyelid: true,
+      browStyle: 'calm',
+      browColor: '#7d644d',
+      mouthStyle: 'earnest',
+      socks: '#9a9590',
+      collarColor: '#98938e',
+      charm: 'openai',
+      charmColor: '#ffffff'
+    },
+    dario: {
+      pattern: 'solid',
+      tufts: false,
+      build: 0.99,
+      headRoundness: 1.0,
+      rumpWidth: 1.0,
+      en: 'Dario',
+      zh: '达里奥',
+      breed: ['Anthropic Cat', '达里奥猫'],
+      earHeight: 1.09,
+      fur: '#e4c294',
+      shadow: '#8f6948',
+      light: '#f0d5ae',
+      bib: '#f5e3c6',
+      ear: '#db9f8f',
+      eye: '#7c8f99',
+      nose: '#c68272',
+      faceShape: 'highDome',
+      hairStyle: 'highCurls',
+      hairColor: '#3a281e',
+      glasses: 'thinRound',
+      glassesColor: '#3a302b',
+      eyeStyle: 'solemn',
+      underEye: true,
+      browStyle: 'grim',
+      browColor: '#3a281e',
+      mouthStyle: 'grim',
+      collarColor: '#cf6f4d',
+      charm: 'claude',
+      charmColor: '#fff5e9'
+    },
+    elon: {
+      pattern: 'tuxedo',
+      tufts: false,
+      build: 1.03,
+      headRoundness: 1.0,
+      eyeSpacing: 1.14,
+      earHeight: 1.14,
+      rumpWidth: 1.02,
+      en: 'Elon',
+      zh: '马斯克',
+      breed: ['xAI Cat', '马斯克猫'],
+      fur: '#393c36',
+      faceFur: '#dfdcd3',
+      shadow: '#1e201d',
+      light: '#4b4e47',
+      bib: '#dfdcd3',
+      ear: '#cab0ac',
+      eye: '#7c7e79',
+      nose: '#d69ba0',
+      chest: 'tuxV',
+      faceShape: 'square',
+      hairStyle: 'undercut',
+      hairColor: '#3a3029',
+      eyeStyle: 'squint',
+      underEye: true,
+      browStyle: 'flat',
+      browColor: '#3a3029',
+      mouthStyle: 'smirk',
+      socks: '#d9d5cc',
+      collarColor: '#232524',
+      charm: 'grok',
+      charmColor: '#f5f6f7'
+    },
+    demis: {
+      pattern: 'solid',
+      tufts: false,
+      build: 1.0,
+      headRoundness: 1.08,
+      rumpWidth: 1.02,
+      en: 'Demis',
+      zh: '戴密斯',
+      breed: ['DeepMind Cat', '戴密斯猫'],
+      fur: '#deb986',
+      shadow: '#886d4c',
+      light: '#edd0a4',
+      bib: '#f4e3c5',
+      ear: '#d69d8c',
+      eye: '#563925',
+      nose: '#b67a64',
+      faceShape: 'broadDome',
+      hairStyle: 'croppedM',
+      hairColor: '#312621',
+      templeGrey: '#8f8b85',
+      eyeStyle: 'almond',
+      browStyle: 'soft',
+      browColor: '#312621',
+      mouthStyle: 'smile',
+      socks: '#26344f',
+      collarColor: '#24314a',
+      charm: 'gemini',
+      charmColor: '#4285f4'
     }
   }
 // An extended coat keeps a base pattern understood by older skin files.
@@ -140,7 +262,7 @@
     auto: ['随花纹','Match coat'], none: ['全毛','Unmarked chest'],
     cardigan: ['开衫','Open cardigan'], smallScarf: ['小围巾','Small ruff'],
     largeScarf: ['大围巾','Large ruff'], locket: ['月牙斑','Crescent locket'],
-    tie: ['领带','Necktie']
+    tie: ['领带','Necktie'], tuxV: ['燕尾V领','Tuxedo V']
   }
   const shapesByBreed = {
     domestic: {}, round: {headRoundness:1.145,earHeight:.87,eyeSize:1.06,build:1.11,rumpWidth:1.1},
@@ -245,6 +367,34 @@
     if (p.longhair !== undefined && typeof p.longhair !== 'boolean') throw Error('shape')
     if (p.pawMarking !== undefined && p.pawMarking !== 'toesAndHindFeet') throw Error('marking')
     if (p.accent !== undefined && (typeof p.accent !== 'string' || !/^#[a-f0-9]{6}$/i.test(p.accent))) throw Error('color')
+    for (const key of [
+      'faceFur',
+      'hairColor',
+      'templeGrey',
+      'glassesColor',
+      'browColor',
+      'socks',
+      'collarColor',
+      'charmColor'
+    ]) {
+      if (p[key] !== undefined && (typeof p[key] !== 'string' || !/^#[a-f0-9]{6}$/i.test(p[key])))
+        throw Error('color')
+    }
+    const enums = {
+      faceShape: ['slim', 'highDome', 'square', 'broadDome'],
+      hairStyle: ['quiff', 'highCurls', 'undercut', 'croppedM'],
+      glasses: ['thinRound'],
+      eyeStyle: ['wide', 'solemn', 'squint', 'almond'],
+      browStyle: ['calm', 'grim', 'flat', 'soft'],
+      mouthStyle: ['earnest', 'grim', 'smirk', 'smile'],
+      charm: ['openai', 'claude', 'grok', 'gemini']
+    }
+    for (const [key, allowed] of Object.entries(enums)) {
+      if (p[key] !== undefined && !allowed.includes(p[key])) throw Error('face')
+    }
+    for (const key of ['eyelid', 'underEye']) {
+      if (p[key] !== undefined && typeof p[key] !== 'boolean') throw Error('face')
+    }
     for (const value of [p.headRoundness, p.rumpWidth]) {
       if (
         value !== undefined &&
@@ -289,6 +439,23 @@
       ...(p.longhair !== undefined ? {longhair:p.longhair} : {}),
       ...(p.pawMarking ? {pawMarking:p.pawMarking} : {}),
       ...(p.backStripe ? { backStripe: p.backStripe } : {}),
+      ...(p.faceFur ? { faceFur: p.faceFur } : {}),
+      ...(p.faceShape ? { faceShape: p.faceShape } : {}),
+      ...(p.hairStyle ? { hairStyle: p.hairStyle } : {}),
+      ...(p.hairColor ? { hairColor: p.hairColor } : {}),
+      ...(p.templeGrey ? { templeGrey: p.templeGrey } : {}),
+      ...(p.glasses ? { glasses: p.glasses } : {}),
+      ...(p.glassesColor ? { glassesColor: p.glassesColor } : {}),
+      ...(p.eyeStyle ? { eyeStyle: p.eyeStyle } : {}),
+      ...(p.eyelid !== undefined ? { eyelid: p.eyelid } : {}),
+      ...(p.underEye !== undefined ? { underEye: p.underEye } : {}),
+      ...(p.browStyle ? { browStyle: p.browStyle } : {}),
+      ...(p.browColor ? { browColor: p.browColor } : {}),
+      ...(p.mouthStyle ? { mouthStyle: p.mouthStyle } : {}),
+      ...(p.socks ? { socks: p.socks } : {}),
+      ...(p.collarColor ? { collarColor: p.collarColor } : {}),
+      ...(p.charm ? { charm: p.charm } : {}),
+      ...(p.charmColor ? { charmColor: p.charmColor } : {}),
       tufts: p.tufts,
       build: p.build,
       headRoundness: p.headRoundness ?? 1,

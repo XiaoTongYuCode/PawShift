@@ -21,6 +21,7 @@ const {
   systemLanguage
 } = require('./model.cjs')
 const { createInput } = require('./input.cjs')
+const autoshift = require('./autoshift.cjs')
 const skins = require('../ui/skins.js')
 const base = path.join(__dirname, '..')
 app.setName('PawShift')
@@ -58,6 +59,9 @@ function run() {
   const expelled = new Set()
   const roster = () => skins.roster({ skins: extras, expelled: [...expelled] })
   let stopWatching = () => {},
+    stopAutoShift = () => {},
+    normalCat = 'maple',
+    autoShiftPending = false,
     quiet = false
   function watchApps() {
     stopWatching()
@@ -71,6 +75,41 @@ function run() {
       }
     )
     visibility()
+  }
+  function watchAutoShift() {
+    stopAutoShift()
+    stopAutoShift = () => {}
+    if (!config.autoShift) return
+    stopAutoShift = autoshift.watch({
+      onMatch: (target) => {
+        if (closing || !ready || !config.autoShift) return
+        if (target) {
+          if (!Object.hasOwn(roster(), target)) return
+          if (!autoshift.AI_CEO_SET.has(config.cat)) normalCat = config.cat
+          if (config.cat === target) return
+          autoShiftPending = true
+          try {
+            setPref('cat', target)
+          } finally {
+            autoShiftPending = false
+          }
+        } else if (autoshift.AI_CEO_SET.has(config.cat)) {
+          const activeRoster = roster()
+          const back = Object.hasOwn(activeRoster, normalCat)
+            ? normalCat
+            : Object.keys(activeRoster).find(
+                (id) => !autoshift.AI_CEO_SET.has(id)
+              ) || Object.keys(activeRoster)[0]
+          if (!back || config.cat === back) return
+          autoShiftPending = true
+          try {
+            setPref('cat', back)
+          } finally {
+            autoShiftPending = false
+          }
+        }
+      }
+    })
   }
   const isMac = process.platform === 'darwin'
   const preferredLanguage = () =>
@@ -273,7 +312,12 @@ function run() {
       input?.clearMotion()
     }
     config[key] = value
-    if (key === 'cat') permission?.refreshLanguage()
+    if (key === 'cat') {
+      if (!autoShiftPending && !autoshift.AI_CEO_SET.has(value))
+        normalCat = value
+      permission?.refreshLanguage()
+    }
+    if (key === 'autoShift') watchAutoShift()
     if (key === 'language') {
       if (value === 'auto') systemLang = preferredLanguage()
       permission?.refreshLanguage()
@@ -382,19 +426,39 @@ function run() {
   }
   function buildMenu() {
     if (!tray) return
-    const names = Object.entries(roster()).map(
-      ([id, skin]) => [id, skin[language()]]
-    )
+    const allCompanions = Object.entries(roster())
+    const menuItem = ([id, skin]) => ({
+      label: skin[language()],
+      type: 'radio',
+      checked: config.cat === id,
+      click: () => setPref('cat', id)
+    })
+    const isAiCeoSkin = (id) => autoshift.AI_CEO_SET.has(id)
+    const catItems = allCompanions
+      .filter(([id]) => !id.startsWith('skin-') && !isAiCeoSkin(id))
+      .map(menuItem)
+    const aiItems = allCompanions
+      .filter(([id]) => !id.startsWith('skin-') && isAiCeoSkin(id))
+      .map(menuItem)
+    const customItems = allCompanions
+      .filter(([id]) => id.startsWith('skin-'))
+      .map(menuItem)
+    const submenu = [
+      ...catItems,
+      ...(aiItems.length ? [{ type: 'separator' }, ...aiItems] : []),
+      ...(customItems.length ? [{ type: 'separator' }, ...customItems] : [])
+    ]
     menu = Menu.buildFromTemplate([
       { label: tr('打开工作台', 'Open studio'), click: showSettings },
       {
         label: tr('换班', 'Change cat'),
-        submenu: names.map(([id, label]) => ({
-          label,
-          type: 'radio',
-          checked: config.cat === id,
-          click: () => setPref('cat', id)
-        }))
+        submenu
+      },
+      {
+        label: tr('随 AI 工具自动换班', 'Auto-switch for AI apps'),
+        type: 'checkbox',
+        checked: config.autoShift,
+        click: () => setPref('autoShift', !config.autoShift)
       },
       { type: 'separator' },
       {
@@ -708,6 +772,7 @@ function run() {
     closing = true
     permission?.close()
     stopWatching()
+    stopAutoShift()
     endDrag()
     cancelDemo()
     discardGestures()
@@ -744,6 +809,9 @@ function run() {
         if (typeof id === 'string' && Object.hasOwn(skins.cats, id)) expelled.add(id)
     if (!Object.keys(roster()).length) expelled.delete('cinder')
     if (!Object.hasOwn(roster(), config.cat)) config.cat = Object.keys(roster())[0]
+    normalCat = autoshift.AI_CEO_SET.has(config.cat)
+      ? Object.keys(roster()).find((id) => !autoshift.AI_CEO_SET.has(id)) || config.cat
+      : config.cat
     if (
       Number.isFinite(stored?.location?.x) &&
       Number.isFinite(stored?.location?.y)
@@ -874,6 +942,7 @@ function run() {
     if (!isMac) tray.on('click', showSettings)
     ready = true
     if (config.quietApps.length) watchApps()
+    if (config.autoShift) watchAutoShift()
     reconcile()
     broadcast()
     if (!stored?.prefs) {

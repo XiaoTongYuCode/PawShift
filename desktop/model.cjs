@@ -21,6 +21,7 @@ const defaults = Object.freeze({
   spaces: true,
   passThrough: false,
   launchAtLogin: false,
+  autoShift: false,
   quietApps: []
 })
 const lists = {
@@ -89,7 +90,7 @@ function petFrame(scale, skin) {
   const x = (p) => Math.round((width - 888 * k) / 2 + p * k)
   const y = (p) => Math.round((height - 756 * k) / 2 + p * k)
   const left = x(146),
-    top = y(skin?.tufts ? 158 : 179)
+    top = y(skin?.tufts || skin?.hairStyle === 'highCurls' ? 158 : 179)
   return {
     width,
     height,

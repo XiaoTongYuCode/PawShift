@@ -33,7 +33,7 @@
           "enum": ["solid", "tabby", "tuxedo", "point"]
         },
         "marking": {"enum": ["solid", "tabby", "classic", "spotted", "rosette", "ticked", "tuxedo", "bicolor", "harlequin", "van", "tortie", "torbie", "calico", "point", "mitted", "maskV", "lynx", "shaded", "chinchilla", "smoke", "mink", "sepia"]},
-        "chest": {"enum": ["auto", "none", "cardigan", "smallScarf", "largeScarf", "locket", "tie"]},
+        "chest": {"enum": ["auto", "none", "cardigan", "smallScarf", "largeScarf", "locket", "tie", "tuxV"]},
         "profile": {"enum": ["domestic", "round", "forest", "plush", "flat", "oriental", "athletic", "rex", "bare", "fold", "curl", "short", "bob", "manx"]},
         "longhair": {"type": "boolean"},
         "pawMarking": {"const": "toesAndHindFeet", "description": "Use the bib color on the front toes and the full hind feet of a tuxedo coat."},
@@ -84,6 +84,57 @@
           "$ref": "#/$defs/color"
         },
         "backStripe": {
+          "$ref": "#/$defs/color"
+        },
+        "faceFur": {
+          "$ref": "#/$defs/color"
+        },
+        "faceShape": {
+          "enum": ["slim", "highDome", "square", "broadDome"]
+        },
+        "hairStyle": {
+          "enum": ["quiff", "highCurls", "undercut", "croppedM"]
+        },
+        "hairColor": {
+          "$ref": "#/$defs/color"
+        },
+        "templeGrey": {
+          "$ref": "#/$defs/color"
+        },
+        "glasses": {
+          "enum": ["thinRound"]
+        },
+        "glassesColor": {
+          "$ref": "#/$defs/color"
+        },
+        "eyeStyle": {
+          "enum": ["wide", "solemn", "squint", "almond"]
+        },
+        "eyelid": {
+          "type": "boolean"
+        },
+        "underEye": {
+          "type": "boolean"
+        },
+        "browStyle": {
+          "enum": ["calm", "grim", "flat", "soft"]
+        },
+        "browColor": {
+          "$ref": "#/$defs/color"
+        },
+        "mouthStyle": {
+          "enum": ["earnest", "grim", "smirk", "smile"]
+        },
+        "socks": {
+          "$ref": "#/$defs/color"
+        },
+        "collarColor": {
+          "$ref": "#/$defs/color"
+        },
+        "charm": {
+          "enum": ["openai", "claude", "grok", "gemini"]
+        },
+        "charmColor": {
           "$ref": "#/$defs/color"
         },
         "headRoundness": {
