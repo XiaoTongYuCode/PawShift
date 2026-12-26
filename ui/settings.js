@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id)
 let rosterSelection
 let state,
   scene,
-  tab = 'cat',
+  tab = 'mouse',
   lang = 'en',
   rendered = '',
   lastView = '',
@@ -52,15 +52,25 @@ function row(zh, en, key, choices) {
       out = node('output', { textContent: p[key] + '%' })
     input = node('input', {
       type: 'range',
-      min: key === 'scale' ? 40 : 0,
-      max: key === 'scale' ? 140 : 100,
+      min: key === 'scale' ? 40 : key === 'cursorSize' ? 50 : 0,
+      max: key === 'scale' ? 140 : key === 'cursorSize' ? 160 : 100,
       value: p[key]
     })
     input.dataset.focus = key
     label.id = key + '-label'
     input.setAttribute('aria-labelledby', label.id)
-    input.oninput = () => (out.textContent = input.value + '%')
-    input.onchange = () => desk.set(key, Number(input.value))
+    const fill=()=>input.style.setProperty('--fill',100*(input.valueAsNumber-input.min)/(input.max-input.min)+'%')
+    fill()
+    input.oninput = () => {
+      fill()
+      out.textContent = input.value + '%'
+      if (key==='scale') sizeTyping(Number(input.value))
+      if (key==='cursorSize') {liveSize=Number(input.value);syncYard()}
+    }
+    input.onchange = () => {
+      liveSize=undefined
+      desk.set(key,Number(input.value))
+    }
     r.append(input, out)
     wrap.append(label, r)
     $('panel').append(wrap)
@@ -72,10 +82,10 @@ function row(zh, en, key, choices) {
   input.dataset.focus = key
   wrap.append(label, input)
   $('panel').append(wrap)
+  return wrap
 }
-function drawRoster() {
+function drawRoster(heading) {
   const wrap = node('div', { className: 'roster' })
-  const heading = $('panel').querySelector('h2')
   const tools = node('span', { className: 'roster-tools' })
   const entries = Object.entries(PawSkins.roster(state))
   const count = entries.length
@@ -174,14 +184,12 @@ function updateRosterButtons() {
     item.style.setProperty('--portrait-scale', (1.023 - distance * .069).toFixed(3))
   }
 }
-const views = [
-  ['cat', '伙伴', 'Companion'],
-  ['input', '键鼠', 'Input'],
-  ['desk', '桌面', 'Desktop']
-]
+const views = [['mouse','鼠标伙伴','Cursor companion'],['cat','打字猫','Typing cat']]
+let activeCat='mouse'
+$('general').onclick=()=>switchView(tab==='desk'?activeCat:'desk')
 const navButtons = Array.from($('tabs').querySelectorAll('[role="tab"]'))
 function placeIndicator(animate) {
-  const b = $('tab-' + tab)
+  const b = $('tab-' + activeCat)
   const pill = $('tabs').firstElementChild
   if (!animate) pill.style.transition = 'none'
   pill.style.width = b.offsetWidth + 'px'
@@ -192,8 +200,9 @@ function placeIndicator(animate) {
   }
 }
 function switchView(id, focus = false) {
-  if (!state) return
+  if (!state || (id==='mouse' && !state.hasPlayground)) return
   tab = id
+  if(id==='mouse'||id==='cat') activeCat=id
   render(state)
   if (focus) $('tab-' + id).focus()
 }
@@ -201,10 +210,10 @@ for (const [i, b] of navButtons.entries()) {
   b.onclick = () => switchView(b.dataset.view)
   b.onkeydown = (event) => {
     const next = {
-      ArrowLeft: (i + 2) % 3,
-      ArrowRight: (i + 1) % 3,
+      ArrowLeft: 1-i,
+      ArrowRight: 1-i,
       Home: 0,
-      End: 2
+      End: 1
     }[event.key]
     if (next === undefined) return
     event.preventDefault()
@@ -213,7 +222,130 @@ for (const [i, b] of navButtons.entries()) {
 }
 new ResizeObserver(() => placeIndicator(false)).observe($('tabs'))
 
+// Only the play area forwards local input. The independent desktop companion
+// receives the window bounds and never needs the pointer stream from this page.
+const stageNode = document.querySelector('.stage')
+const yard = $('playground')
+let playing = false, lastLayout = '', lastBowls = '', liveSize
+function syncYard() {
+  if (!state?.hasPlayground) return
+  let message = 'off'
+  if (playing && !document.hidden && !document.querySelector('dialog[open]')) {
+    const {x,y,width,height} = yard.getBoundingClientRect()
+    const p = state.prefs
+    if (width>40 && height>40)
+      message = ['frame',...[x,y,width,height].map(Math.round),liveSize ?? p.cursorSize,
+        CursorSkins.layoutKey(p.cursorCoat,p.cursorSkins,p.cursorToys),+p.reducedMotion].join(' ')
+  }
+  if (message!==lastLayout) {
+    desk.playground(message)
+    lastLayout=message
+    if (message === 'off') lastBowls=''
+  }
+  const bowls = ['bowls',state.prefs.cursorWater,state.prefs.cursorFood].join(' ')
+  if (message !== 'off' && bowls !== lastBowls) {
+    desk.playground(bowls)
+    lastBowls=bowls
+  }
+}
+const gestures=PawGestures.mount(document.querySelector('.gesture-strip'),
+  id=>'poses/'+id+'.webp',id=>desk.playground('demo '+id))
+function sizeTyping(size){
+  $('preview').style.setProperty('--size',(.67+size*.0028)*100+'%')
+}
+function syncPreview(){
+  const p=state.prefs
+  playing=activeCat==='mouse' && state.hasPlayground
+  stageNode.classList.toggle('playing',playing)
+  root.classList.toggle('cursor-preview',playing)
+  const disabled=playing?!p.cursorEffect:!p.typingCat
+  stageNode.classList.toggle('demo-only',disabled)
+  stageNode.dataset.label=tx('仅预览','Preview')
+  stageNode.setAttribute('aria-labelledby','tab-'+activeCat)
+  yard.setAttribute('aria-label',tx('鼠标伙伴玩耍区','Cursor playground'))
+  gestures.refresh(p.cursorCoat,lang)
+  sizeTyping(p.scale)
+  const showTyping=!document.hidden && !playing
+  if (scene && scene.visible!==showTyping) scene.setVisible(showTyping)
+  syncYard()
+}
+new ResizeObserver(syncYard).observe(yard)
+new MutationObserver(syncYard).observe(root,{subtree:true,attributes:true,attributeFilter:['open']})
+window.addEventListener('resize',syncYard)
+document.documentElement.addEventListener('pointerenter',()=>desk.playground?.('enter'))
+document.documentElement.addEventListener('pointerleave',()=>desk.playground?.('leave'))
+function playPoint(type,e) {
+  const b=yard.getBoundingClientRect()
+  const x=Math.round(Math.max(0,Math.min(b.width,e.clientX-b.x)))
+  const y=Math.round(Math.max(0,Math.min(b.height,e.clientY-b.y)))
+  desk.playground([type,x,y].join(' '))
+}
+yard.onpointermove=e=>playPoint('move',e)
+yard.onpointerdown=e=>{
+  if (e.button>2) return
+  e.preventDefault()
+  yard.setPointerCapture(e.pointerId)
+  playPoint(e.ctrlKey ? 'right' : ['left','both','right'][e.button],e)
+}
+yard.onpointerup=yard.onpointercancel=yard.onlostpointercapture=()=>desk.playground('up')
+yard.oncontextmenu=e=>e.preventDefault()
+yard.onwheel=e=>{
+  e.preventDefault()
+  desk.playground('scroll '+Math.round(e.deltaX)+' '+Math.round(e.deltaY))
+}
+window.addEventListener('blur',()=>{if (playing) desk.playground('up')})
+function companionTitle(zh,en,key) {
+  const wrap=row(zh,en,key)
+  wrap.classList.add('companion-title')
+  wrap.lastElementChild.setAttribute('aria-label',tx('在桌面显示'+zh,'Show '+en.toLowerCase()+' on desktop'))
+}
+function backLink() {
+  const mouse=activeCat==='mouse'
+  action(mouse?'‹  鼠标伙伴':'‹  打字猫',mouse?'‹  Cursor companion':'‹  Typing cat',()=>switchView(activeCat)).classList.add('back-link')
+}
+function serving(key, title, refill) {
+  const value = state.prefs[key]
+  const line = node('div',{className:'row serving'})
+  const buttons = node('div',{className:'serving-actions'})
+  function option(label, next) {
+    const b = node('button',{textContent:label,onclick:()=>desk.set(key,next)})
+    b.id = key + (next>1?'Refill':next?'Empty':'Remove')
+    b.dataset.focus = b.id
+    b.setAttribute('aria-label',title+' · '+label)
+    buttons.append(b)
+  }
+  option(refill,value===100?2:Math.max(2,value+1))
+  if (value !== 1) option(value ? tx('清空','Empty') : tx('放空碗','Place empty bowl'),1)
+  if (value) option(tx('收起','Remove'),0)
+  line.append(node('span',{textContent:title}),buttons)
+  $('panel').append(line)
+}
+function cursorApps() {
+  const list=state.prefs.cursorApps
+  const row=node('div',{className:'row cursor-apps'})
+  const text=node('div')
+  text.append(node('span',{textContent:tx('按应用隐藏','Hide in apps')}),
+    node('small',{textContent:tx('应用在前台时隐藏，切走后恢复','Hides while the selected app is in front')}))
+  const button=action('添加应用…','Add apps…',()=>desk.act('addCursorApp'))
+  if (list.length>=32) {button.disabled=true;button.textContent=tx('已满 32 个','32 apps added')}
+  row.append(text,button)
+  $('panel').append(row)
+  for(const path of list) {
+    const name=path.split('/').pop().replace(/\.app$/i,'')
+    const item=node('div',{className:'row excluded-app',title:path})
+    const remove=node('button',{textContent:tx('移除','Remove'),
+      onclick:()=>desk.set('cursorApps',state.prefs.cursorApps.filter(p=>p!==path))})
+    remove.setAttribute('aria-label',tx('移除 ','Remove ')+name)
+    item.append(node('span',{textContent:name}),remove)
+    $('panel').append(item)
+  }
+}
+
 function render(s) {
+  if(!state && !s.hasPlayground) {
+    activeCat=tab='cat'
+    $('tab-mouse').style.display='none'
+  }
   Object.assign(PawArt.cats, s.skins)
   state = s
   lang = s.lang
@@ -243,14 +375,17 @@ function render(s) {
   ])
   if (key === rendered) return
   rendered = key
-  const cat = PawArt.cats[s.prefs.cat]
   $('preview').setAttribute(
     'aria-label',
     tx('桌宠动画预览', 'Cat animation preview')
   )
-  $('catname').textContent = cat[lang]
-  $('breed').textContent = cat.breed[lang === 'zh' ? 1 : 0]
-  $('tabs').setAttribute('aria-label', tx('工作台设置', 'Studio settings'))
+  syncPreview()
+  $('tabs').setAttribute('aria-label', tx('桌面伙伴', 'Desktop cats'))
+  $('general').title=tx('通用设置','Settings')
+  $('general').setAttribute('aria-label',$('general').title)
+  $('general').setAttribute('aria-pressed',String(tab==='desk'))
+  root.dataset.section=tab
+  $('status').hidden=activeCat!=='cat' && !s.hidden && !s.prefs.paused && !s.quiet
   document
     .querySelector('.audition')
     .setAttribute('aria-label', tx('动作试演', 'Try an action'))
@@ -273,9 +408,11 @@ function render(s) {
       ? tx('桌宠已隐藏', 'Cat hidden')
       : s.prefs.paused
         ? tx('同步已暂停', 'Sync paused')
-        : s.active
-          ? tx('键鼠已连接', 'Input connected')
-          : tx('连接键鼠', 'Connect input')
+        : !s.prefs.typingCat
+          ? tx('开启打字猫', 'Show typing cat')
+          : s.active
+            ? tx('键鼠已连接', 'Input connected')
+            : tx('连接键鼠', 'Connect input')
   const dot = node('span', {className:'status-dot'})
   dot.setAttribute('aria-hidden','true')
   if (!$('status').firstElementChild || $('status').textContent !== status) $('status').replaceChildren(dot, document.createTextNode(status))
@@ -284,6 +421,7 @@ function render(s) {
   $('status').onclick = () => {
     if (s.hidden) desk.act('show')
     else if (s.prefs.paused) desk.set('paused', false)
+    else if (!s.prefs.typingCat) desk.set('typingCat', true)
     else if (!s.active) desk.act('connect')
     else {
       tab = 'input'
@@ -300,16 +438,51 @@ function render(s) {
   for (const [id, zh, en] of views) {
     const b = $('tab-' + id)
     b.lastElementChild.textContent = tx(zh, en)
-    b.setAttribute('aria-selected', String(id === tab))
-    b.tabIndex = id === tab ? 0 : -1
+    b.setAttribute('aria-selected', String(id === activeCat))
+    b.classList.toggle('enabled',id==='mouse'?s.prefs.cursorEffect:s.prefs.typingCat)
+    b.tabIndex = id === activeCat ? 0 : -1
   }
   placeIndicator(Boolean(lastView) && changedView)
-  $('panel').setAttribute('aria-labelledby', 'tab-' + tab)
+  $('panel').setAttribute('aria-labelledby', 'tab-' + activeCat)
   $('panel').replaceChildren()
-  if (tab === 'cat') {
-    title('我的猫咪', 'My companions')
-    drawRoster()
-    row('桌宠大小', 'Cat size', 'scale')
+  if(tab==='mouse'){
+    companionTitle('鼠标伙伴','Cursor companion','cursorEffect')
+    const selector=node('div',{id:'cursorPicker'})
+    $('panel').append(selector)
+    SkinPicker.mount(selector,s.prefs.cursorCoat,s.prefs.cursorSkins,lang,(action,v)=>
+      action==='choose'?desk.set('cursorCoat',v):desk.cursorSkin(action,v))
+    row('大小','Size','cursorSize')
+    $('panel').append(PetCreator.row(lang,()=>desk.copyPetPrompt()))
+    const avoid=row('自动避让','Auto-hide','cursorAvoid')
+    avoid.firstChild.append(node('small',{textContent:tx('遇到文本、链接或菜单时收起，离开 5 秒后出现','Returns 5s after leaving text, links or menus')}))
+    const yarn=node('div',{className:'row'}),toys=node('div',{id:'toyPicker'})
+    const title=node('label',{textContent:tx('桌面玩具','Desktop toy'),htmlFor:'cursorYarn'})
+    const enabled=node('input',{id:'cursorYarn',type:'checkbox',checked:s.prefs.cursorYarn})
+    enabled.dataset.focus='cursorYarn'
+    enabled.onchange=()=>desk.set('cursorYarn',enabled.checked)
+    yarn.append(title,toys,enabled)
+    $('panel').append(yarn)
+    SkinPicker.toyBar(toys,s.prefs.cursorCoat,s.prefs.cursorSkins,s.prefs.cursorToys,lang,(a,v)=>desk.cursorSkin(a,v))
+    if(!s.prefs.cursorFeedback){
+      yarn.lastChild.disabled=true
+      yarn.firstChild.append(node('small',{textContent:tx('在通用设置中开启鼠标反馈','Enable feedback in Settings')}))
+    }
+    serving('cursorWater',tx('水碗','Water bowl'),tx('加水','Add water'))
+    serving('cursorFood',tx('饭碗','Food bowl'),tx('添粮','Add food'))
+    cursorApps()
+  } else if (tab === 'cat') {
+    companionTitle('打字猫','Typing cat','typingCat')
+    drawRoster(title('打字伙伴','Companions'))
+    row('打字猫大小', 'Typing cat size', 'scale')
+    row('显示键帽字符', 'Keycap legends', 'keyLegends')
+    row('显示键名气泡', 'Key bubbles', 'labels')
+    row('播放换班动画', 'Animate the handover', 'exchange')
+    row('鼠标穿透', 'Click through', 'passThrough')
+    row('键盘布局', 'Key layout', 'layout', [
+      ['us', '美式 QWERTY', 'US · QWERTY'],
+      ['de', '德式 QWERTZ', 'DE · QWERTZ']
+    ])
+    action('键鼠与声音','Input & sound',()=>switchView('input'))
     title('皮肤', 'Skins')
     const actions = node('div', { className: 'skin-actions' })
     actions.append(
@@ -324,15 +497,15 @@ function render(s) {
       '使用 Codex、Claude / Claude Code、Grok Bot 或 Antigravity 时自动切换对应猫咪，离开后自动回到普通猫咪。',
       'Switches to Sam for Codex, Dario for Claude / Claude Code, Elon for Grok Bot, and Demis for Antigravity, then returns to your normal cat when you leave.'
     )
-    row('减少动态效果', 'Reduce motion', 'reducedMotion')
-    row('播放换班动画', 'Animate the handover', 'exchange')
+
     row('换班叫声', 'Handover chirp', 'exchangeSound')
   } else if (tab === 'input') {
+    backLink()
     title('键鼠同步', 'Input sync')
     if (s.platform === 'darwin') {
       note(
-        'PawShift 需要「输入监控」权限，才能响应其他应用中的键盘和鼠标操作。',
-        'PawShift needs Input Monitoring permission to respond to keyboard and mouse activity in other apps.'
+        '打字猫响应其他应用中的键鼠操作需要「输入监控」权限。鼠标伙伴可以独立使用。',
+        'The typing cat needs Input Monitoring to respond to other apps. The cursor companion works independently.'
       )
       const check = action('检查权限', 'Check permission', async () => {
         const latest = await desk.state()
@@ -375,6 +548,11 @@ function render(s) {
     if (s.prefs.sync)
       action('断开键鼠', 'Disconnect input', () => desk.set('sync', false))
   } else {
+    backLink()
+    title('通用设置','Settings')
+    row('减少动态效果', 'Reduce motion', 'reducedMotion')
+    row('按键、滚轮和音量反馈','Cursor feedback','cursorFeedback')
+    action('键鼠与声音','Input & sound',()=>switchView('input'))
     title('窗口', 'Window')
     row('始终置顶', 'Always on top', 'top')
     if (s.platform === 'darwin')
@@ -427,7 +605,7 @@ $('mouseDemo').onclick = () => desk.act('demoMouse')
 $('holdDemo').onclick = () => desk.act('demoHold')
 $('pettingDemo').onclick = () => desk.act('demoPetting')
 window.addEventListener('keydown', (e) => {
-  if (!e.repeat && (e.target === root || e.target === document.body) && !state?.active)
+  if (!playing && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('dialog[open]') && !e.target.closest('input,textarea,select,[contenteditable],button:is(:focus-visible)') && !state?.active)
     scene?.input(
       {
         type: 'key',
@@ -440,7 +618,7 @@ window.addEventListener('keydown', (e) => {
     )
 })
 window.addEventListener('keyup', (e) => {
-  if (!state?.active)
+  if (!playing && !state?.active)
     scene?.input({ type: 'keyUp', code: e.code }, performance.now(), true)
 })
 window.addEventListener('blur', () =>
@@ -448,11 +626,11 @@ window.addEventListener('blur', () =>
 )
 desk.on('demo', (e) => scene?.input(e, performance.now(), true))
 desk.on('state', render)
-desk.on('gestures', events => scene?.inputBatch(events))
+desk.on('gestures', events => {if (!playing) scene?.inputBatch(events)})
 desk.state().then(render)
 
 document.addEventListener('visibilitychange', () =>
-  scene?.setVisible(!document.hidden)
+  state && syncPreview()
 )
 
 function animateWindow(root) {
@@ -533,9 +711,9 @@ function animateWindow(root) {
     mural.style.setProperty('--horizon', Math.max(frame.height * .52, Math.min(frame.height * .76, line)) + 'px');
   }
   const geometry = new ResizeObserver(placeDesk);
-  for (const node of [stage, preview, stage.querySelector('.caption')]) geometry.observe(node);
+  for (const node of [stage, preview]) geometry.observe(node);
   function canPlay() {
-    return visible && !document.hidden && !motion.matches && !root.classList.contains('reduce-motion');
+    return visible && !root.classList.contains('cursor-preview') && !document.hidden && !motion.matches && !root.classList.contains('reduce-motion');
   }
   function queue(delay) {
     clearTimeout(timer);

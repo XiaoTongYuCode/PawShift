@@ -54,6 +54,7 @@ async function main() {
     app.on('window', (w) => w.on('pageerror', (e) => errors.push(String(e))))
     const studio = await windowBy(app, 'settings'),
       pet = await windowBy(app, 'pet')
+    await studio.locator('#tab-cat').click()
     await studio.locator('.cat[data-focus="sesame-milk"]').waitFor()
     await studio.waitForFunction(
       () => document.querySelectorAll('.cat').length === 9
@@ -105,9 +106,9 @@ async function main() {
       const brandLeft = await studio.locator('.toolbar .mark').evaluate(el => el.getBoundingClientRect().left)
       assert.ok(brandLeft >= 75, 'The brand clears the macOS window controls')
     }
-    await studio.getByRole('tab', { name: '桌面', exact: true }).click()
+    await studio.locator('#general').click()
     await studio.getByLabel('语言', { exact: true }).selectOption('en')
-    await studio.getByRole('tab', { name: 'Desktop', exact: true }).waitFor()
+    await studio.getByLabel('Language', { exact: true }).waitFor()
     await pet.getByRole('button', { name: 'Dismiss for this session' }).waitFor()
     // The stage has room for a second cat. Its empty margins and interior
     // gaps should pass clicks through even when the scene is offset at an edge.
@@ -122,7 +123,7 @@ async function main() {
     })
     assert.deepEqual(hits, [false, false, true, true, true])
     await studio.getByLabel('Language', { exact: true }).selectOption('zh')
-    await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
+    await studio.getByRole('tab', { name: '打字猫', exact: true }).click()
     await pet.getByRole('button', { name: '本次关闭提示' }).click()
     assert.equal(await pet.locator('#disconnected').isVisible(), false)
     // A translated Intel run may finish the handover before click() returns.
@@ -155,7 +156,7 @@ async function main() {
       })
     }
     if (process.platform === 'darwin') {
-      await studio.getByRole('tab', { name: '键鼠', exact: true }).click()
+      await studio.getByRole('button', { name: '键鼠与声音', exact: true }).click()
       const allowed = await studio.evaluate(async () => (await desk.state()).allowed)
       if (allowed) {
         await studio.getByRole('button', { name: '检查权限' }).click()
@@ -181,7 +182,7 @@ async function main() {
         (await studio.evaluate(() => desk.state())).prefs.sync,
         false
       )
-      await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
+      await studio.getByRole('tab', { name: '打字猫', exact: true }).click()
     }
     // Observe the first rendered key label as its demo event is delivered.
     // The studio click may return after that short-lived label has faded.
@@ -299,7 +300,7 @@ async function main() {
       return { count, balanced: seen }
     })
     assert.ok(checked.count > 600 && checked.balanced)
-    await studio.getByRole('tab', { name: '键鼠', exact: true }).click()
+    await studio.getByRole('button', { name: '键鼠与声音', exact: true }).click()
     if (process.platform === 'win32' && process.env.GITHUB_ACTIONS === 'true') {
       await studio
         .getByRole('button', { name: '连接键鼠', exact: true })
@@ -389,7 +390,7 @@ async function main() {
       await studio
         .getByRole('button', { name: '断开键鼠', exact: true })
         .click()
-    await studio.getByRole('tab', { name: '桌面', exact: true }).click()
+    await studio.locator('#general').click()
     await studio.getByRole('button', { name: '隐藏桌宠', exact: true }).click()
     assert.equal((await studio.evaluate(() => desk.state())).hidden, true)
     await studio
@@ -399,10 +400,10 @@ async function main() {
     await studio.getByLabel('鼠标穿透').check()
     await studio.getByLabel('鼠标穿透').uncheck()
     await studio.getByRole('button', { name: '移回屏幕角落' }).click()
-    await studio.getByRole('tab', { name: '伙伴', exact: true }).click()
+    await studio.getByRole('tab', { name: '打字猫', exact: true }).click()
     await studio.getByRole('button', { name: '芝麻奶', exact: true }).click()
     await pet.waitForFunction(() => pet.conf.cat === 'sesame-milk')
-    await studio.getByLabel('桌宠大小').fill('120')
+    await studio.getByLabel('打字猫大小').fill('120')
     await pet.waitForFunction(() => pet.conf.scale === 120)
     const data = await app.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()

@@ -35,6 +35,10 @@ test "$(defaults read "$app/Contents/Info" CFBundleIdentifier)" = studio.pawshif
 cpu=$arch
 if [[ "$cpu" == x64 ]]; then cpu=x86_64; fi
 test "$(lipo -archs "$app/Contents/MacOS/PawShift")" = "$cpu"
+for helper in PawMotion PawStudio.node; do
+  test "$(lipo -archs "$app/Contents/Resources/$helper")" = "$cpu"
+  codesign --verify --strict "$app/Contents/Resources/$helper"
+done
 if [[ "$image" != "$out/$name" ]]; then
   cmp "$app/Contents/Resources/app.asar" "$work/image/PawShift.app/Contents/Resources/app.asar"
   cp "$image" "$out/$name.tmp"

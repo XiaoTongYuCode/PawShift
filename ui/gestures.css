@@ -1,0 +1,46 @@
+.gesture-strip {
+  --edge:clamp(21px,7cqw,45px);
+  --thumb:clamp(64px,calc(16.6cqw - 2px),103px);
+  display:flex;position:relative;isolation:isolate;align-items:flex-end;
+  overflow:auto hidden;overscroll-behavior:contain;scrollbar-width:none;
+  width:100%;padding:calc(var(--thumb)*.13) var(--edge) 17px;box-sizing:border-box;scroll-padding-inline:var(--edge);
+  mask-image:linear-gradient(90deg,transparent,#000 var(--edge),#000 calc(100% - var(--edge)),transparent);
+  user-select:none;cursor:grab;touch-action:pan-x;gap:2px;
+}
+.gesture-strip::-webkit-scrollbar {display:none}
+.gesture-strip button[data-play] {
+  display:flex;flex-direction:column;flex:none;align-items:center;justify-content:end;position:relative;
+  margin:0;width:var(--thumb);padding:0 0 4px;gap:1px;
+  font-size:12px;line-height:18px;letter-spacing:0;font-weight:520;white-space:nowrap;
+  color:#58482f;background:transparent;border:none;cursor:pointer;isolation:isolate;border-radius:10px;
+}
+.gesture-strip button::before {
+  content:'';position:absolute;width:79%;height:19%;border-radius:50%;
+  bottom:27px;z-index:-1;transform:scale(.68);opacity:0;background:#edb535;
+  transition:transform .19s ease-out,opacity .14s ease-out
+}
+.gesture-strip img {
+  width:100%;height:auto;aspect-ratio:1;display:block;pointer-events:none;
+  transform:translateY(3%) scale(1.22);transition:transform .19s cubic-bezier(.23,1,.32,1)
+}
+.gesture-strip button span {display:block;pointer-events:none}
+.gesture-strip button:focus-visible{outline:2px solid #865b14;outline-offset:-1px}
+.gesture-strip button.chosen::before{transform:scale(1);opacity:.93}
+.gesture-strip button.chosen{color:#231e16;font-weight:680}
+.gesture-strip.scrubbing,.gesture-strip.scrubbing button {cursor:grabbing}
+@media(hover:hover) and (pointer:fine){
+ .gesture-strip:not(.scrubbing) button:hover img{transform:translateY(-2%) scale(1.27)}
+ .gesture-strip:not(.scrubbing) button:not(.chosen):hover::before{opacity:.32;transform:scale(1)}
+}
+@media(max-height:630px){
+ .gesture-strip{padding-bottom:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ .gesture-strip img,.gesture-strip button::before {transition:none}
+}
+@container (width < 405px) {
+ .gesture-strip{--thumb:clamp(60px,calc(20.25cqw - 2px),83px)}
+}
+@container (width > 635px) {
+ .gesture-strip{--thumb:clamp(82px,calc(14.15cqw - 2px),106px)}
+}

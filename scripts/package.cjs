@@ -25,11 +25,13 @@ async function main() {
     osxSign: false,
     ignore: [
       /^\/(?:\.git|dist|scripts|tests|docs|\.github)(?:\/|$)/,
+      /^\/native\/companion(?:\/|$)/,
       /^\/native\/.*\.(m|go)$/,
       /^\/assets\/(?:icon\.icns|icon\.ico)$/
     ],
     extendInfo: {
       LSUIElement: true,
+      CFBundleDisplayName: 'PawShift',
       NSInputMonitoringUsageDescription:
         'PawShift uses keyboard and mouse activity to animate your desktop cat.'
     }
@@ -41,6 +43,8 @@ async function main() {
   fs.copyFileSync(path.resolve('LICENSE'), path.join(resources, 'PawShift-LICENSE.txt'))
   if (platform === 'darwin') {
     const bundle = path.join(dir, 'PawShift.app')
+    fs.copyFileSync(path.resolve('desktop/import-pet.sh'),path.join(resources,'import-pet.sh'))
+    execFileSync('/bin/bash', ['scripts/companion.sh', arch, resources], { stdio: 'inherit' })
     for (const [locale, usage] of [
       [
         'en',

@@ -1,3 +1,4 @@
+const CursorSkins = require('../ui/cursor-skins.js')
 const { cats } = require('../ui/skins.js')
 
 const defaults = Object.freeze({
@@ -6,6 +7,19 @@ const defaults = Object.freeze({
   layout: 'us',
   scale: 80,
   privacy: false,
+  typingCat: true,
+  cursorEffect: false,
+  cursorCoat: 'cloud',
+  cursorToys: {},
+  cursorSkins: [],
+  cursorAvoid: true,
+  cursorYarn: false,
+  cursorFeedback: true,
+  cursorSize: 100,
+  cursorApps: [],
+  // 0 removed, 1 placed empty, 2..100 new serving sequence number.
+  cursorWater: 0,
+  cursorFood: 0,
   sync: false,
   paused: false,
   exchange: true,
@@ -26,6 +40,7 @@ const defaults = Object.freeze({
 })
 const lists = {
   cat: Object.keys(cats),
+  cursorCoat: CursorSkins.presets.map(it=>it.id),
   language: ['auto', 'zh', 'en'],
   layout: ['us', 'de'],
   keySound: ['off', 'felt', 'switch', 'ceramic'],
@@ -39,12 +54,16 @@ function normalize(key, value) {
     /^skin-[a-z][a-z0-9-]{0,31}$/.test(value)
   )
     return value
-  if (key === 'quietApps')
+  if (key==='cursorToys') return CursorSkins.toyMap(value)
+  if (key==='cursorSkins') return CursorSkins.collection(value).map(it=>it.skin)
+  if (key==='cursorCoat' && typeof value==='string' && /^user-v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}$/.test(value))return value
+  if (key === 'quietApps' || key === 'cursorApps')
     return Array.isArray(value)
       ? [
           ...new Set(
             value.filter(
-              (v) => typeof v === 'string' && v.length > 0 && v.length < 1024
+              (v) => typeof v === 'string' && v.length > 0 && v.length < 1024 &&
+                (key !== 'cursorApps' || (v.startsWith('/') && v.toLowerCase().endsWith('.app')))
             )
           )
         ].slice(0, 32)
@@ -53,7 +72,7 @@ function normalize(key, value) {
   if (typeof defaults[key] === 'boolean')
     return typeof value === 'boolean' ? value : undefined
   if (!Number.isFinite(value)) return undefined
-  const [min, max] = key === 'scale' ? [40, 140] : [0, 100]
+  const [min, max] = key === 'scale' ? [40, 140] : key === 'cursorSize' ? [50, 160] : [0, 100]
   return Math.round(Math.max(min, Math.min(max, value)))
 }
 function systemLanguage(preferred) {
@@ -69,6 +88,10 @@ function preferences(input) {
     const value = normalize(k, v)
     if (value !== undefined) out[k] = value
   }
+  // Older profiles derived the cursor's coat from the cat on duty.
+  if (input && !Object.hasOwn(input, 'cursorCoat') && Object.hasOwn(input,'cat'))
+    out.cursorCoat = out.cat==='maple' ? 'orange':'black'
+  out.cursorCoat=CursorSkins.get(out.cursorCoat,out.cursorSkins).id
   return out
 }
 function place(rect, area) {

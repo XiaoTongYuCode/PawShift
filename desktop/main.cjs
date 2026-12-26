@@ -11,6 +11,8 @@ const {
   powerMonitor,
   session
 } = require('electron')
+const CursorSkins = require('../ui/cursor-skins.js')
+const PetCreator = require('../ui/pet-creator.js')
 const fs = require('node:fs'),
   path = require('node:path')
 const {
@@ -58,7 +60,8 @@ function run() {
     extras = Object.create(null)
   const expelled = new Set()
   const roster = () => skins.roster({ skins: extras, expelled: [...expelled] })
-  let stopWatching = () => {},
+  let stopPetImports = () => {},
+    stopWatching = () => {},
     stopAutoShift = () => {},
     normalCat = 'maple',
     autoShiftPending = false,
@@ -79,10 +82,10 @@ function run() {
   function watchAutoShift() {
     stopAutoShift()
     stopAutoShift = () => {}
-    if (!config.autoShift) return
+    if (!config.typingCat || !config.autoShift) return
     stopAutoShift = autoshift.watch({
       onMatch: (target) => {
-        if (closing || !ready || !config.autoShift) return
+        if (closing || !ready || !config.typingCat || !config.autoShift) return
         if (target) {
           if (!Object.hasOwn(roster(), target)) return
           if (!autoshift.AI_CEO_SET.has(config.cat)) normalCat = config.cat
@@ -126,6 +129,7 @@ function run() {
     allowed: input?.allowed() ?? false,
     platform: process.platform,
     nativeTitlebar: isMac,
+    hasPlayground: Boolean(studio),
     hidden,
     quiet,
     skins: extras,
@@ -147,7 +151,7 @@ function run() {
     mouseMode = mode
   }
   function locatePointer() {
-    if (closing || !pet || pet.isDestroyed() || config.passThrough || drag) return
+    if (closing || !config.typingCat || !pet || pet.isDestroyed() || config.passThrough || drag) return
     const point = screen.getCursorScreenPoint()
     const bounds = pet.getContentBounds()
     send(pet, 'pointer-location', { x: point.x - bounds.x, y: point.y - bounds.y })
@@ -172,7 +176,26 @@ function run() {
     send(pet, 'gestures', events)
     if (panel?.isVisible()) send(panel, 'gestures', events)
   }
+  const cursor = require('./cursor.cjs').createCursor({BrowserWindow,screen,guard})
+  const studioPath=path.join(process.resourcesPath,'PawStudio.node')
+  const studio=isMac && parseInt(require('node:os').release(),10)>=23 && fs.existsSync(studioPath) ? require(studioPath) : null
+  let overStudio=false
+  function syncStudio() {
+    const visible=panel && !panel.isDestroyed() && panel.isVisible() && !panel.isMinimized()
+    cursor.studio(visible && (panel.isFocused() || overStudio) ? panel.getBounds() : null)
+  }
+  ipcMain.on('playground',(e,cmd)=>{
+    if (!authorize(e) || e.sender!==panel?.webContents || typeof cmd!=='string' || cmd.length>150) return
+    if (cmd==='enter' || cmd==='leave') {
+      overStudio=cmd==='enter'
+      syncStudio()
+      return
+    }
+    if (!studio || !/^(?:off|up|bowls(?: [0-9]{1,5}){2}|frame(?: -?\d+){5} v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}(?::(?:[1-3]|[0-3]:[0-9A-F]{12}))? [01]|demo (?:move|left|right|both|drag|load|scroll|meow|gentle|hard|rest)|(?:frame|move|left|right|both|scroll)(?: -?\d+(?:\.\d+)?){2,7})$/.test(cmd)) return
+    studio.play(panel.getNativeWindowHandle(),cmd)
+  })
   function queueGesture(event) {
+    if (!config.privacy && config.sync) cursor.input(event)
     event.age = performance.now()
     gestureQueue.push(event)
     // Drain bursts together on the next turn; keep every press and release in order.
@@ -202,7 +225,9 @@ function run() {
   }
   function reconcile() {
     if (!input) return
+    cursor.update(config, !studio || hidden || quiet || locked || closing)
     const enabled =
+      config.typingCat &&
       config.sync &&
       !config.paused &&
       !hidden &&
@@ -302,6 +327,7 @@ function run() {
     applyPlacement(frame, { x: requested.x, y: requested.y }, dragArea(display))
   }
   function setPref(key, incoming) {
+    if (key==='cursorSkins' || key==='cursorToys' || (key==='cursorCoat' && CursorSkins.get(incoming,config.cursorSkins).id!==incoming))return
     const value = normalize(key, incoming)
     if (value === undefined || config[key] === value) return
     if (key === 'cat' && !Object.hasOwn(roster(), value)) return
@@ -338,6 +364,13 @@ function run() {
       updateGripMaterial(viewGeometry(placement))
     }
     if (key === 'paused' || key === 'sync' || key === 'privacy') cancelDemo()
+    if (key === 'typingCat') {
+      if (!value) permission?.close()
+      watchAutoShift()
+      visibility()
+      save()
+      return
+    }
     reconcile()
     save()
     broadcast()
@@ -377,6 +410,9 @@ function run() {
       webPreferences: securePrefs()
     })
     guard(panel)
+    for(const event of ['show','hide','focus','blur','move','resize','minimize','restore','enter-full-screen','leave-full-screen'])
+      panel.on(event,syncStudio)
+    panel.on('close',()=>studio?.play(panel.getNativeWindowHandle(),'off'))
     panel.loadFile(path.join(base, 'ui/settings.html'))
     panel.once('ready-to-show', () => {
       if (panel) {
@@ -385,6 +421,8 @@ function run() {
       }
     })
     panel.on('closed', () => {
+      overStudio=false
+      cursor.studio(null)
       panel = null
     })
   }
@@ -407,6 +445,7 @@ function run() {
     visibility()
   }
   function showPet() {
+    if (!config.typingCat) return
     pet.showInactive()
     // AppKit can move a newly shown panel above the Dock. Restore the user's
     // placement after the panel is on screen.
@@ -414,7 +453,7 @@ function run() {
     locatePointer()
   }
   function visibility() {
-    const h = hidden || quiet
+    const h = hidden || quiet || !config.typingCat
     if (h) {
       endDrag()
       cancelDemo()
@@ -451,7 +490,7 @@ function run() {
     menu = Menu.buildFromTemplate([
       { label: tr('打开工作台', 'Open studio'), click: showSettings },
       {
-        label: tr('换班', 'Change cat'),
+        label: tr('打字猫换班', 'Change typing cat'),
         submenu
       },
       {
@@ -461,6 +500,40 @@ function run() {
         click: () => setPref('autoShift', !config.autoShift)
       },
       { type: 'separator' },
+      ...(studio ? [{
+        label: tr('鼠标伙伴', 'Cursor companion'),
+        type: 'checkbox',
+        checked: config.cursorEffect,
+        click: () => setPref('cursorEffect', !config.cursorEffect)
+      }] : []),
+      {
+        label: tr('打字猫', 'Typing cat'),
+        type: 'checkbox',
+        checked: config.typingCat,
+        click: () => setPref('typingCat', !config.typingCat)
+      },
+      ...(studio ? [{
+        label: tr('鼠标伙伴外观', 'Cursor appearance'),
+        submenu: CursorSkins.items(config.cursorSkins).map(it=>[it.id,tr(it.zh,it.en)])
+          .map(([coat, label]) => ({
+            label, type: 'radio', checked: config.cursorCoat === coat,
+            click: () => setPref('cursorCoat', coat)
+          }))
+      },
+      {
+        label: tr('鼠标伙伴大小','Cursor companion size'),
+        submenu:[50,75,100,125,150,160].map(value=>({
+          label:value+'%',type:'radio',checked:config.cursorSize===value,
+          click:()=>setPref('cursorSize',value)
+        }))
+      },
+      {
+        label: tr('自动避让文本、链接和菜单', 'Hide over text, links and menus'),
+        type: 'checkbox',
+        checked: config.cursorAvoid,
+        click: () => setPref('cursorAvoid', !config.cursorAvoid)
+      }] : []),
+      ...(studio && config.cursorEffect && !config.privacy && !config.paused ? cursor.menu(tr,buildMenu,setPref) : []),
       {
         label: tr('隐私模式', 'Privacy mode'),
         type: 'checkbox',
@@ -480,7 +553,7 @@ function run() {
         click: () => setPref('passThrough', !config.passThrough)
       },
       {
-        label: hidden ? tr('显示桌宠', 'Show cat') : tr('隐藏桌宠', 'Hide cat'),
+        label: hidden ? tr('显示已开启的猫', 'Show enabled cats') : tr('暂时隐藏全部', 'Temporarily hide all'),
         click: () => setHidden(!hidden)
       },
       { type: 'separator' },
@@ -546,7 +619,7 @@ function run() {
     updateMouseMode()
   }
   function demoEvent(e) {
-    send(pet, 'demo', e)
+    if (config.typingCat) send(pet, 'demo', e)
     send(panel, 'demo', e)
   }
   function cancelDemo() {
@@ -654,6 +727,59 @@ function run() {
     if (!authorize(event) || event.sender !== panel?.webContents) return false
     return require('./export-skins.cjs')(dialog, panel, ids, roster(), tr)
   })
+  ipcMain.handle('cursor-icons',async(e,token)=>{
+    if(!authorize(e)||e.sender!==panel?.webContents||typeof token!=='string'||!/^v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}$/.test(token))return null
+    if(!CursorSkins.collection(config.cursorSkins).some(it=>it.id==='user-'+token))return null
+    const run=require('node:util').promisify(require('node:child_process').execFile)
+    const result=await run(path.join(process.resourcesPath,'PawMotion'),['--skin-icons',token],{timeout:5000,maxBuffer:2097152})
+    return JSON.parse(result.stdout)
+  })
+  function importCompanion(value) {
+    const {id,list}=CursorSkins.add(config.cursorSkins,value)
+    const prior=config
+    config={...config,cursorSkins:list,cursorCoat:id}
+    try{flush()}catch(e){config=prior;throw e}
+    reconcile()
+    broadcast()
+    return list[0]
+  }
+  ipcMain.handle('copy-pet-prompt',e=>{
+    if(!authorize(e)||e.sender!==panel?.webContents)return false
+    const skin=CursorSkins.effective(config.cursorCoat,config.cursorSkins,config.cursorToys)
+    const helper=path.join(app.isPackaged?process.resourcesPath:__dirname,'import-pet.sh')
+    const prompt=PetCreator.prompt(skin,language(),helper,app.getPath('home'))
+    require('electron').clipboard.writeText(prompt)
+    return true
+  })
+  ipcMain.handle('cursor-skin',async(e,action,v)=>{
+    if(!authorize(e)||e.sender!==panel?.webContents)return false
+    if(action==='export'){
+      const it=CursorSkins.get(v,config.cursorSkins)
+      if(v!==it.id)return false
+      const {canceled,filePath}=await dialog.showSaveDialog(panel,{
+        defaultPath:'PawShift-'+it.skin.base+'.pawcursor.json',filters:[{name:'PawShift cursor',extensions:['json']}]})
+      if(canceled||!filePath)return false
+      await fs.promises.writeFile(filePath,JSON.stringify(CursorSkins.effective(v,config.cursorSkins,config.cursorToys),null,2)+'\n')
+      return true
+    }
+    if(action==='toy'){
+      if(v?.id!==config.cursorCoat || !CursorSkins.toys.includes(v.toy))return false
+      const next=CursorSkins.changeToy(v.id,config.cursorSkins,config.cursorToys,v.toy)
+      config.cursorSkins=next.list
+      config.cursorToys=next.toys
+    }else if(action==='add'){
+      importCompanion(v)
+      return true
+    }else if(action==='remove'){
+      const items=CursorSkins.collection(config.cursorSkins)
+      if(!items.some(it=>it.id===v))return false
+      const base=CursorSkins.get(v,config.cursorSkins).skin.base
+      config.cursorSkins=items.filter(it=>it.id!==v).map(it=>it.skin)
+      if(config.cursorCoat===v)config.cursorCoat=CursorSkins.get(base).id
+    }else return false
+    reconcile();save();broadcast()
+    return true
+  })
   ipcMain.handle('state', (e) => (authorize(e) ? state() : null))
   ipcMain.handle('set', (e, key, v) => {
     if (authorize(e) && e.sender === panel?.webContents) setPref(key, v)
@@ -674,14 +800,26 @@ function run() {
         enableSync()
         if (
           isMac &&
-          (!input.allowed() || (!input.active && !locked && !quiet && !hidden))
+          (!input.allowed() || (config.typingCat && !input.active && !locked && !quiet && !hidden))
         )
           permission.show(true, !input.allowed())
         break
       case 'permission':
         if (isMac)
-          permission.show(config.sync && !input.active && !config.paused)
+          permission.show(config.typingCat && config.sync && !input.active && !config.paused)
         break
+      case 'addCursorApp': {
+        if (!isMac || e.sender!==panel?.webContents) return
+        const file=await dialog.showOpenDialog(panel,{
+          title:tr('选择需要隐藏鼠标伙伴的应用','Hide cursor companion in these apps'),
+          defaultPath:'/Applications',
+          properties:['openFile','multiSelections'],
+          buttonLabel:tr('添加','Add'),
+          filters:[{name:tr('应用程序','Applications'),extensions:['app']}]
+        })
+        if (!file.canceled) setPref('cursorApps',[...config.cursorApps,...file.filePaths])
+        break
+      }
       case 'addQuietApp': {
         const file = await dialog.showOpenDialog(panel, {
           title: tr('选择全屏应用', 'Choose a fullscreen application'),
@@ -770,6 +908,8 @@ function run() {
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     closing = true
+    stopPetImports()
+    cursor.stop()
     permission?.close()
     stopWatching()
     stopAutoShift()
@@ -796,6 +936,9 @@ function run() {
     }
     systemLang = preferredLanguage()
     config = preferences(stored?.prefs)
+    // Old Lab profiles started in cursor-only mode whenever the cursor was enabled.
+    const migrating = stored?.prefs && !Object.hasOwn(stored.prefs, 'typingCat')
+    if (migrating) config.typingCat = !config.cursorEffect
     app.on('browser-window-focus', () => {
       if (config.language !== 'auto') return
       const next = preferredLanguage()
@@ -817,6 +960,7 @@ function run() {
       Number.isFinite(stored?.location?.y)
     )
       location = stored.location
+    if (migrating) save()
     if (isMac) app.dock.hide()
     Menu.setApplicationMenu(null)
     session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) =>
@@ -886,6 +1030,7 @@ function run() {
       if (
         closing ||
         locked ||
+        !config.typingCat ||
         hidden ||
         quiet ||
         config.paused ||
@@ -941,23 +1086,28 @@ function run() {
     tray.setToolTip('PawShift')
     if (!isMac) tray.on('click', showSettings)
     ready = true
+    if(studio){
+      try{stopPetImports=require('./pet-inbox.cjs').watch(app.getPath('userData'),importCompanion)}
+      catch(e){console.warn('PetInbox unavailable',e.code)}
+    }
     if (config.quietApps.length) watchApps()
     if (config.autoShift) watchAutoShift()
     reconcile()
     broadcast()
+    if (stored?.prefs && process.argv.includes('--workbench')) showSettings()
     if (!stored?.prefs) {
       showSettings()
       if (firstLaunch && isMac) {
         // Persist the first visit even if the user dismisses the guide immediately.
         flush()
         panel.once('ready-to-show', () => {
-          if (!closing && !input.allowed()) permission.offerSetup(enableSync)
+          if (!closing && config.typingCat && !input.allowed()) permission.offerSetup(enableSync)
         })
       }
     }
     let last = state().allowed
     setInterval(() => {
-      if (!config.sync || closing) return
+      if (!config.typingCat || !config.sync || closing) return
       const allowed = input.allowed()
       if (allowed !== last) {
         last = allowed

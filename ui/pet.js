@@ -74,6 +74,7 @@ function sync(s) {
     s.lang === 'zh' ? '本次关闭提示' : 'Dismiss for this session'
   )
   Object.assign(PawArt.cats, s.skins)
+  if (!s.prefs.typingCat && pet?.audio) PawSound.stopExchange?.()
   if (!pet) {
     pet = new PawScene(canvas, {
       ...s.prefs,
@@ -83,11 +84,15 @@ function sync(s) {
       platform: s.platform,
       lang: s.lang
     })
-    pet.audio = true
+    pet.audio = s.prefs.typingCat
+    if (!s.prefs.typingCat) pet.setVisible(false)
     // A moving paw can uncover a stationary pointer.
     pet.afterPaint = refreshHit
-  } else pet.configure({ ...s.prefs, lang: s.lang, listening: s.active })
-  if (!s.hidden && !s.quiet && !s.prefs.privacy && !s.prefs.paused) {
+  } else {
+    pet.audio = s.prefs.typingCat
+    pet.configure({ ...s.prefs, lang: s.lang, listening: s.active })
+  }
+  if (s.prefs.typingCat && !s.hidden && !s.quiet && !s.prefs.privacy && !s.prefs.paused) {
     if (s.prefs.exchange && s.prefs.exchangeSound && !s.prefs.reducedMotion) PawSound.prepare('exchange')
     if (s.prefs.keyVolume) PawSound.prepare(s.prefs.keySound)
     if (s.prefs.mouseVolume) PawSound.prepare(s.prefs.mouseSound)
@@ -120,5 +125,5 @@ window.addEventListener('pointercancel', () => desk.act('dragStop'))
 window.addEventListener('lostpointercapture', () => desk.act('dragStop'))
 
 document.addEventListener('visibilitychange', () =>
-  pet?.setVisible(!document.hidden)
+  pet?.setVisible(pet.conf.typingCat && !document.hidden)
 )

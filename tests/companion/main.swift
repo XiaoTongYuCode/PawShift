@@ -1,0 +1,588 @@
+import AppKit
+import QuartzCore
+func fresh(_ f:Double=1)->Brain{
+    let b=Brain(x:685,y:390,scale:f,calm:false)
+    b.setBounds(1380,910);return b
+}
+for hz in [60,120] {
+    let dt=1.0/Double(hz)
+    let b=fresh()
+    var events=[Clip]()
+    var breath=[Double](), tail=[Double](), ear=[Double]()
+    var hits=[Side]()
+    b.onHit={side,_,_ in hits.append(side)}
+    for i in 0..<(hz*89) {
+        let t=Double(i)*dt, m=t*1000
+        if i<=hz/2{b.pointerMove(685-430*t,390,m)}
+        if i==hz*85{b.pointerMove(490,390,m)}
+        if i==hz*87+hz/4{b.press(.left,490,390,m)}
+        if i==hz*87+hz*3/4{b.press(.right,490,390,m)}
+        if i==hz*88+hz/4{b.press(.both,490,390,m)}
+        let old=b.state, out=b.update(dt,m)
+        precondition(out.x.isFinite && out.y.isFinite && out.pose.root.yaw.isFinite)
+        if b.state != old {
+            events.append(b.state)
+            print(String(format:"%d Hz  %+7.3f   %@",hz,t-0.5,b.state.rawValue))
+        }
+        if t>5 && t<20 {precondition(b.state == .sit)}
+        if t>66 && t<85 {precondition(b.state == .sleep)}
+        if t>78 && t<85 {
+            breath.append(out.pose.chest.y)
+            tail.append(out.pose.tail.curlSide)
+            ear.append(out.pose.earL.splay)
+        }
+    }
+    for channel in [breath,tail,ear] {
+        precondition(channel.max()! - channel.min()! > 0.025)
+        let changing=zip(channel,channel.dropFirst()).filter{abs($0-$1)>0.0000001}.count
+        precondition(changing > hz/4)
+    }
+    print("PASS breathing, tail and ear movement after 78 seconds at",hz,"Hz")
+    precondition([Clip.sit,.lieDown,.sleep,.wake].allSatisfy{events.contains($0)})
+    precondition(hits == [.left,.right,.both])
+    for side in [Side.left,.right,.both] {
+        let cat=fresh()
+        cat.trigger(.lieDown) // Explicit Rest is immediate even with a long idle clock.
+        var landed=false
+        cat.onHit={key,_,_ in landed=key==side}
+        for i in 0..<(6*hz) {
+            if i==5*hz{precondition(cat.state == .sleep);cat.press(side,685,390,5000)}
+            _=cat.update(dt,Double(i)*dt*1000)
+        }
+        precondition(landed)
+    }
+    for (radius,frames,expected) in [(23,5,Clip.purr360),(36,4,.purr360),(55,7,.purr360),(54,4,.spinFall),(195,4,.spinFall)] {
+        let cat=fresh()
+        var actual=Clip.idle
+        let samples=frames*hz/60
+        for i in 0..<(10*samples){
+            let x=685+Double(radius)*(1-2*abs(Double(i%(2*samples))/Double(samples)-1))
+            let ms=Double(i)*dt*1000+5000
+            cat.pointerMove(x,390,ms)
+            _=cat.update(dt,ms)
+            if cat.state == .spinFall || cat.state == .purr360 {actual=cat.state;break}
+        }
+        print(hz,"±",radius,frames,"/60 s",actual.rawValue,"expected",expected.rawValue)
+        precondition(actual==expected)
+    }
+    for direction in [-1.0,1.0] {
+        let cat=fresh()
+        cat.scroll(0,120*direction,0)
+        var active=false
+        for i in 0..<hz{_=cat.update(dt,Double(i)*dt*1000);active=active || cat.state == .roll}
+        precondition(active)
+    }
+    let cat=fresh()
+    var grip=0.0, loud=false
+    cat.onMeow={_ in loud=true}
+    for i in 0..<hz*4 {
+        if i==hz {cat.grab(height:12,dy:4)}
+        if i==hz*2 {cat.drop()}
+        if i==hz*3 {cat.meow(1)}
+        let pose=cat.update(dt,Double(i)*dt*1000)
+        grip=max(grip,pose.grip?.g ?? 0)
+        if i==hz*3 {precondition((pose.grip?.g ?? 0)<0.05)}
+    }
+    precondition(grip>0.90 && loud)
+    print("PASS \(hz) Hz sleep, wake, L/R/M, click from sleep, both wheel directions, grip, release, meow")
+}
+
+// Check pickup and release through the shared desktop and workbench stage.
+for (style,name) in ["yarn","bounce","tennis","beach"].enumerated() {
+    let stage=Stage(), w=1016.0, h=515.0
+    stage.layout(w,h,1)
+    let tag="v166110EFB460CA823CFFF5DF39221ACE7D32F8B777FFE5B2392825FFE1A3"
+    precondition(Coat.from(tag).ears == 6)
+    stage.config(.init(size:1.24,coat:style==0 ? "black" : tag+":"+String(style),yarn:true,smooth:true,spot:false))
+    precondition(stage.info.contains("toy="+name))
+    let initial=CGPoint(x:w*0.74,y:h*0.662-19)
+    let now={ProcessInfo.processInfo.systemUptime}
+    stage.move(initial,now());stage.appear(true)
+    stage.frame(1/120)
+    precondition(stage.isOver)
+    stage.down(initial,.left,now())
+    var progress=0.0
+    for i in 1...100 {
+        let p=CGPoint(x:initial.x-2.4*Double(i),y:initial.y-1.5*Double(i))
+        stage.move(p,now())
+        stage.frame(1/120)
+        progress=max(progress,stage.last?.grip?.g ?? 0)
+    }
+    stage.up(now())
+    for _ in 0..<100 {stage.frame(1/120)}
+    print(name,"drag peak grip",progress,"released",stage.last?.grip?.g ?? 0)
+    precondition(progress>0.95 && (stage.last?.grip?.g ?? 0)<0.05)
+    print("PASS Stage",name,"pickup, travel and release")
+}
+for hz in [60,120] {
+    for kind:Yarn.Kind in [.yarn,.bounce,.tennis,.beach] {
+        let ball=Yarn()
+        ball.bounds(640,0,400,1,again:true)
+        ball.kind=kind
+        precondition(ball.tail.isEmpty == (kind != .yarn))
+        ball.vx = -530;ball.release()
+        var peak=0.0,rebound=0
+        for _ in 0..<(15*hz) {
+            let down=ball.vy<0;ball.step(1.0/Double(hz),false)
+            if down && ball.vy>0 {rebound+=1}
+            peak=max(peak,ball.y)
+        }
+        precondition(!ball.moving && ball.y==0)
+        if kind == .bounce {precondition(rebound>=3 && peak>16)}
+        if kind == .yarn {precondition(peak==0)}
+        ball.kind = .yarn
+        precondition(ball.tail.count==15)
+        print("PASS",hz,kind,"max height",peak,"rebounds",rebound,"at rest")
+    }
+}
+
+do {
+    let stage=Stage()
+    stage.layout(1380,910,1)
+    stage.config(.init(size:1,yarn:true,smooth:true,spot:false))
+    let p=CGPoint(x:245,y:315), t=ProcessInfo.processInfo.systemUptime
+    stage.move(p,t); stage.appear(true)
+    stage.down(p,.left,t)
+    stage.move(CGPoint(x:p.x+10,y:p.y),t+0.015)
+    stage.frame(1/60)
+    precondition(!stage.pushing && stage.state == .pawLeft)
+    for n in 1...75 {
+        let dt=Double(n)/60
+        stage.move(CGPoint(x:p.x+15+dt*290,y:p.y),t+dt)
+        stage.frame(1/60)
+        precondition(stage.pushing && !stage.carriesBall)
+    }
+    precondition((stage.last?.grip?.g ?? 0)>0.95)
+    stage.up(t+1.25)
+    for _ in 0..<45 { stage.frame(1/60) }
+    precondition(!stage.hasPress && (stage.last?.grip?.g ?? 0)<0.05)
+    stage.suspend()
+    precondition(stage.root.isHidden && stage.gone && stage.wait == .infinity)
+    stage.root.isHidden=false
+    stage.resetTarget(CGPoint(x:310,y:350))
+    stage.frame(1/60)
+    precondition(stage.state == .idle && stage.last!.away < 1)
+    print("PASS click tolerance, sustained blank drag push, drop, suspension, screen change resets history")
+}
+
+// Verify the AppKit cursor families used in text fields, links and resize borders.
+do {
+    let app=NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    precondition(PointerGate.ordinary(.arrow))
+    for cursor in [NSCursor.iBeam,.pointingHand,.resizeLeftRight,.resizeUpDown,.crosshair,.openHand,.closedHand,.iBeamCursorForVerticalLayout] {
+        precondition(!PointerGate.ordinary(cursor))
+    }
+    var gate=PointerGate()
+    gate.sample(true,blocked:false,now:1)
+    gate.sample(true,blocked:false,now:1.040)
+    precondition(gate.allowed)
+    gate.sample(false,blocked:false,now:1.1)
+    precondition(!gate.allowed)
+    for i in 0..<12 {
+        let t=2+Double(i)*0.05
+        gate.sample(true,blocked:false,now:t)
+        gate.sample(true,blocked:false,now:t+0.039)
+        precondition(!gate.allowed)
+        gate.sample(false,blocked:false,now:t+0.0398)
+    }
+    for i in 0..<6 {
+        let t=3+Double(i)*5
+        gate.sample(true,blocked:false,now:t)
+        gate.sample(true,blocked:false,now:t+4.95)
+        precondition(!gate.allowed && !gate.fastCheck)
+        gate.sample(i%2==0,blocked:i%2==0,now:t+4.96)
+    }
+    gate.sample(true,blocked:false,now:34)
+    gate.sample(nil,blocked:false,now:38.9)
+    gate.sample(true,blocked:false,now:39)
+    gate.sample(true,blocked:false,now:43.999)
+    precondition(!gate.allowed)
+    gate.sample(true,blocked:false,now:44)
+    precondition(gate.allowed)
+    gate.sample(true,blocked:true,now:44.1)
+    precondition(!gate.allowed)
+    gate.sample(false,blocked:true,now:44.2,bypass:true)
+    precondition(gate.allowed)
+    gate.suspend()
+    gate.sample(true,blocked:false,now:45)
+    gate.sample(true,blocked:false,now:49.999)
+    precondition(!gate.allowed)
+    gate.sample(true,blocked:false,now:50)
+    precondition(gate.allowed)
+    print("PASS 5s continuous safe time, repeated interruptions, missing cursor, suppression and explicit bypass")
+    print("PASS AppKit cursor shapes, switching, 12 transient arrows, menu and bypass")
+}
+for hz in [60,120] {
+    let stage=Stage()
+    stage.layout(1380,910,2)
+    stage.config(.init(yarn:false,smooth:true,spot:false))
+    let t=ProcessInfo.processInfo.systemUptime, dt=1/Double(hz)
+    stage.move(CGPoint(x:130,y:160),t)
+    stage.appear(true)
+    for _ in 1...hz {stage.frame(dt)}
+    let puff=stage.root.sublayers!.filter{$0.zPosition==4}
+    let body=stage.root.sublayers!.first{$0.zPosition==2}!
+    precondition(puff.count==6 && stage.there==1)
+    stage.appear(false)
+    for i in 1...hz/2 {
+        stage.frame(dt)
+        if i==hz/10 {
+            precondition(stage.there>0.49 && stage.there<0.51)
+            precondition(puff.allSatisfy{!$0.isHidden && $0.opacity>0 && ($0 as? CAShapeLayer)?.path != nil})
+        }
+        if i==hz/5+1 {precondition(body.isHidden)}
+    }
+    precondition(stage.gone && stage.wait == .infinity && puff.allSatisfy{$0.isHidden})
+    let pt=CGPoint(x:810,y:500)
+    stage.move(pt,t+1.2)
+    stage.appear(true)
+    var bounce=false
+    for i in 1...hz/2 {
+        stage.frame(dt)
+        if body.transform.m22>1 {bounce=true}
+        if i==1 {precondition(stage.last!.away<1)}
+        if i==hz*3/10+1 {precondition(stage.there==1 && !body.isHidden)}
+    }
+    precondition(bounce)
+    stage.reduce(true)
+    stage.appear(false)
+    stage.frame(dt)
+    precondition(puff.allSatisfy{$0.isHidden} && CATransform3DIsIdentity(body.transform))
+    print("PASS",hz,"Hz, six puffs, 200 ms exit, 300 ms return, bounce, new anchor, reduced motion")
+}
+
+do {
+    let stage=Stage()
+    stage.layout(1280,800,1)
+    stage.config(.init(size:1,coat:"black",smooth:true,spot:false))
+    let p=CGPoint(x:300,y:340)
+    stage.move(p,ProcessInfo.processInfo.systemUptime)
+    stage.appear(true)
+    let body=stage.root.sublayers!.first{$0.zPosition==2}!
+    for _ in 1...60 {stage.frame(1/120)}
+    stage.appear(false)
+    for _ in 1...12 {stage.frame(1/120)}
+    let low=body.transform.m22
+    stage.appear(true)
+    stage.frame(1/120)
+    precondition(abs(body.transform.m22-low)<0.055)
+    for i in 0..<15 {
+        for _ in 1...7 {stage.frame(1/120)}
+        let last=body.transform.m22
+        stage.appear(i%2==1)
+        stage.frame(1/120)
+        precondition(abs(body.transform.m22-last)<0.085)
+    }
+    for _ in 1...52 {stage.frame(1/120)}
+    precondition(stage.gone)
+    print("PASS interrupted shrink and spring, 15 rapid reversals, no scale jump at handoff")
+}
+
+// Drive the shared stage without allocating IOSurfaces for the long timeline.
+// The packaged tests exercise painting, input routing and real display ticks.
+func quietStage(_ seed: Int, _ toy: Int, _ size: Double, _ preview: Bool) -> Stage {
+    let v = Stage()
+    let (w,h) = preview ? (525.0,466.0) : (2560.0,1352.0)
+    v.layout(w,h,0.0001)
+    v.config(.init(size:size,coat:"black:"+String(max(0,toy)),yarn:toy >= 0,spot:false))
+    var r = UInt64(seed)
+    v.idlePlay.sample = {
+        r = r &* 6364136223846793005 &+ 1442695040888963407
+        return Double(r >> 11) / 9007199254740992
+    }
+    let p = CGPoint(x:w*(preview ? 0.385 : 0.105),y:h*(preview ? 0.60 : 0.20))
+    v.resetTarget(p)
+    return v
+}
+func checkOutings() {
+    setbuf(stdout, nil)
+    var paths = Set<String>()
+    var seated = [Double](), asleep = [Double]()
+    for index in 0..<16 {
+        let preview = index % 2 == 0
+        let hz = index%4 < 2 ? 60 : 120
+        let toy = (index/2) % 4
+        let size = preview ? [0.75,1.5,2.4][(index/2)%3] : [0.5,1,1.6][(index/2)%3]
+        let s = quietStage(index+1,toy,size,preview), home = s.pointer, ball = s.ballCenter
+        var phases = [String](), sleeps = 0, changed = false, woke = false
+        var travel = 0.0, roll = 0.0, largest = 0.0
+        var sitStart = -1, sleepStart = -1
+        for frame in 0..<(hz*410) {
+            let old = s.state
+            let prev = s.last
+            autoreleasepool { s.frame(1.0/Double(hz)) }
+            let c = s.last!, phase = s.idlePlay.phase
+            if phases.last != phase.rawValue { phases.append(phase.rawValue) }
+            precondition(s.pointer == home && !s.hasPress && !s.carriesBall)
+            precondition(c.x.isFinite && c.y.isFinite && c.pose.root.yaw.isFinite)
+            if let p = prev { largest = max(largest, hypot(p.x-c.x,p.y-c.y)) }
+            travel = max(travel,hypot(c.x-home.x,c.y-home.y))
+            roll = max(roll,hypot(s.ballCenter.x-ball.x,s.ballCenter.y-ball.y))
+            if s.state != old {
+                if s.state == .sit { sitStart = frame }
+                if s.state == .lieDown {
+                    let seconds = Double(frame - sitStart) / Double(hz)
+                    precondition(old == .sit && sitStart >= 0 && seconds >= 20 && seconds <= 60 + 1.0/Double(hz))
+                    seated.append(seconds)
+                }
+                if s.state == .sleep { sleepStart = frame }
+                if phase == .wake && old == .sleep {
+                    let seconds = Double(frame - sleepStart) / Double(hz)
+                    precondition(sleepStart >= 0 && seconds >= 90 && seconds <= 240 + 1.0/Double(hz))
+                    asleep.append(seconds)
+                }
+            }
+            if s.state == .sleep {
+                if !changed { sleeps += 1 }
+                changed = true
+                if sleeps == 2 { break }
+            } else { changed = false }
+            if phase == .wake {
+                precondition(frame >= hz*110)
+                woke = true
+            }
+        }
+        let path = phases.joined(separator:"-")
+        print("cycle",index,"Hz",hz,"preview",preview,"size",size,"toy",toy,path,"roll",Int(roll),"travel",Int(travel),"max step",largest,"naps",sleeps)
+        paths.insert(path)
+        precondition(woke && sleeps == 2 && phases.contains("home") && s.last!.away < 3)
+        precondition(phases.contains("push") && roll > 12 && largest < 42)
+    }
+    precondition(paths.count >= 4)
+    precondition(seated.count == 32 && Set(seated).count > 1)
+    precondition(asleep.count == 16 && Set(asleep).count > 1)
+    print("PASS seated twice per cycle (s)",seated.map{String(format:"%.2f",$0)}.joined(separator:", "))
+    print("PASS asleep before play (s)",asleep.map{String(format:"%.2f",$0)}.joined(separator:", "))
+    print("PASS 16 completed outings,",paths.count,"different paths, all 4 toys and 2 display rates")
+}
+checkOutings()
+do {
+    let v = quietStage(61,-1,1,false)
+    var seen = Set<String>()
+    let b = v.ballCenter
+    for _ in 0..<(60*340) {
+        autoreleasepool { v.frame(1/60) }
+        seen.insert(v.idlePlay.phase.rawValue)
+    }
+    precondition(seen.contains("wander") && seen.contains("home") && !seen.contains("seek") && v.ballCenter == b)
+    v.reduce(true)
+    for _ in 0..<(60*340) {
+        autoreleasepool { v.frame(1/60) }
+        precondition(!v.idlePlay.active)
+    }
+    precondition(v.state == .sleep)
+    print("PASS toy off, solo walks and reduced motion")
+}
+for action in ["move","button","wheel","volume","drag","hide","pause","demo","calm","reconfigure"] {
+    let v = quietStage(7,0,1.5,true)
+    for _ in 0..<(60*330) {
+        autoreleasepool { v.frame(1/60) }
+        if v.idlePlay.pushing && v.idlePlay.elapsed > 0.35 { break }
+    }
+    precondition(v.idlePlay.pushing && (v.last?.grip?.g ?? 0) > 0.9)
+    let t = ProcessInfo.processInfo.systemUptime
+    let p = CGPoint(x:97,y:289)
+    let at = v.last!
+    switch action {
+    case "move": v.move(p,t)
+    case "button": v.down(p,.right,t)
+    case "wheel": v.scroll(0,80,t)
+    case "volume": v.volume(true)
+    case "drag": v.down(v.ballCenter,.left,t); v.move(p,t+0.012)
+    case "hide": v.appear(false)
+    case "pause": v.suspend()
+    case "demo": v.perform("left")
+    case "calm": v.reduce(true)
+    default: v.config(.init(size:1.5,coat:"orange",yarn:false))
+    }
+    precondition(!v.idlePlay.active)
+    v.frame(1/60)
+    if action != "drag" { precondition(!v.hasPress && (!v.here || v.last!.grip == nil)) }
+    let step = hypot(v.last!.x-at.x, v.last!.y-at.y)
+    print("handoff",action,v.state,"first step",step)
+    precondition(step < 35)
+    if action == "wheel" { precondition(v.state == .roll) }
+    if action == "volume" { precondition(v.state == .meow) }
+    if action == "drag" { precondition(v.carriesBall && v.pushing) }
+    if action == "demo" { precondition(v.state == .pawLeft) }
+    var paw = false
+    for _ in 0..<60 {
+        v.frame(1/60)
+        if v.state == .pawRight { paw = true }
+    }
+    if action == "button" { precondition(paw) }
+    if action == "move" { precondition(v.last!.away < 2 && v.pointer == p) }
+    if action == "hide" || action == "pause" {
+        precondition(v.gone && !v.idlePlay.active)
+        v.root.isHidden = false
+        v.appear(true); v.frame(1/60)
+        precondition(v.last!.grip == nil && v.last!.away < 1)
+    }
+}
+print("PASS all 10 ways to interrupt autonomous push")
+do {
+    let v = quietStage(29,1,1.5,true)
+    var outings = 0, sleepFrames = 0, wakes = [Int]()
+    var phase = v.idlePlay.phase
+    for _ in 0..<(60*1400) {
+        autoreleasepool { v.frame(1/60) }
+        if v.state == .sleep { sleepFrames += 1 }
+        let next = v.idlePlay.phase
+        if next != phase && next == .wake { wakes.append(sleepFrames); sleepFrames = 0 }
+        if next != phase && next == .nap { outings += 1; if outings == 4 { break } }
+        phase = next
+    }
+    print("PASS long idle, outings",outings,"nap lengths in frames",wakes)
+    precondition(outings >= 4 && Set(wakes).count >= 3)
+    precondition(wakes.allSatisfy { $0 >= 90*60 && $0 <= 240*60+1 })
+}
+
+// Check both endpoints, repeated reports of a stationary pointer, and input
+// near each deadline. A fresh stop must get a full dwell of its own.
+for hz in [60,120] {
+    let dt = 1.0/Double(hz)
+    let v = quietStage(12,0,1,true)
+    let p = v.pointer
+    let t = ProcessInfo.processInfo.systemUptime
+    for _ in 0..<(19*hz) { v.frame(dt) }
+    precondition(v.state == .sit)
+    v.move(CGPoint(x:p.x+85,y:p.y+25),t)
+    v.frame(dt)
+    precondition(v.state != .sit)
+    for _ in 0..<(19*hz) { v.frame(dt) }
+    precondition(v.state == .sit)
+    v.perform("rest")
+    for _ in 0..<(4*hz) where v.state != .sleep { v.frame(dt) }
+    precondition(v.state == .sleep)
+    var draws = 0
+    v.idlePlay.sample = { draws += 1; return 0 }
+    for i in 1..<(90*hz) {
+        if i % hz == 0 { v.move(v.pointer,t) }
+        v.frame(dt)
+        precondition(v.state == .sleep && draws == 1)
+    }
+    v.move(p,t+1)
+    v.frame(dt)
+    precondition(v.state == .wake && !v.idlePlay.active)
+    for _ in 0..<(66*hz) where v.state != .sleep { v.frame(dt) }
+    precondition(v.state == .sleep)
+    v.idlePlay.sample = { draws += 1; return 1 }
+    for _ in 1..<(240*hz) {
+        v.frame(dt)
+        precondition(v.state == .sleep && draws == 2)
+    }
+    v.frame(dt)
+    v.frame(dt)
+    precondition(v.idlePlay.phase == .wake)
+    print("PASS",hz,"Hz fresh sit after movement, immediate Rest, stationary reports, single draw per nap, 90s interruption and 240s wake")
+}
+
+// Exercise the live grid and contrast edges at workbench zoom, including
+// fractional pixel scales. Hold the eyes open so a blink is not a coat change.
+func checkCoatStability() {
+    let sesame="v10100829293015151DF0C44F15141A2929307E747EFFF9F149404AF8F5EF"
+    let siamese="v100009F1DCC0C096787BCDF4271B28533A38B17D79FFEFDF39262A654543"
+    let rig=Rig()
+    rig.transparentSurface=true
+    for (token,scale,angle) in [(sesame,4.1412,-1.12),(sesame,2.32,-0.785),(siamese,4.1412,-1.12)] {
+        rig.coat = .from(token)
+        let w=Int(136*scale),h=Int(122*scale),x=Double(w)*0.44,y=102*scale
+        let ctx=SkinProof.canvas(w,h)
+        let span=Int(x-37*scale)..<Int(x+21*scale)
+        let rows=Int(y-44*scale)..<Int(y+10*scale)
+        var prev=[Int](repeating:0,count:w*h),total=0,peak=0,detail=0
+        for frame in 0..<240 {
+            autoreleasepool {
+                var pose=Clip.sit.pose(Double(frame)/240,angle)
+                pose.root.yaw += angle
+                pose.eyes=Eyes()
+                ctx.clear(CGRect(x:0,y:0,width:w,height:h))
+                rig.draw(ctx,pose,x:x,y:y,scale:scale,density:1)
+                let pixels=ctx.data!.assumingMemoryBound(to:UInt8.self)
+                var jumps=0
+                for row in rows {
+                    for col in span {
+                        let i=row*w+col
+                        let red=Int(pixels[4*i])+255-Int(pixels[4*i+3])
+                        if frame>0 && abs(red-prev[i])>=100 {jumps+=1}
+                        if frame==0 && pixels[4*i+3]==255 && (token==sesame ? red>235 : red<140) {detail+=1}
+                        prev[i]=red
+                    }
+                }
+                peak=max(peak,jumps);total+=jumps
+            }
+        }
+        print("coat",rig.coat.pattern,scale,"accent pixels",detail,"large steps",total,"peak",peak)
+        precondition(Double(detail)>100*scale*scale && total<120 && peak<16)
+    }
+    print("PASS tuxedo chin, bib and socks and Siamese points over four seconds at 60 Hz")
+}
+checkCoatStability()
+
+// Run against the real stage on simulated frame times, without a physical cursor.
+func checkMeals() {
+    for (water,food,draw,expected) in [(2,0,0.0,4),(0,2,0.0,5),(1,0,0.0,7),(0,1,0.99,6),(0,2,0.99,6)] {
+        for (w,h,scale) in [(520.0,415.0,1.5),(2560.0,1352.0,0.5)] {
+            let v = Stage()
+            v.layout(w,h,0.0001)
+            v.config(.init(size:scale,spot:false))
+            v.resetTarget(CGPoint(x:w*0.38,y:h*0.57))
+            let trip = v.idlePlay
+            trip.sample = { draw }
+            trip.meals.configure(water,food)
+            var visited = false
+            for f in 0..<(60*42) {
+                v.frame(1/60)
+                guard let out = v.last else {continue}
+                precondition(out.x.isFinite && out.y.isFinite)
+                if trip.phase == .meal {
+                    precondition(f > 60*5 && trip.meals.action == expected)
+                    visited = true
+                    if expected == 7 && trip.elapsed > 2 {
+                        v.move(CGPoint(x:200,y:200),ProcessInfo.processInfo.systemUptime)
+                        precondition(!trip.active)
+                    }
+                    if expected == 5 && trip.elapsed > 2 {
+                        trip.meals.configure(0,0)
+                        v.frame(1/60)
+                        precondition(trip.phase != .meal)
+                    }
+                }
+                if visited && !trip.active {break}
+            }
+            print("meal",expected,w,visited,trip.phase,v.info)
+            precondition(visited && !trip.active)
+        }
+    }
+    let empty = Meals()
+    precondition(!empty.choose({ 0.0 }))
+    print("PASS meals: water, food, sniff, empty bowl, interruption, removal")
+}
+checkMeals()
+
+func checkPreviewActions() {
+    let actions: [(String,Clip)] = [
+        ("move",.walk),("left",.pawLeft),("right",.pawRight),("both",.pawBoth),
+        ("drag",.stretch),("load",.loading),("scroll",.roll),("meow",.meow),
+        ("gentle",.purr360),("hard",.spinFall),("rest",.lieDown)]
+    for hz in [60,120] {
+        let dt = 1.0 / Double(hz)
+        let stage = Stage()
+        stage.layout(520,415,0.0001)
+        stage.config(.init(size:1.45,yarn:true,spot:false))
+        stage.resetTarget(CGPoint(x:196,y:248))
+        for _ in 0..<hz { stage.previewFrame(dt) }
+        for (name,clip) in actions {
+            stage.previewAction(name)
+            var seen = false
+            for _ in 0..<(hz*2) {
+                stage.previewFrame(dt)
+                if stage.state == clip { seen = true }
+            }
+            precondition(seen,"Missed preview action: "+name)
+        }
+        print("PASS",hz,"Hz all eleven preview actions, simulated time")
+    }
+}
+checkPreviewActions()

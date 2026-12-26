@@ -1,0 +1,98 @@
+import Foundation
+import CoreGraphics
+import ImageIO
+
+enum SkinProof {
+    static let poses:[(String,Int,Double,Int)] = [
+        ("head",0,0.1,0),("move",1,0.12,1),("left",8,0.38,1),("right",9,0.38,7),
+        ("both",10,0.42,0),("drag",13,0.54,1),("load",4,0.32,7),("scroll",15,0.5,7),
+        ("meow",14,0.42,7),("gentle",12,0.1,0),("hard",11,0.63,7),("rest",6,0.2,7)]
+    static func canvas(_ w:Int,_ h:Int,_ opaque:Bool=false)->CGContext {
+        let c=CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,
+            space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.translateBy(x:0,y:Double(h));c.scaleBy(x:1,y:-1)
+        if opaque {c.setFillColor(rgb(0xF1F1EF));c.fill(CGRect(x:0,y:0,width:w,height:h))}
+        return c
+    }
+    static func png(_ ctx:CGContext)->Data {
+        let out=NSMutableData()
+        let f=CGImageDestinationCreateWithData(out,"public.png" as CFString,1,nil)!
+        CGImageDestinationAddImage(f,ctx.makeImage()!,nil)
+        CGImageDestinationFinalize(f)
+        return out as Data
+    }
+    static func pose(_ i:Int,_ u:Double,_ d:Int)->Pose {
+        let yaw=Double(d>4 ? d-8:d)*Double.pi/4
+        var p=Clip.allCases[i].pose(u,yaw)
+        p.root.yaw += yaw
+        return p
+    }
+    static func icons(_ style:String)->[String:String] {
+        let rig=Rig()
+        rig.coat = .from(style)
+        var result=[String:String]()
+        for (name,i,u,d) in poses {
+            let c=canvas(168,168)
+            var p=pose(i,u,d)
+            let head=name=="head"
+            if head {
+                // The camera already looks slightly down at the model.
+                p.root.yaw = -45 * DEG
+                p.head.yaw = 3 * DEG
+                p.head.pitch = -4 * DEG
+                p.head.roll = 0
+                p.eyes = Eyes(open:1,lookX:0,lookY:-0.36)
+            }
+            rig.portraitOnly=head
+            // Keep the speech bubble, spinning ears and high tail in the tile.
+            let longEars = rig.coat.ears == 5
+            let actionZoom:Double
+            switch name {
+            case "meow": actionZoom = 1.01
+            case "hard": actionZoom = longEars ? 1.02:1.12
+            case "load" where longEars: actionZoom = 1.13
+            case "drag": actionZoom = 1.16
+            case "both" where longEars: actionZoom = 1.13
+            default: actionZoom = 1.21
+            }
+            let zoom=head ? [2.52,2.68,2.80,2.45,2.96,2.18,2.52][rig.coat.ears]:actionZoom
+            let face=project(rig.solve(p).head)
+            let centerX:Double
+            switch name {
+            case "meow": centerX=93
+            case "hard" where longEars: centerX=94
+            case "right" where rig.coat.tail==6: centerX=74
+            default: centerX=84
+            }
+            let x=head ? 82-face.x*zoom:centerX
+            let y=head ? [102.0,83,86,79,86,106,83][rig.coat.ears]-face.y*zoom:122
+            let bounds = name=="meow" ? CGRect(x:3,y:4,width:162,height:160):nil
+            rig.draw(c,p,x:x,y:y,scale:zoom,density:1,view:bounds)
+            result[name]="data:image/png;base64,"+png(c).base64EncodedString()
+        }
+        return result
+    }
+    static func run(_ args:[String]) {
+        guard args.count>=3 else{return}
+        if args[1]=="--skin-icons" {
+            FileHandle.standardOutput.write(try! JSONEncoder().encode(icons(args[2])))
+            exit(0)
+        }
+        guard args[1]=="--skin-sheet" || args[1]=="--skin-check" else{return}
+        let rig=Rig(), cols=args[1]=="--skin-check" ? 8:7
+        let styles=Array(args.dropFirst(2).prefix(12)), unit=222
+        let rows=cols==8 ? 16:styles.count
+        let c=canvas(cols*unit,rows*unit,true)
+        for y in 0..<rows {
+            rig.coat = .from(styles[y%styles.count])
+            for x in 0..<cols {
+                let indices=[0,1,3,10,13,6,2], phases=[0.05,0.25,0.21,0.45,0.57,0.2,0.32]
+                let i=cols==8 ? y:indices[x],dir=cols==8 ? x:[0,7,6,0,1,7,3][x]
+                let p=pose(i,cols==8 ? (i==11 ? 0.65:0.4):phases[x],dir)
+                rig.draw(c,p,x:Double(x*unit+111),y:Double(y*unit+166),scale:1.68,density:2)
+            }
+        }
+        FileHandle.standardOutput.write(png(c))
+        exit(0)
+    }
+}
