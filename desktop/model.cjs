@@ -11,6 +11,7 @@ const defaults = Object.freeze({
   cursorEffect: false,
   cursorCoat: 'cloud',
   cursorToys: {},
+  cursorAvatars: {},
   cursorSkins: [],
   cursorAvoid: true,
   cursorYarn: false,
@@ -55,6 +56,7 @@ function normalize(key, value) {
     /^skin-[a-z][a-z0-9-]{0,31}$/.test(value)
   )
     return value
+  if (key==='cursorAvatars') return CursorSkins.avatarMap(value)
   if (key==='cursorToys') return CursorSkins.toyMap(value)
   if (key==='cursorSkins') return CursorSkins.collection(value).map(it=>it.skin)
   if (key==='cursorCoat' && typeof value==='string' && /^user-v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}$/.test(value))return value

@@ -44,7 +44,9 @@ private let EARL = 7, EARR = 8, SKULL = 6, TAIL = 5
 
 final class Rig {
     var coat = Coat.black
-    var portraitOnly=false
+    enum Portrait { case head, bust }
+    var portrait: Portrait?
+    private var portraitOnly: Bool { portrait == .head }
     private var skullIndex=0
     private var snoutPath:CGPath?
     private struct InnerEar {
@@ -579,8 +581,8 @@ final class Rig {
     /// Paints one pose at a point of a context whose y axis points down. `density` = pixels per point.
     func draw(_ ctx: CGContext, _ pose: Pose, x: Double, y: Double, scale: Double, density: Double, view: CGRect? = nil) {
         let px = transparentSurface ? min(3, scale * density) : scale * density, hi = px > 3, k = solve(pose); build(k, pose, false); ctx.saveGState(); ctx.translateBy(x: x, y: y); ctx.scaleBy(x: scale, y: scale)
-        if !portraitOnly {drawShadow(ctx, pose, hi, px)}; drawFx(ctx, pose, k, front: false, view: nil); if hi { build(k, pose, true) }; let step = hi ? 1 : 2; supports(step); skin(px, step, k, pose)
-        if !portraitOnly {ctx.setFillColor(rgb(0xF6F6F3)); ctx.addPath(curves(trace(sum, 3.1, 6, all))); ctx.fillPath()}
+        if portrait == nil {drawShadow(ctx, pose, hi, px)}; drawFx(ctx, pose, k, front: false, view: nil); if hi { build(k, pose, true) }; let step = hi ? 1 : 2; supports(step); skin(px, step, k, pose)
+        if portrait == nil {ctx.setFillColor(rgb(0xF6F6F3)); ctx.addPath(curves(trace(sum, 3.1, 6, all))); ctx.fillPath()}
         let fur=curves(trace(sum,0,1,all))
         let grouped=coat.pattern==8 && !portraitOnly
         ctx.setFillColor(coat.fur)

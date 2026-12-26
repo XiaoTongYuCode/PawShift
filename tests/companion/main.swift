@@ -710,3 +710,48 @@ func checkStudioLife() {
     }
 }
 checkStudioLife()
+
+func checkRefills() {
+    for (width, height, scale) in [(305.0,290.0,0.6),(520,415,1.45),(620,465,2.2)] {
+        let bounds = CGRect(x:0,y:0,width:width,height:height)
+        let meals = Meals()
+        func step(_ dt: Double) { meals.step(dt,bounds,scale,playing:false) }
+        meals.configure(1,1)
+        step(1)
+        precondition(!meals.refillPreview(at:meals.target), "Desktop stays click-through")
+        meals.preparePreview()
+        step(1)
+        let water = meals.target
+        precondition(!meals.refillPreview(at:water))
+        meals.preview(7)
+        let food = meals.target
+        precondition(meals.levels == [1,0] && !meals.refillPreview(at:water))
+        precondition(!meals.refillPreview(at:CGPoint(x:food.x-34*scale,y:food.y)))
+        precondition(meals.refillPreview(at:CGPoint(x:food.x,y:food.y-11*scale)))
+        step(0.45)
+        precondition(meals.levels[1]>0 && meals.levels[1]<1)
+        precondition(meals.refillPreview(at:food))
+        step(0.42)
+        precondition(meals.levels == [1,1], "Double click must not restart pouring")
+        meals.preview(7)
+        precondition(meals.refillPreview(at:food))
+        step(0.22)
+        meals.preview(7)
+        step(1)
+        precondition(meals.levels == [1,0], "Empty demo cancels a previous pour")
+        let brain = Brain(x:0,y:0,scale:scale,calm:false)
+        var out = brain.update(0.016, 1000)
+        meals.preview(4)
+        meals.animate(&out,0.016,4.44,false)
+        precondition(meals.levels[0] > 0.50 && meals.levels[0] < 0.51)
+        meals.stop()
+        meals.preview(4)
+        meals.animate(&out,0.016,4.9,false)
+        precondition(meals.levels == [0,0], "A partial last sip should still empty the bowl")
+        precondition(meals.refillPreview(at:water))
+        step(1)
+        precondition(meals.levels == [1,0])
+    }
+    print("PASS empty bowl hit regions, separate supplies, refill timing and desktop isolation")
+}
+checkRefills()

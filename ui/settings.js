@@ -256,7 +256,7 @@ function syncPreview(){
   stageNode.classList.toggle('demo-only',disabled)
   stageNode.dataset.label=tx('仅预览','Preview')
   stageNode.setAttribute('aria-labelledby','tab-'+activeCat)
-  yard.setAttribute('aria-label',tx('鼠标伙伴玩耍区','Cursor playground'))
+  yard.setAttribute('aria-label',tx('鼠标伙伴玩耍区，点击空碗添加水或食物','Cursor playground. Click an empty bowl to refill it.'))
   gestures.refresh(p.cursorCoat,lang)
   sizeTyping(p.scale)
   const showTyping=!document.hidden && !playing
@@ -448,7 +448,7 @@ function render(s) {
     const selector=node('div',{id:'cursorPicker'})
     $('panel').append(selector)
     SkinPicker.mount(selector,s.prefs.cursorCoat,s.prefs.cursorSkins,lang,(action,v)=>
-      action==='choose'?desk.set('cursorCoat',v):desk.cursorSkin(action,v))
+      action==='choose'?desk.set('cursorCoat',v):desk.cursorSkin(action,v),s.prefs.cursorAvatars)
     row('大小','Size','cursorSize')
     $('panel').append(PetCreator.row(lang,()=>desk.copyPetPrompt()))
     const avoid=row('自动避让','Auto-hide','cursorAvoid')

@@ -44,3 +44,11 @@
  #studio-frame .copy-pet.copied{color:#9ce3c0;background:#204537}
 }
 @media(prefers-reduced-motion:reduce){.row.pet-creator .copy-pet{transition:none}}
+
+.cursor-picker .skin-grid[hidden],.cursor-picker .avatar-options[hidden]{display:none}
+.cursor-picker .skin-title button[aria-expanded=true]{color:var(--skin-link);background:var(--skin-hover)}
+.cursor-picker .avatar-options{display:flex;gap:6px;padding:1px 0}
+.cursor-picker .avatar-option{display:flex;align-items:center;justify-content:center;gap:4px;flex:1 1 0;min-width:0;height:var(--skin-size);padding:0 4px;margin:0;border:0;border-radius:12px;background:var(--skin-hover);color:inherit;font-size:12px;cursor:pointer}
+.cursor-picker .avatar-option img{width:min(53%,var(--skin-size));height:auto}
+.cursor-picker .avatar-option:is([aria-pressed=true],:hover){box-shadow:inset 0 0 0 2px var(--skin-link);color:var(--skin-link)}
+@container (width < 300px){.cursor-picker .avatar-option{flex-direction:column;gap:0;font-size:11px}.cursor-picker .avatar-option img{height:calc(var(--skin-size) - 18px);width:auto}}

@@ -4,7 +4,7 @@ import ImageIO
 
 enum SkinProof {
     static let poses:[(String,Int,Double,Int)] = [
-        ("head",0,0.1,0),("move",1,0.12,1),("left",8,0.38,1),("right",9,0.38,7),
+        ("move",1,0.12,1),("left",8,0.38,1),("right",9,0.38,7),
         ("both",10,0.42,0),("drag",13,0.54,1),("load",4,0.32,7),("scroll",15,0.5,7),
         ("meow",14,0.42,7),("gentle",12,0.1,0),("hard",11,0.63,7),("rest",6,0.2,7)]
     static func canvas(_ w:Int,_ h:Int,_ opaque:Bool=false)->CGContext {
@@ -27,23 +27,40 @@ enum SkinProof {
         p.root.yaw += yaw
         return p
     }
+    // Portraits share the same skeleton, coat and face as the live companion.
+    // The crop is independent of the action thumbnails and of the desktop pose.
+    static func portrait(_ rig: Rig, _ style: String) -> String {
+        let bust = style == "bust"
+        var p = pose(bust ? 3 : 0, 0.1, 0)
+        p.root.yaw = style == "front" ? 0 : -45 * DEG
+        p.head.yaw = style == "front" ? 0 : 3 * DEG
+        p.head.pitch = -4 * DEG
+        p.head.roll = 0
+        p.eyes = Eyes(open:1, lookX:0, lookY:-0.36)
+        let c = canvas(168,168)
+        rig.portrait = bust ? .bust : .head
+        defer { rig.portrait = nil }
+        let face = project(rig.solve(p).head)
+        let ears = rig.coat.ears
+        let zoom = [2.52,2.68,2.80,2.45,2.96,2.18,2.52][ears] * (bust ? 0.89 : (style == "front" && ears != 0 ? 0.92 : 1))
+        let cy = [102.0,83,86,79,86,106,83][ears] * (bust ? 0.89 : (style == "front" && ears != 0 ? 0.92 : 1))
+        if bust {
+            c.addEllipse(in: CGRect(x:9,y:1,width:150,height:155))
+            c.clip()
+        }
+        rig.draw(c,p,x:(bust ? 79:82)-face.x*zoom,y:cy-face.y*zoom,scale:zoom,density:1)
+        return "data:image/png;base64," + png(c).base64EncodedString()
+    }
     static func icons(_ style:String)->[String:String] {
         let rig=Rig()
         rig.coat = .from(style)
         var result=[String:String]()
+        for style in ["head","bust","front"] {
+            result[style] = portrait(rig,style)
+        }
         for (name,i,u,d) in poses {
             let c=canvas(168,168)
-            var p=pose(i,u,d)
-            let head=name=="head"
-            if head {
-                // The camera already looks slightly down at the model.
-                p.root.yaw = -45 * DEG
-                p.head.yaw = 3 * DEG
-                p.head.pitch = -4 * DEG
-                p.head.roll = 0
-                p.eyes = Eyes(open:1,lookX:0,lookY:-0.36)
-            }
-            rig.portraitOnly=head
+            let p=pose(i,u,d)
             // Keep the speech bubble, spinning ears and high tail in the tile.
             let longEars = rig.coat.ears == 5
             let actionZoom:Double
@@ -55,8 +72,6 @@ enum SkinProof {
             case "both" where longEars: actionZoom = 1.13
             default: actionZoom = 1.21
             }
-            let zoom=head ? [2.52,2.68,2.80,2.45,2.96,2.18,2.52][rig.coat.ears]:actionZoom
-            let face=project(rig.solve(p).head)
             let centerX:Double
             switch name {
             case "meow": centerX=93
@@ -64,13 +79,10 @@ enum SkinProof {
             case "right" where rig.coat.tail==6: centerX=74
             default: centerX=84
             }
-            let x=head ? 82-face.x*zoom:centerX
-            let y=head ? [102.0,83,86,79,86,106,83][rig.coat.ears]-face.y*zoom:122
             let bounds = name=="meow" ? CGRect(x:3,y:4,width:162,height:160):nil
-            rig.draw(c,p,x:x,y:y,scale:zoom,density:1,view:bounds)
+            rig.draw(c,p,x:centerX,y:122,scale:actionZoom,density:1,view:bounds)
             result[name]="data:image/png;base64,"+png(c).base64EncodedString()
         }
-        rig.portraitOnly = false
         let dog = (1...3).contains(rig.coat.muzzle)
         let yaw = -Double.pi/4
         for (i,name) in Study.names.enumerated() {

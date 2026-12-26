@@ -30,9 +30,9 @@ PawShift 的灵感来自[这条抖音视频](https://www.douyin.com/video/771046
 
 | 设备 | 安装包 |
 | --- | --- |
-| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.3/PawShift-1.1.3-macOS-arm64.dmg) |
-| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.3/PawShift-1.1.3-macOS-x64.dmg) |
-| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.3/PawShift-1.1.3-Windows-x64-setup.exe) |
+| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.0/PawShift-1.1.0-macOS-arm64.dmg) |
+| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.0/PawShift-1.1.0-macOS-x64.dmg) |
+| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.0/PawShift-1.1.0-Windows-x64-setup.exe) |
 
 Mac 支持 macOS 13 及以上版本。在苹果菜单的「关于本机」里查看芯片类型。打开对应的 DMG，把左侧的 PawShift 拖进右侧「应用程序」，再从「应用程序」启动。升级前请先退出正在运行的 PawShift。
 
@@ -53,7 +53,8 @@ Windows 用户运行安装程序，按提示完成安装。可以选择创建桌
 在 macOS 14 及以上的打包版中，打开工作台，选择「鼠标伙伴」并打开右上角开关。打字猫和鼠标伙伴可分别开启。横向滚动左侧底部的动作栏，点选十八种动作，在右侧切换九种猫狗外观、大小和玩具。自动避让会在离开文本、链接或菜单五秒后恢复显示，也可以指定需要隐藏伙伴的应用。
 
 - 在「自定义宠物」复制说明，交给自己的 AI 工具描述想要的外观和玩具。导入只接受受限的 JSON 数据，动作使用内置骨骼。
-- 小窗常驻水碗和饭碗。移出指针后，伙伴会自行散步、玩球、探访碗或休息。坐下后随机等 8 至 16 秒，再从蜷成一团、揣手睡、侧躺睡和翻肚睡中选一种。移动指针即可让它重新跟随。
+- 选中伙伴后，点「外观」右侧的相机切换斜侧、半身、正面头像。每个内置和导入的伙伴都能单独设置。皮肤文件的可选字段 `avatar` 对应 `head`、`bust`、`front`，省略时使用模板的取景。头像设置只影响选择栏。
+- 小窗常驻水碗和饭碗。点击空碗即可加水或添粮。移出指针后，伙伴会自行散步、玩球、探访碗或休息。坐下后随机等 8 至 16 秒，再从蜷成一团、揣手睡、侧躺睡和翻肚睡中选一种。移动指针即可让它重新跟随。
 - 打开「吃饭与喝水」可在桌面摆出两个碗，分别加水、添粮或清空。伙伴可能只闻一闻，碰到空碗还会撒娇。小窗中的演示使用独立的食物和水。
 - 鼠标伙伴的预览与桌面使用相同的 Swift 动画代码，预览单独演示。macOS 13 和 Windows 版提供打字猫。
 

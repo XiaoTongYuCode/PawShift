@@ -95,9 +95,11 @@ const SkinPicker=(()=>{
    }
    rail.onfocusin=e=>{if(e.target.matches(':focus-visible'))show(e.target,true)}
  }
- function mount(root,id,list,lang,act){
+ function mount(root,id,list,lang,act,portraits){
    const items=CursorSkins.items(list)
-   const key=JSON.stringify([id,lang,items.slice(CursorSkins.presets.length).map(i=>[i.id,i.zh])])
+   const overrides=CursorSkins.avatarMap(portraits)
+   const portrait=it=>overrides[it.id]||it.skin.avatar
+   const key=JSON.stringify([id,lang,items.map(i=>[i.id,i.zh,portrait(i)])])
    if(root.__key===key)return
    root.__key=key
    const tx=(zh,en)=>lang==='zh'?zh:en
@@ -141,7 +143,46 @@ const SkinPicker=(()=>{
      const ns='http://www.w3.org/2000/svg'
      const svg=document.createElementNS(ns,'svg'),path=document.createElementNS(ns,'path')
      svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
-     path.setAttribute('d',d);svg.append(path);b.append(svg);title.append(b)
+     path.setAttribute('d',d);svg.append(path);b.append(svg);title.append(b);return b
+   }
+   const edit=tool('skin-avatar',tx('自定义头像','Customize portrait'),
+     'M8 6l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',()=>showPortraits(!choices.hidden))
+   edit.dataset.focus='edit-avatar'
+   edit.setAttribute('aria-expanded','false')
+   const choices=create('div','avatar-options')
+   choices.setAttribute('role','group')
+   choices.setAttribute('aria-label',edit.title)
+   choices.hidden=true
+   root.insertBefore(choices,msg)
+   function showPortraits(close){
+     choices.hidden=close
+     grid.hidden=!close
+     edit.setAttribute('aria-expanded',String(!close))
+     if(close){
+       edit.focus({preventScroll:true})
+       return
+     }
+     if(!choices.childElementCount){
+       const current=portrait(items.find(it=>it.id===id))
+       const names={head:tx('斜侧','Angle'),bust:tx('半身','Bust'),front:tx('正面','Front')}
+       for(const avatar of CursorSkins.avatars){
+         const b=button('avatar-option','',()=>{
+           showPortraits(true)
+           if(avatar!==current)return act('avatar',{id,avatar})
+         })
+         b.dataset.avatar=avatar
+         b.setAttribute('aria-pressed',String(avatar===current))
+         const face=new Image()
+         face.draggable=false;face.alt=''
+         image(face,id,avatar)
+         b.append(face,create('span','',names[avatar]))
+         choices.append(b)
+       }
+     }
+     choices.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+   }
+   root.onkeydown=e=>{
+     if(!choices.hidden&&e.key==='Escape'){e.stopPropagation();e.preventDefault();showPortraits(true)}
    }
    tool('skin-save',tx('导出当前外观为 JSON','Export JSON'),'M12 15V3M7.5 7.5 12 3l4.5 4.5M5 11H4v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8h-1',()=>act('export',id))
    tool('skin-add',tx('导入鼠标伙伴 JSON','Import cursor skin JSON'),'M12 4v16M4 12h16',()=>file.click())
@@ -168,7 +209,7 @@ const SkinPicker=(()=>{
      if(it.id===id)selected=b
      const face=new Image()
      face.alt='';face.draggable=false
-     image(face,it.id,'head')
+     image(face,it.id,portrait(it))
      b.title=tx(it.zh,it.en)
      b.setAttribute('aria-label',b.title)
      b.append(face)

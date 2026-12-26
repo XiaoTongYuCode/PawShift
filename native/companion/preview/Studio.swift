@@ -71,13 +71,16 @@ private final class Playground: NSView {
         guard win.isVisible && win.occlusionState.contains(.visible) else {return}
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        advance(dt)
+        pace(link,now)
+        CATransaction.commit()
+    }
+    func advance(_ dt:Double) {
         if let delay = roamDelay {
             if delay > dt { roamDelay = delay-dt }
             else { roamDelay = nil; stage.leavePreview() }
         }
         stage.previewFrame(dt)
-        pace(link,now)
-        CATransaction.commit()
     }
     func play(_ id:String){
         lastPointer=nil
@@ -100,6 +103,11 @@ private final class Playground: NSView {
         let p = stage.touchesYarn(raw) || stage.carriesBall ? raw :
             CGPoint(x:max(56*size,min(bounds.width-56*size,raw.x)),
                     y:max(116*size,min(bounds.height-30*size,raw.y)))
+        if id=="left", !stage.touchesYarn(raw), !stage.carriesBall,
+           stage.idlePlay.meals.refillPreview(at:raw) {
+            lastPointer = p
+            return
+        }
         if id=="move" {
             if p != lastPointer {stage.previewMove(p,t)}
         } else {
@@ -127,7 +135,7 @@ public func pawStudio(_ pointer:UnsafeMutableRawPointer, _ command:UnsafePointer
         view.layoutIn(parent,values,skin:custom)
         current=view
     } else if id=="info" {
-        return strdup(current.map{$0.stage.info + " skin=" + $0.stage.skinTag} ?? "off")
+        return strdup(current.map{$0.stage.info + " bowls=" + $0.stage.idlePlay.meals.levels.map { String(Int(($0*100).rounded())) }.joined(separator:",") + " skin=" + $0.stage.skinTag} ?? "off")
     } else if id=="off" {
         current?.stop()
         current?.removeFromSuperview()

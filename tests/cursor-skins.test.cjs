@@ -57,3 +57,20 @@ test('cloud as default, older templates import, independent toys, legacy setting
  assert.equal(sk.effective(id,c.list,c.toys).toy,'bounce')
  assert.equal(sk.layoutKey('orange',[],{orange:'beach'}),sk.token(sk.get('orange').skin)+':3')
 })
+test('portraits travel with every coat and never change motion or toy identity',()=>{
+ const all=sk.add([],{...demo,avatar:'front',toy:'beach'})
+ assert.equal(sk.effective('sesame').avatar,'bust')
+ assert.equal(sk.effective('black').avatar,'head')
+ assert.throws(()=>sk.normalize({...demo,avatar:'https://example.org/image.png'}))
+ assert.throws(()=>sk.changeAvatar('missing',[],{},'front'))
+ assert.deepEqual(preferences({cursorAvatars:{black:'front',cloud:7,sesame:'bust'}}).cursorAvatars,{black:'front'})
+ for(const {id,skin} of sk.items(all.list))for(const avatar of sk.avatars){
+   const next=sk.changeAvatar(id,all.list,{},avatar)
+   const saved=preferences({cursorCoat:id,cursorSkins:next.list,cursorAvatars:next.avatars})
+   const exported=sk.effective(id,saved.cursorSkins,saved.cursorToys,saved.cursorAvatars)
+   assert.equal(exported.avatar,avatar)
+   assert.equal(exported.toy,skin.toy)
+   assert.equal(sk.renderKey(id,saved.cursorSkins),sk.renderKey(id,all.list))
+   assert.deepEqual(sk.add([],exported).list[0],exported)
+ }
+})

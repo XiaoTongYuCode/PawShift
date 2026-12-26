@@ -4,6 +4,14 @@ import CoreGraphics
 struct Dish:Decodable {
     var x:Double,y:Double,level:Double
     var pouring:Double?
+    // Rim and tapered base in the same coordinates as paint, with tap slop.
+    func contains(_ p: CGPoint, scale: Double) -> Bool {
+        guard scale > 0 else { return false }
+        let dx = abs(p.x-x)/scale, dy = (p.y-y)/scale
+        let pad = max(2, 4/scale)
+        let u = dx/(21+pad), v = (dy+11)/(9+pad)
+        return u*u+v*v <= 1 || (dy >= -11 && dy <= 5+pad && dx <= 19+pad-(dy+11)*0.18)
+    }
     func paint(_ c:CGContext,_ scale:Double,_ water:Bool,_ wave:Double,_ dog:Bool,_ lip:Bool=false, shadow:Bool=true) {
         c.saveGState();defer {c.restoreGState()}
         c.translateBy(x:x,y:y);c.scaleBy(x:scale,y:scale)

@@ -21,7 +21,7 @@ test('bilingual prompt includes each supported enum and sanitized current style,
  for(const lang of ['en','zh']){
    const prompt=creator.prompt({...pal,name:'UNTRUSTED $()'},lang,'/Users/user/My $Lab/import-pet.sh','/Users/user')
    assert(!prompt.includes('UNTRUSTED')&&!prompt.includes('/Users/user'))
-   for(const value of [...sk.fields,...Object.values(sk.options).flat(),...sk.toys,...sk.templates.map(it=>it.id)])assert(prompt.includes(value))
+   for(const value of [...sk.fields,...Object.values(sk.options).flat(),...sk.toys,...sk.avatars,...sk.templates.map(it=>it.id)])assert(prompt.includes(value))
    const example=JSON.parse(prompt.split('\n').find(l=>l.startsWith('{')))
    assert.deepEqual(sk.normalize(example),{...sk.normalize(pal),name:example.name})
    assert.deepEqual(prompt.split('\n').filter(l=>l.startsWith('/bin/sh')),['/bin/sh "$HOME/My \\$Lab/import-pet.sh" "./pet.pawcursor.json"'])

@@ -13,10 +13,11 @@ const PetCreator=(()=>{
       body:'标准 敦实 低腹 圆身',
       muzzle:'猫脸 犬吻 短吻 长吻 小鼻头',
       marking:'纯色 虎斑 额斑 眼罩 眉斑 脸颊 下颌 单眼斑 白胸白爪 重点色',
+      avatar:'斜侧头像 半身头像 正面头像',
       toy:'毛线球 弹力球 网球 沙滩球',
       colors:'毛色 轮廓 眼圈 瞳孔 外耳 内耳 吻部 鼻头 花纹'
     }
-    const fields={...skins.options,colors:skins.fields,toy:skins.toys}
+    const fields={...skins.options,colors:skins.fields,avatar:skins.avatars,toy:skins.toys}
     function values(key,items){
       const labels=names[key].split(' ')
       return key+' · '+items.map((v,i)=>zh?v+'('+labels[i]+')':v).join(', ')

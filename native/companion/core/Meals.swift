@@ -25,16 +25,31 @@ final class Meals {
             b.dirty = true
         }
     }
-    // Preview servings belong to the small stage. Replaying an action never
-    // consumes a serving or places a bowl on the desktop.
+    // The preview has its own supplies. A second demo can finish a half serving.
+    var levels: [Double] { bowls.map { $0.dish.level } }
+    @discardableResult
+    func refillPreview(at point: CGPoint) -> Bool {
+        guard isPreview, let i = bowls.firstIndex(where: { $0.dish.contains(point, scale:size) }) else { return false }
+        let b = bowls[i]
+        if b.dish.pouring != nil { return true }
+        guard b.dish.level <= 0 else { return false }
+        serve(i, b.token+1)
+        return true
+    }
     func preview(_ clip: Int) {
         preparePreview()
         index = clip == 4 ? 0 : 1
         let b = bowls[index]
         action = clip
-        original = clip == 7 ? 0 : 1
+        if clip == 7 {
+            b.dish.pouring = nil
+            b.dish.level = 0
+        } else if clip == 4 || clip == 5 {
+            if b.dish.pouring != nil || b.dish.level <= 0 { b.dish.level = 1 }
+            b.dish.pouring = nil
+        }
+        original = b.dish.level
         token = b.token
-        b.dish.level = original
         b.wave = -1
         b.dirty = true
     }
@@ -48,18 +63,23 @@ final class Meals {
         for (i, key) in [water,food].enumerated() {
             let b = bowls[i]
             guard key != b.token else { continue }
-            b.token = key
-            b.dish.level = 0
-            b.dish.pouring = key > 1 ? 0 : nil
-            b.dirty = true
-            b.patch.layer.isHidden = key == 0
-            if key > 0 {
-                // Give a fresh bowl a chance before the shortest seated pause ends.
-                preferred = i
-                delay = Double.random(in: 6...RestTiming.seated.lowerBound)
-                wait = 0
-            } else if preferred == i { preferred = nil }
+            serve(i,key)
         }
+    }
+    private func serve(_ i:Int, _ key:Int) {
+        let b = bowls[i]
+        b.token = key
+        b.dish.level = 0
+        b.dish.pouring = key > 1 ? 0 : nil
+        b.wave = -1
+        b.dirty = true
+        b.patch.layer.isHidden = key == 0
+        if key > 0 {
+            // Give a fresh bowl a chance before the shortest seated pause ends.
+            preferred = i
+            delay = Double.random(in: 6...RestTiming.seated.lowerBound)
+            wait = 0
+        } else if preferred == i { preferred = nil }
     }
     func step(_ dt: Double, _ bounds: CGRect, _ s: Double, playing: Bool) {
         for (i, b) in bowls.enumerated() {
@@ -128,7 +148,10 @@ final class Meals {
         motion = m; previous = out
         if action == 4 || action == 5 {
             let progress = 0.5 * (ss(1.45,2.7,t) + ss(3.29,4.55,t))
-            let next = max(0,original - progress*0.5)
+            // An interrupted sip can leave a fraction smaller than one percent.
+            // Settle it here so painting, hit testing and the next visit agree.
+            let rest = original - progress*0.5
+            let next = rest < 0.01 ? 0 : rest
             b.urge = max(0,b.urge - (b.dish.level-next)*1.45)
             b.dirty = b.dirty || b.wave != m.ripple || next != b.dish.level
             b.wave = m.ripple; b.dish.level = next

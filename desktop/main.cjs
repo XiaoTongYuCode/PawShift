@@ -327,7 +327,7 @@ function run() {
     applyPlacement(frame, { x: requested.x, y: requested.y }, dragArea(display))
   }
   function setPref(key, incoming) {
-    if (key==='cursorSkins' || key==='cursorToys' || (key==='cursorCoat' && CursorSkins.get(incoming,config.cursorSkins).id!==incoming))return
+    if (key==='cursorSkins' || key==='cursorAvatars' || key==='cursorToys' || (key==='cursorCoat' && CursorSkins.get(incoming,config.cursorSkins).id!==incoming))return
     const value = normalize(key, incoming)
     if (value === undefined || config[key] === value) return
     if (key === 'cat' && !Object.hasOwn(roster(), value)) return
@@ -749,7 +749,7 @@ function run() {
   }
   ipcMain.handle('copy-pet-prompt',e=>{
     if(!authorize(e)||e.sender!==panel?.webContents)return false
-    const skin=CursorSkins.effective(config.cursorCoat,config.cursorSkins,config.cursorToys)
+    const skin=CursorSkins.effective(config.cursorCoat,config.cursorSkins,config.cursorToys,config.cursorAvatars)
     const helper=path.join(app.isPackaged?process.resourcesPath:__dirname,'import-pet.sh')
     const prompt=PetCreator.prompt(skin,language(),helper,app.getPath('home'))
     require('electron').clipboard.writeText(prompt)
@@ -763,7 +763,15 @@ function run() {
       const {canceled,filePath}=await dialog.showSaveDialog(panel,{
         defaultPath:'PawShift-'+it.skin.base+'.pawcursor.json',filters:[{name:'PawShift cursor',extensions:['json']}]})
       if(canceled||!filePath)return false
-      await fs.promises.writeFile(filePath,JSON.stringify(CursorSkins.effective(v,config.cursorSkins,config.cursorToys),null,2)+'\n')
+      await fs.promises.writeFile(filePath,JSON.stringify(CursorSkins.effective(v,config.cursorSkins,config.cursorToys,config.cursorAvatars),null,2)+'\n')
+      return true
+    }
+    if(action==='avatar'){
+      if(v?.id!==config.cursorCoat || !CursorSkins.avatars.includes(v.avatar))return false
+      const next=CursorSkins.changeAvatar(v.id,config.cursorSkins,config.cursorAvatars,v.avatar)
+      config.cursorSkins=next.list
+      config.cursorAvatars=next.avatars
+      save();broadcast()
       return true
     }
     if(action==='toy'){
