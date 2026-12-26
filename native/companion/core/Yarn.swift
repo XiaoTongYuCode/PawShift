@@ -134,12 +134,13 @@ final class Yarn {
         case .beach:
             c.setFillColor(ivory);c.fill(unit)
             let center=CGPoint(x:-0.28,y:-0.35)
-            for (i,n) in [pigment ?? 0xFD7B67,detail ?? 0xFDC442,pigment ?? 0x4DB4EB].enumerated() {
+            let colors: [UInt32] = [pigment ?? 0xFD7B67, detail ?? 0xFDC442, pigment ?? 0x4DB4EB]
+            for (i,n) in colors.enumerated() {
                 let a=Double(i)*TAU/3-0.86
                 c.move(to:center)
                 c.addQuadCurve(to:CGPoint(x:cos(a)*1.3,y:sin(a)*1.3),control:CGPoint(x:cos(a-0.42)*0.72,y:sin(a-0.42)*0.72))
                 c.addArc(center:.zero,radius:1.3,startAngle:a,endAngle:a+1.1,clockwise:false)
-                c.addQuadCurve(to:center,control:CGPoint(x:cos(a+0.68)*0.72,y:sin(a+0.68)*0.72));c.setFillColor(rgb(UInt32(n)));c.fillPath()
+                c.addQuadCurve(to:center,control:CGPoint(x:cos(a+0.68)*0.72,y:sin(a+0.68)*0.72));c.setFillColor(rgb(n));c.fillPath()
             }
             c.setFillColor(ivory);c.fillEllipse(in:CGRect(x:center.x-0.16,y:center.y-0.16,width:0.32,height:0.32))
         case .yarn: break

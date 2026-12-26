@@ -32,7 +32,11 @@ enum Clips {
             let n = keys.count, N = Pose.count, T = keys.map { $0.0 }; var v = [Double](repeating: 0, count: n * N), mi = v, mo = v
             for (i, k) in keys.enumerated() { k.1.read { p in for c in 0..<N { v[i * N + c] = p[c] } } }
             for c in 0..<N {
-                let d = (0..<n - 1).map { (v[($0 + 1) * N + c] - v[$0 * N + c]) / (T[$0 + 1] - T[$0]) }
+                let d = (0..<(n - 1)).map { (i: Int) -> Double in
+                    let start = i * N + c
+                    let delta = v[start + N] - v[start]
+                    return delta / (T[i + 1] - T[i])
+                }
                 for i in 1..<n - 1 {
                     if i == hit { mi[i * N + c] = 2 * d[i - 1]; continue }
                     if d[i - 1] * d[i] > 0 { let h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], w1 = 2 * h1 + h0, w2 = h1 + 2 * h0, m = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]); mi[i * N + c] = m; mo[i * N + c] = m }
