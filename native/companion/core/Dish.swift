@@ -4,7 +4,7 @@ import CoreGraphics
 struct Dish:Decodable {
     var x:Double,y:Double,level:Double
     var pouring:Double?
-    func paint(_ c:CGContext,_ scale:Double,_ water:Bool,_ wave:Double,_ dog:Bool,_ lip:Bool=false) {
+    func paint(_ c:CGContext,_ scale:Double,_ water:Bool,_ wave:Double,_ dog:Bool,_ lip:Bool=false, shadow:Bool=true) {
         c.saveGState();defer {c.restoreGState()}
         c.translateBy(x:x,y:y);c.scaleBy(x:scale,y:scale)
         let glaze = rgb(water ? 0x599CCF:0xE57950)
@@ -38,7 +38,7 @@ struct Dish:Decodable {
             for j in -1...1 {oval(2.3*Double(j),-1.12-Double(1-abs(j))*0.72,0.78,0.89,rim)}
             return
         }
-        oval(1,2.5,20,6,rgb(0x65462D,0.11))
+        if shadow { oval(1,2.5,20,6,rgb(0x65462D,0.11)) }
         c.addPath(path);c.setStrokeColor(rim);c.setLineJoin(.round);c.setLineWidth(4);c.strokePath()
         oval(0,-11,21,8.9,rim); oval(0,-11,18,6.4,inside)
         c.saveGState();c.addEllipse(in:CGRect(x:-18,y:-17.4,width:36,height:12.8));c.clip()
@@ -74,6 +74,50 @@ struct Dish:Decodable {
                 let u = wave, z = (dog ? 13.5:6.8)*4*u*(1-u)
                 oval(sign*(9+u*8),-11-z,1.35*(1-u),2.18*(1-u),rgb(0x50B9EA))
             }
+        }
+    }
+
+    // Called immediately after Rig.draw. Keep the cached bowl underneath for
+    // rear views. Only recompose the portion that can overlap a nearby pet.
+    func overlap(_ c: CGContext, _ rig: Rig, _ pose: Pose, _ cx: Double, _ cy: Double,
+                 _ petScale: Double, _ s: Double, water: Bool, wave: Double,
+                 dog: Bool, tongue: Double) {
+        guard s > 0, petScale > 0 else { return }
+        let dx = x - cx, dy = y - cy
+        guard abs(dx) < 75*petScale + 22*s, abs(dy) < 44*petScale + 21*s else { return }
+        let yaw = pose.root.yaw
+        // Fade the depth change near a side view when passing the bowl.
+        let front = ss(0, 4*s, dy)
+        if front > 0 {
+            c.saveGState()
+            c.setAlpha(front)
+            c.beginPath()
+            c.addRect(CGRect(x: x-23*s, y: y-53*s, width: 46*s, height: 63*s))
+            var transform = CGAffineTransform(a: petScale, b: 0, c: 0, d: petScale, tx: cx, ty: cy)
+            if let outline = rig.headOutline().copy(using: &transform) { c.addPath(outline) }
+            c.clip(using: .evenOdd)
+            paint(c,s,water,wave,dog,shadow:false)
+            c.restoreGState()
+        }
+        if tongue>0.04,cos(yaw) >= -0.20 {
+            let k = rig.solve(pose)
+            let point = project(k.hp(0,dog ? -10.6:-10,dog ? [0.0,28.4,24.6,34.2][rig.coat.muzzle]:21.4))
+            let start = CGPoint(x:cx+petScale*point.x,y:cy+petScale*point.y)
+            let dest = CGPoint(x:x+s*1.1*sin(yaw),y:y-s*(7.6+3.8*level-(dog ? 1.7:0)))
+            let f=tongue
+            let tip=CGPoint(x:mix(start.x,dest.x,f),y:mix(start.y,dest.y,f))
+            c.saveGState()
+            c.setAlpha(ss(0.04,0.32,f)*ss(-0.20,-0.02,cos(yaw)))
+            c.setLineCap(.round);c.beginPath();c.move(to:start)
+            c.addQuadCurve(to:tip,control:CGPoint(x:tip.x+sin(yaw)*s*1.8*f,y:mix(tip.y,start.y,0.46)))
+            c.setStrokeColor(rgb(0xF68891));c.setLineWidth(s*(dog ? 4.6:2.65));c.strokePath()
+            c.restoreGState()
+        }
+        if front > 0 {
+            c.saveGState()
+            c.setAlpha(front)
+            paint(c,s,water,-1,dog,true)
+            c.restoreGState()
         }
     }
 }

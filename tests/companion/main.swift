@@ -551,6 +551,57 @@ func checkCoatStability() {
 }
 checkCoatStability()
 
+// A projected overlap is expected in a front view. Check both the physical
+// footprint and the composited pixels so a standing paw cannot cover the food.
+func checkBowlContact() {
+    let rig = Rig()
+    let scale = 2.0, cx = 196.0, cy = 211.0
+    let golden = "v166110EFB460CA823CFFF5DF39221ACE7D32F8B777FFE5B2392825FFE1A3"
+    for dog in [false,true] {
+        rig.coat = dog ? .from(golden) : .orange
+        for action in 4...7 {
+            let water = action == 4
+            for direction in -4...3 {
+                let yaw = Double(direction) * .pi / 4
+                let z = Study.reach * cos(yaw), x = Study.reach * sin(yaw)
+                let dish = Dish(x:cx+x*scale, y:cy+z*SE*scale, level:action == 7 ? 0:0.9)
+                for frame in 0...Int(Study.durations[action]*60) {
+                    let study = Study.sample(action, Double(frame)/60, yaw, dog)
+                    for leg in rig.solve(study.pose).legs where leg.foot.y < 16 {
+                        // 21 units for the rim, 7 for the longest toe radius.
+                        precondition(hypot(leg.foot.x-x, leg.foot.z-z) > 28)
+                    }
+                }
+                guard abs(direction) <= 1 else { continue }
+                let alone = SkinProof.canvas(392,300)
+                dish.paint(alone,scale,water,-1,dog)
+                dish.paint(alone,scale,water,-1,dog,true)
+                let source = alone.data!.assumingMemoryBound(to: UInt8.self)
+                for time in [0.10, Study.durations[action]-0.10] {
+                    let pose = Study.sample(action,time,yaw,dog).pose
+                    let frame = SkinProof.canvas(392,300)
+                    dish.paint(frame,scale,water,-1,dog)
+                    dish.paint(frame,scale,water,-1,dog,true)
+                    rig.draw(frame,pose,x:cx,y:cy,scale:scale,density:1)
+                    dish.overlap(frame,rig,pose,cx,cy,scale,scale,water:water,wave:-1,dog:dog,tongue:0)
+                    let pixels = frame.data!.assumingMemoryBound(to: UInt8.self)
+                    for row in -9...9 {
+                        for col in -32...32 where hypot(Double(row)/10, Double(col)/33) < 1 {
+                            let offset = 4*((Int(dish.y-11*scale)+row)*392 + Int(dish.x)+col)
+                            for channel in 0..<3 {
+                                let k = offset+channel
+                                precondition(abs(Int(pixels[k])-Int(source[k])) < 3)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    print("PASS bowl clearance in eight directions and unobstructed surfaces on approach and exit")
+}
+checkBowlContact()
+
 // Run against the real stage on simulated frame times, without a physical cursor.
 func checkMeals() {
     for (water,food,draw,expected) in [(2,0,0.0,4),(0,2,0.0,5),(1,0,0.0,7),(0,1,0.99,6),(0,2,0.99,6)] {

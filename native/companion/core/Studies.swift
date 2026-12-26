@@ -6,7 +6,9 @@ struct Study {
     var tongue = 0.0, ripple = -1.0
     static let durations = [8.5,8.5,8.5,8.5,6.0,6.4,4.2,6.1]
     static let highlights = [3.5,3.6,3.3,3.8,1.625,1.7,2.65,5.04]
-    static let reach = 46.0
+    // Ground distance to the bowl centre. Leave space for its outer radius
+    // (21), the toes and the final stride. Lean from the shoulders to reach it.
+    static let reach = 54.0
     static let base = Clips.idle0
     static let sideRoll = 77 * DEG
     static func nap(_ style:Int, _ u:Double) -> Pose {
@@ -91,10 +93,9 @@ struct Study {
     }
     static func lower(_ dog:Bool) -> Pose {
         base.with {
-            $0.chest = Torso(y:20,z:16)
+            $0.chest = Torso(y:20,z:17)
             $0.pelvis.y = 25
-            $0.head = Head(y:dog ? 36:33,z:dog ? 34:38,pitch:0.58)
-            $0.legFL.z = 21; $0.legFR.z = 19
+            $0.head = Head(y:dog ? 36:33,z:reach - (dog ? 11 : 7),pitch:0.58)
             $0.earR.splay = 0.21; $0.earL.splay = 0.17
             $0.tail = Tail(lift:0.19,side:0.47,curlUp:0.18,curlSide:0.85)
             $0.eyes.open = 0.6; $0.eyes.lookY = -0.6

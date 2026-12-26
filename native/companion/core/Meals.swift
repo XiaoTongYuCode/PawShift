@@ -123,23 +123,10 @@ final class Meals {
         }
     }
     func foreground(_ c: CGContext, _ out: Brain.Out, _ rig: Rig, _ dog: Bool) {
-        guard let m = motion, valid else { return }
-        let w = bowls[index].dish
-        let cx = out.x, cy = out.y, s = out.scale, yaw = out.pose.root.yaw
-        if m.tongue>0.04,cos(yaw) >= -0.20 {
-            let k = rig.solve(out.pose)
-            let point = project(k.hp(0,dog ? -10.6:-10,dog ? [0.0,28.4,24.6,34.2][rig.coat.muzzle]:21.4))
-            let start = CGPoint(x:cx+s*point.x,y:cy+s*point.y)
-            let dest = CGPoint(x:w.x+s*1.1*sin(yaw),y:w.y-s*(7.6+3.8*w.level-(dog ? 1.7:0)))
-            let f=m.tongue
-            let tip=CGPoint(x:mix(start.x,dest.x,f),y:mix(start.y,dest.y,f))
-            c.saveGState()
-            c.setAlpha(ss(0.04,0.32,f)*ss(-0.20,-0.02,cos(yaw)))
-            c.setLineCap(.round);c.beginPath();c.move(to:start)
-            c.addQuadCurve(to:tip,control:CGPoint(x:tip.x+sin(yaw)*s*1.8*f,y:mix(tip.y,start.y,0.46)))
-            c.setStrokeColor(rgb(0xF68891));c.setLineWidth(s*(dog ? 4.6:2.65));c.strokePath()
-            c.restoreGState()
+        for (i,b) in bowls.enumerated() where b.token != 0 {
+            let tongue = i == index && valid ? motion?.tongue ?? 0 : 0
+            b.dish.overlap(c, rig, out.pose, out.x, out.y, out.scale, size,
+                           water: i == 0, wave: b.wave, dog: dog, tongue: tongue)
         }
-        if cos(yaw) > -0.15 { w.paint(c,s,index == 0,-1,dog,true) }
     }
 }

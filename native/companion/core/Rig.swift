@@ -300,6 +300,17 @@ final class Rig {
         soften(sum, 1, all)
     }
 
+    // Use the current frame's projected contours, including long muzzles and
+    // floppy ears. The bowl sits in front of the legs but below the chin.
+    func headOutline() -> CGPath {
+        guard gw > 0, gh > 0 else { return CGMutablePath() }
+        let skull = field[SKULL], left = field[EARL], right = field[EARR]
+        for q in 0..<(gw * gh) {
+            sharp[q] = smin(skull[q], min(left[q], right[q]), 2)
+        }
+        return curves(trace(sharp, 2.8, 6, all))
+    }
+
     // MARK: thin lines inside the figure
     private func drawRims(_ ctx: CGContext, _ px: Double, _ k: Skeleton) {
         let base = max(0.85, 1 / px), path = CGMutablePath()
