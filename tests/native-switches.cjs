@@ -76,8 +76,15 @@ async function restart(cursor, typing) {
   console.log('PASS relaunch and persisted coat')
 }
 ;(async()=>{
-  fs.writeFileSync(prefs, JSON.stringify({prefs:{cat:'cinder',cursorEffect:true,language:'zh',sync:false}}))
   try {
+    await openLab()
+    await check(true,false)
+    await app.close()
+    app = null
+    const fresh = JSON.parse(fs.readFileSync(prefs,'utf8')).prefs
+    assert.deepEqual([fresh.cursorEffect,fresh.typingCat,fresh.sync],[true,false,false])
+    console.log('PASS first launch runs a single overlay without a typing window or input guide')
+    fs.writeFileSync(prefs, JSON.stringify({prefs:{cat:'cinder',cursorEffect:true,language:'zh',sync:false}}))
     await openLab()
     await check(true,false)
     const pid = helpers()[0]

@@ -7,8 +7,8 @@ const defaults = Object.freeze({
   layout: 'us',
   scale: 80,
   privacy: false,
-  typingCat: true,
-  cursorEffect: false,
+  typingCat: false,
+  cursorEffect: true,
   cursorCoat: 'cloud',
   cursorToys: {},
   cursorAvatars: {},
@@ -85,8 +85,15 @@ function systemLanguage(preferred) {
   }
   return 'en'
 }
-function preferences(input) {
+function preferences(input, { hasPlayground = true } = {}) {
   const out = { ...defaults }
+  // Only a new, cursor-capable installation starts with the cursor companion.
+  // Restore pre-switch profiles as typing-only, or cursor-only for Lab users
+  // who had enabled it. Explicit saved switches below always win.
+  if (!hasPlayground || (input && Object.keys(input).length)) {
+    out.cursorEffect = false
+    out.typingCat = input?.cursorEffect !== true
+  }
   for (const [k, v] of Object.entries(input || {})) {
     const value = normalize(k, v)
     if (value !== undefined) out[k] = value

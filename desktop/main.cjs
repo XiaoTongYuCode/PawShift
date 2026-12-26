@@ -913,10 +913,8 @@ function run() {
       } catch {}
     }
     systemLang = preferredLanguage()
-    config = preferences(stored?.prefs)
-    // Old Lab profiles started in cursor-only mode whenever the cursor was enabled.
+    config = preferences(stored?.prefs, { hasPlayground: Boolean(studio) })
     const migrating = stored?.prefs && !Object.hasOwn(stored.prefs, 'typingCat')
-    if (migrating) config.typingCat = !config.cursorEffect
     app.on('browser-window-focus', () => {
       if (config.language !== 'auto') return
       const next = preferredLanguage()

@@ -3,6 +3,31 @@ const test = require('node:test'),
 const { place, preferences } = require('../desktop/model.cjs')
 const { cats } = require('../ui/skins.js')
 const { macKeys, windowsCode } = require('../desktop/input.cjs')
+test('fresh installs start with the cursor alone when available and leave input sync off', () => {
+  for (const input of [undefined, {}]) {
+    for (const hasPlayground of [true, false]) {
+      const p = preferences(input, { hasPlayground })
+      assert.equal(p.cursorEffect, hasPlayground)
+      assert.equal(p.typingCat, !hasPlayground)
+      assert.equal(p.sync, false)
+      assert.equal(p.launchAtLogin, false)
+    }
+  }
+})
+test('upgrades preserve explicit choices and pre-switch companion behavior', () => {
+  for (const [saved, cursor, typing] of [
+    [{ cat: 'maple', sync: true }, false, true],
+    [{ cursorEffect: true }, true, false],
+    [{ cursorEffect: false }, false, true],
+    [{ typingCat: false }, false, false],
+    [{ typingCat: true }, false, true]
+  ]) {
+    const p = preferences(saved, { hasPlayground: true })
+    assert.deepEqual([p.cursorEffect, p.typingCat], [cursor, typing])
+    assert.equal(p.sync, !!saved.sync)
+    assert.deepEqual(preferences(p), p)
+  }
+})
 test('old settings migrate and malformed settings use defaults', () => {
   const p = preferences({
     scale: 1,

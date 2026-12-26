@@ -59,14 +59,36 @@ async function main() {
       studio.setDefaultTimeout(90000)
       pet.setDefaultTimeout(90000)
     }
+    await studio.waitForFunction(() => typeof desk !== 'undefined' && state?.prefs)
+    const first = await studio.evaluate(() => desk.state())
+    const cursorAvailable = packaged && process.platform === 'darwin' &&
+      parseInt(os.release(), 10) >= 23
+    assert.equal(first.hasPlayground, cursorAvailable)
+    assert.equal(first.prefs.cursorEffect, cursorAvailable)
+    assert.equal(first.prefs.typingCat, !cursorAvailable)
+    assert.equal(first.prefs.sync, false)
+    assert.equal(first.active, false)
+    if (cursorAvailable) {
+      const cursor = studio.locator('[data-focus="cursorEffect"]')
+      await cursor.waitFor()
+      assert.ok(await cursor.isChecked())
+      assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()
+        .find(w => w.webContents.getURL().endsWith('pet.html')).isVisible()), false)
+      assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
+    }
     await studio.locator('#tab-cat').click()
     await studio.locator('.cat[data-focus="sesame-milk"]').waitFor()
     await studio.waitForFunction(
       () => document.querySelectorAll('.cat').length === 9
     )
-    if (process.platform === 'darwin') {
-      const first = await studio.evaluate(() => desk.state())
-      assert.equal(first.prefs.sync, false)
+    if (cursorAvailable) {
+      // The rest of this test exercises the typing cat after explicit opt-in.
+      const typing = studio.locator('[data-focus="typingCat"]')
+      assert.equal(await typing.isChecked(), false)
+      await typing.check()
+      await studio.waitForFunction(() => state?.prefs.typingCat)
+      assert.equal((await studio.evaluate(() => desk.state())).prefs.cursorEffect, true)
+    } else if (process.platform === 'darwin') {
       if (!first.allowed) {
         const guide = await windowBy(app, 'permission')
         await guide.locator('#smallIcon img').waitFor()
@@ -447,6 +469,8 @@ async function main() {
     const resumed = await windowBy(app, 'pet')
     assert.ok(!app.windows().some(w => w.url().endsWith('permission.html')))
     const s = await resumed.evaluate(() => desk.state())
+    assert.equal(s.prefs.typingCat, true)
+    assert.equal(s.prefs.cursorEffect, cursorAvailable)
     assert.deepEqual(s.expelled, ['atlas'])
     assert.equal(s.prefs.cat, 'sesame-milk')
     assert.equal(s.prefs.scale, 120)
