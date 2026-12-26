@@ -113,6 +113,12 @@ async function main() {
     // The stage has room for a second cat. Its empty margins and interior
     // gaps should pass clicks through even when the scene is offset at an edge.
     const hits = await pet.evaluate(() => {
+      // A long run (particularly under Rosetta) can coincide with grooming.
+      // This fixed opaque sample belongs to the standing pose. Test it on the
+      // same frame as the two transparent samples, before idle actions resume.
+      const now = performance.now()
+      pet.resetActions(now)
+      pet.paint(now)
       const box = canvas.getBoundingClientRect()
       const at = (x, y) => hitsContent(box.x + box.width * x, box.y + box.height * y)
       const center = (element) => {
