@@ -23,6 +23,12 @@ final class IdlePlay {
     private var pushed = false
     private var speedScale = 1.0
     private(set) var playArea = CGRect.zero
+    func reframe(_ transform: CGAffineTransform) {
+        home = home.applying(transform)
+        target = target.applying(transform)
+        start = start.applying(transform)
+        playArea = playArea.applying(transform)
+    }
     private func pick(_ lo: Double, _ hi: Double) -> Double { mix(lo, hi, sample()) }
     private func enter(_ next: Phase, _ seconds: Double = 0) {
         phase = next

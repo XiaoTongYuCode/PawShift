@@ -4,6 +4,20 @@ import CoreGraphics
 struct Dish:Decodable {
     var x:Double,y:Double,level:Double
     var pouring:Double?
+    // A serving keeps one mix throughout pouring, occlusion redraws and eating.
+    // The deterministic fallback is also used for old motion-study documents.
+    private static let colors:[UInt32] = [0xBD5E32,0xE99B50,0xD37637,0x332B2B]
+    var kibble:[Int]?
+    mutating func fillMix() {
+        let dark = Int.random(in: 4...10)
+        var pieces = Array(repeating:3,count:dark) + (dark..<20).map { _ in Int.random(in:0...2) }
+        pieces.shuffle()
+        kibble = pieces
+    }
+    private func flavor(_ i: Int) -> Int {
+        if let kibble, kibble.indices.contains(i), Self.colors.indices.contains(kibble[i]) { return kibble[i] }
+        return i % 3
+    }
     // Rim and tapered base in the same coordinates as paint, with tap slop.
     func contains(_ p: CGPoint, scale: Double) -> Bool {
         guard scale > 0 else { return false }
@@ -62,9 +76,10 @@ struct Dish:Decodable {
                 for n in 0..<Int(ceil(20*level)) {
                     let a = Double(n)*2.4, r = 15*sqrt((Double(n)+0.34)/20)
                     let x=r*cos(a),y = -9.3+0.33*r*sin(a)-2*level
-                    oval(x,y,3.05,2.4,rgb(0x823D25))
-                    oval(x,y-0.76,2.84,2.12,rgb([0xBE6131,0xE7974F,0xCE7339][n%3]))
-                    oval(x-0.67,y-1.52,1.02,0.45,rgb(0xFFE2A1,0.8))
+                    let kind = flavor(n)
+                    oval(x,y,3.05,2.4,rgb(kind == 3 ? 0x1F1616:0x823D25))
+                    oval(x,y-0.76,2.84,2.12,rgb(Self.colors[kind]))
+                    oval(x-0.67,y-1.52,1.02,0.45,rgb(kind == 3 ? 0xAA9081:0xFFE2A1,0.8))
                 }
             }
         }
@@ -74,7 +89,7 @@ struct Dish:Decodable {
                 let f = a*2-Double(n)*0.155
                 if f<0 || f>1 {continue}
                 let x = 15*(1-f)+sin(Double(n)*3.6)*4
-                oval(x,-46+35*f*f,water ? 1.48:2.3,water ? 3:1.95,rgb(water ? 0x51BAED:0xC77239))
+                oval(x,-46+35*f*f,water ? 1.48:2.3,water ? 3:1.95,rgb(water ? 0x51BAED:Self.colors[flavor(n)]))
             }
         }
         if wave>=0 && water {

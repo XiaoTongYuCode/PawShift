@@ -41,7 +41,6 @@ private final class Playground: NSView {
         let y=parent.isFlipped ? v[1] : parent.bounds.height-v[1]-v[3]
         let newBox=CGRect(x:v[0],y:y,width:v[2],height:v[3])
         if superview !== parent {parent.addSubview(self,positioned:.above,relativeTo:nil)}
-        let changed=frame.size != newBox.size
         frame=newBox
         stage.root.frame=bounds
         let w=bounds.width, h=bounds.height
@@ -52,7 +51,7 @@ private final class Playground: NSView {
         stage.reduce(v[6] != 0)
         stage.config(.init(size:size,coat:skin ?? (v[5]==1 ? "orange":"black"),yarn:true,sound:false,smooth:true,spot:false))
         stage.layout(w,h,scale)
-        if changed || !stage.here {
+        if !stage.here {
             lastPointer=nil
             stage.setUpPreview()
         }
@@ -91,7 +90,8 @@ private final class Playground: NSView {
         let t=ProcessInfo.processInfo.systemUptime
         lastInput=t
         if let link=display {pace(link,t)}
-        if id=="up" {stage.up(t);return}
+        if id=="cancel" { stage.idlePlay.meals.cancelPress(); stage.up(t); return }
+        if id=="up" {if stage.holdingDish {lastPointer=stage.pointer};stage.up(t);return}
         if id=="roam" {
             if lastPointer != nil { lastPointer=nil; roamDelay=0.65 }
             return
@@ -103,8 +103,12 @@ private final class Playground: NSView {
         let p = stage.touchesYarn(raw) || stage.carriesBall ? raw :
             CGPoint(x:max(56*size,min(bounds.width-56*size,raw.x)),
                     y:max(116*size,min(bounds.height-30*size,raw.y)))
-        if id=="left", !stage.touchesYarn(raw), !stage.carriesBall,
-           stage.idlePlay.meals.refillPreview(at:raw) {
+        if id=="move" && stage.holdingDish {
+            stage.move(raw,t)
+            lastPointer = nil
+            return
+        }
+        if id=="left", stage.beginDishPress(raw,t) {
             lastPointer = p
             return
         }

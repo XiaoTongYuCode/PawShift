@@ -1,15 +1,15 @@
 // One strip per mounted mouse playground. Each gesture is a local demonstration.
 const PawGestures = (() => {
   const choices = [
-    ['move','移动','Move',1600], ['drink','喝水','Drink',8200],
-    ['eat','吃饭','Eat',8600], ['sniff','闻闻','Sniff',6400], ['beg','空碗撒娇','Beg',8300],
-    ['curl','蜷成一团','Curl up',6000], ['loaf','揣手睡','Loaf',6000],
-    ['side','侧躺睡','Side nap',6000], ['belly','翻肚睡','Belly up',6000],
     ['left','左键','Left click',470], ['right','右键','Right click',470],
     ['both','中键','Middle click',560], ['drag','推球','Push ball',3900],
     ['load','加载','Load',4000],
     ['scroll','滚动','Scroll',680], ['meow','音量','Volume',1120],
-    ['gentle','轻摇','Gentle shake',2600], ['hard','快摇','Hard shake',3600]
+    ['gentle','轻摇','Gentle shake',2600], ['hard','快摇','Hard shake',3600],
+    ['move','移动','Move',1600], ['drink','喝水','Drink',8200],
+    ['eat','吃饭','Eat',8600], ['sniff','闻闻','Sniff',6400], ['beg','空碗撒娇','Beg',8300],
+    ['curl','蜷成一团','Curl up',6000], ['loaf','揣手睡','Loaf',6000],
+    ['side','侧躺睡','Side nap',6000], ['belly','翻肚睡','Belly up',6000]
   ]
   function mount(rail, image, run) {
     let timer, start, pulled=false, color, language
@@ -33,7 +33,7 @@ const PawGestures = (() => {
       return b
     })
     function select(id,ms){
-      clearTimeout(timer)
+      clearTimeout(timer);timer=null
       for(const b of items)b.classList.toggle('chosen',b.dataset.play===id)
       if(ms)timer=setTimeout(()=>select(''),ms)
     }
@@ -82,7 +82,7 @@ const PawGestures = (() => {
       e.preventDefault()
       const b=items[target];b.focus({preventScroll:true});center(b)
     }
-    return {refresh,select}
+    return {refresh,select,get manual(){return !!timer}}
   }
   return {mount}
 })()

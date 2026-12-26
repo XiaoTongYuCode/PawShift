@@ -716,25 +716,29 @@ func checkRefills() {
         let bounds = CGRect(x:0,y:0,width:width,height:height)
         let meals = Meals()
         func step(_ dt: Double) { meals.step(dt,bounds,scale,playing:false) }
-        meals.configure(1,1)
+        func tap(_ p:CGPoint) -> Bool {
+            guard meals.beginPress(p,at:1) else { return false }
+            meals.release(1.12)
+            return true
+        }
         step(1)
-        precondition(!meals.refillPreview(at:meals.target), "Desktop stays click-through")
+        precondition(!tap(meals.target), "Hidden bowls have no hit region")
         meals.preparePreview()
         step(1)
         let water = meals.target
-        precondition(!meals.refillPreview(at:water))
+        precondition(tap(water))
         meals.preview(7)
         let food = meals.target
-        precondition(meals.levels == [1,0] && !meals.refillPreview(at:water))
-        precondition(!meals.refillPreview(at:CGPoint(x:food.x-34*scale,y:food.y)))
-        precondition(meals.refillPreview(at:CGPoint(x:food.x,y:food.y-11*scale)))
+        precondition(meals.levels == [1,0] && tap(water))
+        precondition(!tap(CGPoint(x:food.x-34*scale,y:food.y)))
+        precondition(tap(CGPoint(x:food.x,y:food.y-11*scale)))
         step(0.45)
         precondition(meals.levels[1]>0 && meals.levels[1]<1)
-        precondition(meals.refillPreview(at:food))
+        precondition(tap(food))
         step(0.42)
         precondition(meals.levels == [1,1], "Double click must not restart pouring")
         meals.preview(7)
-        precondition(meals.refillPreview(at:food))
+        precondition(tap(food))
         step(0.22)
         meals.preview(7)
         step(1)
@@ -748,10 +752,68 @@ func checkRefills() {
         meals.preview(4)
         meals.animate(&out,0.016,4.9,false)
         precondition(meals.levels == [0,0], "A partial last sip should still empty the bowl")
-        precondition(meals.refillPreview(at:water))
+        precondition(tap(water))
         step(1)
         precondition(meals.levels == [1,0])
     }
-    print("PASS empty bowl hit regions, separate supplies, refill timing and desktop isolation")
+    print("PASS empty bowl hit regions, separate supplies, refill timing and hidden bowls")
 }
 checkRefills()
+
+func checkBowlGestures() {
+    for preview in [true,false] {
+        let m = Meals()
+        if preview { m.preparePreview(); m.preview(7) } else { m.configure(2,1) }
+        let floor = CGRect(x:0,y:0,width:520,height:416)
+        m.step(1,floor,1,playing:false)
+        let p = m.point(1), q = CGPoint(x:300,y:224)
+        precondition(m.beginPress(p,at:1))
+        m.drag(q,at:1.1)
+        m.release(1.6)
+        precondition(!m.hasPress && p == m.point(1))
+        precondition(m.beginPress(p,at:2))
+        m.cancelPress()
+        m.release(2.1)
+        m.step(1,floor,1,playing:false)
+        precondition(m.levels == [1,0])
+        precondition(m.beginPress(p,at:3))
+        m.advancePress(3.32)
+        precondition(!m.dragging)
+        m.drag(q,at:3.4)
+        precondition(m.dragging)
+        m.release(3.6)
+        m.step(1,floor,1,playing:false)
+        precondition(m.point(1)==q && m.levels == [1,0])
+        m.step(0.1,CGRect(x:0,y:0,width:780,height:416),1,playing:false)
+        precondition(abs(m.point(1).x-450)<0.01 && m.point(1).y==224)
+        precondition(m.beginPress(m.point(1),at:4))
+        m.release(4.08)
+        m.step(1,floor,1,playing:false)
+        precondition(m.levels == [1,1])
+        precondition(m.beginPress(m.point(0),at:5))
+        m.drag(q,at:5.5)
+        m.release(5.55)
+        precondition(abs(m.point(0).x-q.x)>=47 || abs(m.point(0).y-q.y)>=31)
+        precondition(m.point(1)==q)
+    }
+    var d = Dish(x:0,y:0,level:1)
+    for _ in 0..<50 {
+        d.fillMix()
+        let k = d.kibble!
+        precondition(k.count==20 && (4...10).contains(k.filter{$0==3}.count) && k.allSatisfy{ (0...3).contains($0) })
+    }
+    let v = Stage()
+    v.layout(520,415,0.0001)
+    v.config(.init(size:1.2,yarn:false,spot:false))
+    v.setUpPreview()
+    for _ in 0..<80 {v.previewFrame(1/60)}
+    v.previewAction(Study.names[2])
+    for _ in 0..<330 {v.previewFrame(1/60)}
+    for i in 1...16 {
+        v.layout(520+Double(i)*24,415,0.0001)
+        v.previewFrame(1/60)
+        precondition(v.state == .sleep && v.info.contains("rest=2 ") && v.info.contains("there=1.0"),v.info)
+    }
+    print("PASS holds, tap vs slip, cancellation, resize, separation, dark kibble and uninterrupted side sleep")
+}
+checkBowlGestures()

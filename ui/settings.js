@@ -201,6 +201,7 @@ function placeIndicator(animate) {
 }
 function switchView(id, focus = false) {
   if (!state || (id==='mouse' && !state.hasPlayground)) return
+  if(id==='input'||id==='desk')showInspector(true)
   tab = id
   if(id==='mouse'||id==='cat') activeCat=id
   render(state)
@@ -226,6 +227,15 @@ new ResizeObserver(() => placeIndicator(false)).observe($('tabs'))
 // receives the window bounds and never needs the pointer stream from this page.
 const stageNode = document.querySelector('.stage')
 const yard = $('playground')
+const fold=$('sidebarToggle')
+function showInspector(open) {
+  document.querySelector('.studio-split').classList.toggle('folded',!open)
+  $('inspector').inert=!open
+  fold.setAttribute('aria-expanded',String(open))
+  fold.title=open?tx('收起侧边栏','Hide sidebar'):tx('展开侧边栏','Show sidebar')
+  fold.setAttribute('aria-label',fold.title)
+}
+fold.onclick=()=>showInspector($('inspector').inert)
 let playing = false, lastLayout = '', liveSize
 function syncYard() {
   if (!state?.hasPlayground) return
@@ -256,7 +266,7 @@ function syncPreview(){
   stageNode.classList.toggle('demo-only',disabled)
   stageNode.dataset.label=tx('仅预览','Preview')
   stageNode.setAttribute('aria-labelledby','tab-'+activeCat)
-  yard.setAttribute('aria-label',tx('鼠标伙伴玩耍区，点击空碗添加水或食物','Cursor playground. Click an empty bowl to refill it.'))
+  yard.setAttribute('aria-label',tx('鼠标伙伴玩耍区，点击空碗补给，长按拖动碗','Cursor playground. Click an empty bowl to refill it. Hold and drag to move a bowl.'))
   gestures.refresh(p.cursorCoat,lang)
   sizeTyping(p.scale)
   const showTyping=!document.hidden && !playing
@@ -284,14 +294,15 @@ yard.onpointerdown=e=>{
   yard.setPointerCapture(e.pointerId)
   playPoint(e.ctrlKey ? 'right' : ['left','both','right'][e.button],e)
 }
-yard.onpointerup=yard.onpointercancel=yard.onlostpointercapture=()=>desk.playground('up')
+yard.onpointerup=()=>desk.playground('up')
+yard.onpointercancel=yard.onlostpointercapture=()=>desk.playground('cancel')
 yard.oncontextmenu=e=>e.preventDefault()
 yard.onwheel=e=>{
   e.preventDefault()
   desk.playground('scroll '+Math.round(e.deltaX)+' '+Math.round(e.deltaY))
 }
 window.addEventListener('blur',()=>{
-  if (playing) { desk.playground('up'); desk.playground('roam') }
+  if (playing) { desk.playground('cancel'); desk.playground('roam') }
 })
 function companionTitle(zh,en,key) {
   const wrap=row(zh,en,key)
@@ -378,6 +389,7 @@ function render(s) {
     tx('桌宠动画预览', 'Cat animation preview')
   )
   syncPreview()
+  showInspector(!$('inspector').inert)
   $('tabs').setAttribute('aria-label', tx('桌面伙伴', 'Desktop cats'))
   $('general').title=tx('通用设置','Settings')
   $('general').setAttribute('aria-label',$('general').title)
@@ -422,8 +434,7 @@ function render(s) {
     else if (!s.prefs.typingCat) desk.set('typingCat', true)
     else if (!s.active) desk.act('connect')
     else {
-      tab = 'input'
-      render(s)
+      switchView('input')
     }
   }
   const scroller = root.querySelector('.controls')

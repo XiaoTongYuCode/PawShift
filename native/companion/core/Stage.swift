@@ -39,8 +39,9 @@ final class Stage {
     var ballCenter: CGPoint { yarn.center }
     var ballRadius: Double { yarn.r }
     var carriesBall: Bool { held?.yarn == true }
-    var hasPress: Bool { held != nil }
-    var hasManualPress: Bool { held?.demo == false }
+    var holdingDish: Bool { idlePlay.meals.hasPress }
+    var hasPress: Bool { held != nil || holdingDish }
+    var hasManualPress: Bool { held?.demo == false || holdingDish }
     var pushing: Bool { held?.on == true }
     func suspend() {
         cancelDrag()
@@ -55,7 +56,7 @@ final class Stage {
         root.isHidden=true
     }
     func touchesYarn(_ p: CGPoint) -> Bool { onYarn(p) }
-    func cancelDrag() { interruptPlay(); endDemo(); if held != nil { letGo(now) } }
+    func cancelDrag() { idlePlay.meals.cancelPress(); interruptPlay(); endDemo(); if held != nil { letGo(now) } }
     func resetTarget(_ p: CGPoint) {
         cancelDrag()
         pointer = p
@@ -99,10 +100,28 @@ final class Stage {
     private func wire() {
         cat.onState = { [unowned self] s, p in state = s; sound.change(s, p) }; cat.onMeow = { [unowned self] in sound.meow($0) }; cat.onHit = { [unowned self] in hit($0, $1, $2) }
     }
-    func layout(_ w: Double, _ h: Double, _ d: Double) { if w == W && h == H && d == density { return }; interruptPlay(); W = w; H = h; density = d; cat.setBounds(w, h); yarn.bounds(w, set.top, h, scale, again: true); bumpAt = nil; dirty = true; spot.contentsScale = d; puffs.forEach { $0.contentsScale = d } }
+    func layout(_ w: Double, _ h: Double, _ d: Double) {
+        guard w != W || h != H || d != density else { return }
+        let keepingScene = idlePlay.meals.isPreview && here && W > 0 && H > 0
+        if keepingScene {
+            // Resize the floor, keeping the same skeleton, play clock and props.
+            let x = w/W, y = h/H, transform = CGAffineTransform(scaleX:w/W,y:h/H)
+            pointer = pointer.applying(transform)
+            puffAt = puffAt.applying(transform)
+            cat.reframe(x,y)
+            idlePlay.reframe(transform)
+            yarn.reframe(x,y)
+            demo?.x *= x; demo?.w *= x; demo?.y *= y; demo?.h *= y
+        } else { interruptPlay() }
+        W = w; H = h; density = d
+        cat.setBounds(w,h)
+        yarn.bounds(w,set.top,h,scale,again:!keepingScene)
+        bumpAt = nil; dirty = true; spot.contentsScale = d
+        puffs.forEach { $0.contentsScale = d }
+    }
     func config(_ n: Set) {
         let o = set; set = n; set.size = clamp(n.size, 0.3, 3);
-        if n.coat != o.coat || o.size != set.size || n.yarn != o.yarn || n.top != o.top { interruptPlay() }
+        if n.coat != o.coat || (o.size != set.size && !idlePlay.meals.isPreview) || n.yarn != o.yarn || n.top != o.top { interruptPlay() }
         if n.coat != o.coat {
             let keys=n.coat.split(separator:":",maxSplits:2)
             let base=String(keys.first ?? "black")
@@ -185,7 +204,16 @@ final class Stage {
         guard let h = held else { return }; held = nil
         if h.on { cat.drop(); if h.yarn { yarn.release() } } else if h.yarn { cat.press(.left, h.x, h.y, t * 1000) }
     }
+    func beginDishPress(_ p: CGPoint, _ t: Double) -> Bool {
+        guard here, !carriesBall, !(set.yarn && aim(p,0)),
+              idlePlay.meals.beginPress(p, at:t) else { return false }
+        interruptPlay()
+        endDemo()
+        if held != nil { letGo(t) }
+        return true
+    }
     func move(_ p: CGPoint, _ t: Double) {
+        if holdingDish { idlePlay.meals.drag(p,at:t); return }
         if pointer == p && (idlePlay.active || state == .sleep) { return }
         interruptPlay(at: p)
         pointer = p; guard here || there > 0, demo == nil else { return }; cat.pointerMove(p.x, p.y, t * 1000); if let h = held, !h.on, hypot(p.x - h.x, p.y - h.y) > (h.yarn ? 4 : 14) { hold() } }
@@ -193,7 +221,10 @@ final class Stage {
         pointer = p; guard here else { return }; interruptPlay(); endDemo(); if held != nil { letGo(t) }
         if side == .left && onYarn(p) { held = Held(yarn: true, x: p.x, y: p.y, due: now + 0.22); cat.pointerMove(p.x, p.y, t * 1000) } else { cat.press(side, p.x, p.y, t * 1000); if side == .left { held = Held(yarn: false, x: p.x, y: p.y) } }
     }
-    func up(_ t: Double) { if held != nil { letGo(t) } }
+    func up(_ t: Double) {
+        if holdingDish { idlePlay.meals.release(t) }
+        if held != nil { letGo(t) }
+    }
     func scroll(_ dx: Double, _ dy: Double, _ t: Double) { if here { interruptPlay(); cat.scroll(dx, dy, t * 1000) } }
     func volume(_ up: Bool) { if here { interruptPlay(); cat.meow(up ? 1 : 0) } }
 
@@ -218,10 +249,11 @@ final class Stage {
         let dog = (1...3).contains(rig.coat.muzzle)
         let meals = idlePlay.meals
         let bounds = CGRect(x: 0, y: set.top, width: W, height: H - set.top)
+        if holdingDish { meals.advancePress(now) }
         meals.step(dt, bounds, scale, playing: idlePlay.pushing)
         if alive {
             if idlePlay.active || sleepingUndisturbed || meals.pending {
-                if held == nil && demo == nil && load == 0 && (!calm || meals.isPreview && idlePlay.active) && fixedDirection < 0 && (there == 1 || meals.isPreview) {
+                if !hasPress && demo == nil && load == 0 && (!calm || meals.isPreview && idlePlay.active) && fixedDirection < 0 && (there == 1 || meals.isPreview) {
                     idlePlay.step(dt, cat: cat, ball: yarn, toys: set.yarn,
                                   bounds: CGRect(x: 0, y: set.top, width: W, height: H - set.top),
                                   pointer: pointer)
@@ -270,7 +302,7 @@ final class Stage {
     }
     // Keep the display link running for visible breathing, ears and tail.
     var wait: Double {
-        if gone && ripples.isEmpty && !(set.yarn && yarn.moving) { return .infinity }
+        if gone && !idlePlay.meals.needsFrames && ripples.isEmpty && !(set.yarn && yarn.moving) { return .infinity }
         return 1.0 / 60
     }
     var info: String { "state=\(state) frames=\(frames) here=\(here) there=\(there) away=\(Int(last?.away ?? 0)) at=\(Int(last?.x ?? 0)),\(Int(last?.y ?? 0)) pointer=\(Int(pointer.x)),\(Int(pointer.y)) over=\(isOver) held=\(held.map { $0.on ? "on" : "wait" } ?? "-") yarn=\(Int(yarn.x)),\(Int(yarn.z * SE)) sounds=\(sound.plays) toy=\(yarn.kind) idle=\(idlePlay.phase.rawValue) rest=\(cat.restStyle) meal=\(idlePlay.meals.action)" }

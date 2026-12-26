@@ -588,9 +588,21 @@ final class Brain {
     func setLoading(_ v: Bool) { loading = v; if !v { loadUntil = 0 } }
     func setCalm(_ v: Bool) { if calm != v { calm = v; blend(0.15) } }
     func setBounds(_ w: Double, _ h: Double) { W = w > 0 ? w : .infinity; Hh = h > 0 ? h : .infinity; let x = clamp(px0, 0, W), y = clamp(py0, 0, Hh); if x != px0 || y != py0 { px0 = x; py0 = y; hist = []; shake.reset(); startDash() } }
+    func reframe(_ x: Double, _ y: Double) {
+        let dx = px0 * (x-1), dy = py0 * (y-1)
+        px0 += dx; py0 += dy
+        ax0 += dx; ay0 += dy
+        auto?.px += dx; auto?.py += dy
+        hist.removeAll(keepingCapacity:true)
+        shake.reset()
+        shiftPose(fx(dx),fz(dy))
+    }
     func setScale(_ v: Double) {
         if !(v > 0) || v == scale { return }
         let ax = fx(px0), az = fz(py0); scale = v; let kx = fx(px0) - ax, kz = fz(py0) - az
+        shiftPose(kx,kz)
+    }
+    private func shiftPose(_ kx: Double, _ kz: Double) {
         R.x += kx; R.z += kz; Hp.x += kx; Hp.z += kz; holdX += kx; holdZ += kz; main.hx += kx; main.hz += kz; grip?.x += kx; grip?.z += kz; auto?.x += kx; auto?.z += kz; paw?.hx += kx; paw?.hz += kz
         if feet != nil { for l in 0..<4 { feet![l].x += kx; feet![l].z += kz; feet![l].step?.x += kx; feet![l].step?.z += kz; if feet![l].step?.tx != nil { feet![l].step!.tx! += kx; feet![l].step!.tz += kz } } }
     }

@@ -45,6 +45,11 @@ final class Yarn {
         } } }
         return out
     }()
+    func reframe(_ width: Double, _ height: Double) {
+        let dx = x * (width-1), dz = z * (height-1)
+        x += dx; z += dz
+        for i in tail.indices { tail[i].x += dx; tail[i].z += dz }
+    }
     func placeInPreview(_ w: Double, _ h: Double) {
         x = w*0.76
         z = h*0.245/SE

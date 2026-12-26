@@ -122,8 +122,7 @@ final class Director: NSObject, NSApplicationDelegate {
     var monitor:NSScreen?, start=0.0
     var mouseMonitor:Any?, volume:Volume?
     var primaryTop:CGFloat=0
-    var ballPanel:NSPanel?
-    var ballBounds=CGRect.zero
+    private var hitPanels = [NSPanel?](repeating:nil,count:3)
     var draws=[Double](), stamps=[Double]()
     var sheetControls=[NSView](), liveControls=[NSView]()
     let slider=NSSlider(value:0,minValue:0,maxValue:15,target:nil,action:nil)
@@ -160,7 +159,7 @@ final class Director: NSObject, NSApplicationDelegate {
         if value {
             previewUntil=0; dragOrigin=nil; dragging=false
             view.stage.suspend()
-            ballPanel?.orderOut(nil); ballBounds = .zero
+            hideItems()
             link?.isPaused=true
         } else {
             view.stage.root.isHidden=false
@@ -224,15 +223,15 @@ final class Director: NSObject, NSApplicationDelegate {
             wake(time)
         }
     }
-    func event(_ e:NSEvent, _ p:CGPoint, ball:Bool=false) {
+    func event(_ e:NSEvent, _ p:CGPoint, item:Bool=false) {
         let now=clockTime()
         guard !excluded else {return}
         let click = e.type == .leftMouseDown || e.type == .rightMouseDown || e.type == .otherMouseDown
         let firstEvent = now-lastEvent > 0.075
         lastEvent=now
-        if !view.stage.carriesBall { followScreen(p) }
+        if !view.stage.carriesBall && !view.stage.holdingDish { followScreen(p) }
         if click { coverage.expires=0 }
-        if ball && click { previewUntil=now+0.12 }
+        if item && click { previewUntil=now+0.12 }
         if e.type == .leftMouseUp {dragging=false;dragOrigin=nil}
         if e.type == .leftMouseDown {
             dragOrigin=nil;dragging=false
@@ -264,14 +263,20 @@ final class Director: NSObject, NSApplicationDelegate {
             view.previous = localPoint(p)
             return
         }
-        view.receive(e,at:localPoint(p))
+        if item && e.type == .leftMouseDown && !e.modifierFlags.contains(.control) &&
+           view.feedback && view.stage.beginDishPress(localPoint(p),now) {
+            dragOrigin=nil
+            view.previous=localPoint(p)
+        } else {
+            view.receive(e,at:localPoint(p))
+        }
         if e.type == .leftMouseUp {inspect(p,now,force:true)}
         wake(now)
     }
     func guardPointer(){
         guard overlayLive, !excluded, link.isPaused else {return}
         let now=clockTime(), p=NSEvent.mouseLocation
-        if !view.stage.carriesBall {followScreen(p)}
+        if !view.stage.carriesBall && !view.stage.holdingDish {followScreen(p)}
         inspect(p,now,force:true)
         if view.stage.here && view.previous != localPoint(p) {
             view.push(localPoint(p),now)
@@ -302,7 +307,7 @@ final class Director: NSObject, NSApplicationDelegate {
             }
             if now >= nextCheck || now-view.motionTime > 0.023 {
                 let p=NSEvent.mouseLocation
-                if !view.stage.carriesBall {followScreen(p)}
+                if !view.stage.carriesBall && !view.stage.holdingDish {followScreen(p)}
                 if view.stage.here && now-view.motionTime > 0.023 && view.previous != localPoint(p) {
                     view.push(localPoint(p),now)
                     lastEvent=now
@@ -312,7 +317,7 @@ final class Director: NSObject, NSApplicationDelegate {
         }
         if suppressed {CATransaction.commit();return}
         view.displayFrame(now)
-        if view.yarnEnabled && view.feedback {updateBall()}
+        if view.feedback {updateItems()}
         CATransaction.commit()
         schedule(now)
     }
@@ -408,16 +413,27 @@ final class Director: NSObject, NSApplicationDelegate {
             }
         }
     }
-    // The optional ball gets its own small hit region. No full-screen input shield.
-    func updateBall(){
-        guard !suppressed && view.yarnEnabled && view.feedback && !bench else {
-            ballPanel?.orderOut(nil)
-            ballBounds = .zero
+    // Only the physical footprint of an enabled object receives clicks.
+    // The window covering the display stays click-through.
+    private func updateItems() {
+        guard overlayLive && !suppressed && view.feedback else { hideItems(); return }
+        let c=view.stage.ballCenter, r=view.stage.ballRadius+9
+        let ball = CGRect(x:c.x-r,y:c.y-r,width:r*2,height:r*2)
+        updateHitPanel(0, view.yarnEnabled ? ball : nil)
+        let meals = view.stage.idlePlay.meals
+        for i in 0..<2 { updateHitPanel(i+1, meals.hitBox(i)) }
+    }
+    private func hideItems() {
+        for i in hitPanels.indices where hitPanels[i]?.isVisible == true { hitPanels[i]?.orderOut(nil) }
+    }
+    private func updateHitPanel(_ i: Int, _ rect: CGRect?) {
+        guard let rect else {
+            if hitPanels[i]?.isVisible == true { hitPanels[i]?.orderOut(nil) }
             return
         }
-        let c=view.stage.ballCenter,r=view.stage.ballRadius+9
-        let b=CGRect(x:screenFrame.minX+c.x-r,y:screenFrame.maxY-c.y-r,width:r*2,height:r*2).integral
-        if ballPanel==nil {
+        let b=CGRect(x:screenFrame.minX+rect.minX,y:screenFrame.maxY-rect.maxY,
+                     width:rect.width,height:rect.height).integral
+        if hitPanels[i] == nil {
             let panel=NSPanel(contentRect:b,styleMask:[.borderless,.nonactivatingPanel],backing:.buffered,defer:false)
             panel.isOpaque=false
             panel.backgroundColor=NSColor.black.withAlphaComponent(0.002)
@@ -427,17 +443,15 @@ final class Director: NSObject, NSApplicationDelegate {
             panel.isExcludedFromWindowsMenu=true
             panel.becomesKeyOnlyIfNeeded=true
             panel.acceptsMouseMovedEvents=true
-            let hit=BallInput(frame:panel.contentView!.bounds)
+            let hit=ItemInput(frame:panel.contentView!.bounds)
             hit.driver=self
             panel.contentView=hit
-            ballPanel=panel
+            hitPanels[i]=panel
         }
-        if b != ballBounds {
-            ballBounds=b
-            ballPanel?.setFrame(b,display:false)
-        }
-        if ballPanel?.collectionBehavior != win.collectionBehavior {ballPanel?.collectionBehavior=win.collectionBehavior}
-        if ballPanel?.isVisible==false {ballPanel?.orderFrontRegardless()}
+        guard let panel=hitPanels[i] else {return}
+        if panel.frame != b {panel.setFrame(b,display:false)}
+        if panel.collectionBehavior != win.collectionBehavior {panel.collectionBehavior=win.collectionBehavior}
+        if !panel.isVisible {panel.orderFrontRegardless()}
     }
     func command(_ line:String) {
         let args=line.split(separator:" ")
@@ -467,11 +481,12 @@ final class Director: NSObject, NSApplicationDelegate {
         case "bowls" where args.count == 3:
             guard let water = Int(args[1]), let food = Int(args[2]) else { return }
             view.stage.idlePlay.meals.configure(water,food)
+            updateItems()
             view.dirty = true
         case "size" where (50...160).contains(n):
             view.catSize=Double(n)/100
             view.configure()
-            updateBall()
+            updateItems()
         case "avoid" where n==0 || n==1:
             avoidance=n==1
             inspect(NSEvent.mouseLocation,now,force:true)
@@ -486,7 +501,7 @@ final class Director: NSObject, NSApplicationDelegate {
             let behavior:NSWindow.CollectionBehavior=args[4]=="1" ? [.canJoinAllSpaces,.fullScreenAuxiliary,.ignoresCycle] : [.ignoresCycle]
             if win.collectionBehavior != behavior {win.collectionBehavior=behavior}
             view.configure()
-            updateBall()
+            updateItems()
         case "play" where actionIDs.indices.contains(n):
             view.stage.perform(actionIDs[n]);view.dirty=true
         case "demo" where labels.indices.contains(n):
@@ -506,7 +521,7 @@ final class Director: NSObject, NSApplicationDelegate {
         let t=now-start
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        if desktop && !view.stage.carriesBall {followScreen()}
+        if desktop && !view.stage.carriesBall && !view.stage.holdingDish {followScreen()}
         if desktop && bench && now >= nextCheck {
             // Include public pointer and coverage sampling cost in the motion run.
             _ = NSCursor.currentSystem.map(PointerGate.ordinary)
@@ -531,7 +546,7 @@ final class Director: NSObject, NSApplicationDelegate {
             view.displayFrame(now)
         }
         if desktop {
-            if view.yarnEnabled {updateBall()}
+            updateItems()
         } else {refresh()}
         CATransaction.commit()
     }
@@ -784,13 +799,13 @@ final class Director: NSObject, NSApplicationDelegate {
         steps+=1
     }
 }
-final class BallInput:NSView {
+final class ItemInput:NSView {
     weak var driver:Director?
     override func acceptsFirstMouse(for event:NSEvent?)->Bool {true}
     func forward(_ e:NSEvent){
         guard let d=driver,let w=window else{return}
         let p=w.convertPoint(toScreen:e.locationInWindow)
-        d.event(e,p,ball:true)
+        d.event(e,p,item:true)
     }
     override func mouseMoved(with e:NSEvent){forward(e)}
     override func mouseDown(with e:NSEvent){forward(e)}

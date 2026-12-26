@@ -7,6 +7,8 @@ final class Meals {
         var token = 0, dish = Dish(x: 0, y: 0, level: 0)
         var urge = 0.6, dirty = true, wave = -1.0
         let patch = Patch()
+        var location: CGPoint? // Fraction of the available surface, shared across resizes.
+        var lift = 0.0
         var point: CGPoint { CGPoint(x: dish.x, y: dish.y) }
     }
     private let bowls = [Bowl(), Bowl()]
@@ -19,23 +21,104 @@ final class Meals {
     func preparePreview() {
         guard !isPreview else { return }
         isPreview = true
+        bowls[1].dish.fillMix()
         for b in bowls {
             b.token = 2
             b.dish.level = 1
             b.dirty = true
         }
     }
-    // The preview has its own supplies. A second demo can finish a half serving.
-    var levels: [Double] { bowls.map { $0.dish.level } }
-    @discardableResult
-    func refillPreview(at point: CGPoint) -> Bool {
-        guard isPreview, let i = bowls.firstIndex(where: { $0.dish.contains(point, scale:size) }) else { return false }
+    private struct Press {
+        let index: Int, down: CGPoint, origin: CGPoint, time: Double
+        var movedTooSoon = false
+        var lifted = false
+    }
+    private var press: Press?
+    private var area = CGRect.zero
+    private static let holdTime = 0.35
+    var needsFrames: Bool { hasPress || bowls.contains { $0.dish.pouring != nil || $0.lift > 0 } }
+    var hasPress: Bool { press != nil }
+    var dragging: Bool { press?.lifted == true }
+    func point(_ i: Int) -> CGPoint { bowls[i].point }
+    func hitBox(_ i: Int) -> CGRect? {
         let b = bowls[i]
-        if b.dish.pouring != nil { return true }
-        guard b.dish.level <= 0 else { return false }
-        serve(i, b.token+1)
+        guard size > 0, b.token != 0 else { return nil }
+        return CGRect(x:b.dish.x-21*size,y:b.dish.y-20*size,width:42*size,height:26*size)
+    }
+    private func hit(_ p: CGPoint) -> Int? {
+        bowls.indices.first { bowls[$0].token != 0 && bowls[$0].dish.contains(p, scale:size) }
+    }
+    func beginPress(_ p: CGPoint, at t: Double) -> Bool {
+        guard let i = hit(p) else { return false }
+        press = Press(index:i, down:p, origin:bowls[i].point, time:t)
         return true
     }
+    func advancePress(_ t: Double) {
+        if let p = press, !p.movedTooSoon, !p.lifted, t-p.time >= Self.holdTime {
+            press?.lifted = true
+        }
+    }
+    func drag(_ p: CGPoint, at t: Double) {
+        advancePress(t)
+        guard let hold = press else { return }
+        let x = p.x-hold.down.x, y = p.y-hold.down.y
+        guard hold.lifted else {
+            if hypot(x,y) > 9 { press?.movedTooSoon = true }
+            return
+        }
+        let i = hold.index
+        let next = placed(CGPoint(x:hold.origin.x+x,y:hold.origin.y+y), i, area, size)
+        bowls[i].location = CGPoint(x:(next.x-area.minX)/area.width,y:(next.y-area.minY)/area.height)
+        position(i,next)
+    }
+    func release(_ t: Double) {
+        advancePress(t)
+        defer { press = nil }
+        guard let hold = press, !hold.lifted, !hold.movedTooSoon else { return }
+        let b = bowls[hold.index]
+        guard b.dish.level <= 0, b.dish.pouring == nil, b.token > 0 else { return }
+        // Desktop tokens belong to the settings process. Keep the next command distinct.
+        serve(hold.index, b.token, refill:true)
+    }
+    func cancelPress() { press = nil }
+
+    private func position(_ i: Int, _ p: CGPoint) {
+        let b = bowls[i]
+        if p != b.point { b.dish.x = p.x; b.dish.y = p.y; b.dirty = true }
+    }
+    // Leave room above the rim for the stream, and keep the other bowl accessible.
+    private func placed(_ p: CGPoint, _ i:Int, _ bounds:CGRect, _ s:Double) -> CGPoint {
+        let dx = min(bounds.width*0.24,26*s)
+        let top = bounds.minY + min(bounds.height*0.44,92*s)
+        let bottom = bounds.maxY - min(bounds.height*0.12,14*s)
+        let floor = CGRect(x:bounds.minX+dx,y:top,width:bounds.width-2*dx,height:bottom-top)
+        let center = CGPoint(x:clamp(p.x,floor.minX,floor.maxX),y:clamp(p.y,top,bottom))
+        let other = bowls[1-i]
+        guard other.token > 0 else { return center }
+        let c = other.point, w = 47*s, h = 31*s
+        guard abs(center.x-c.x)<w && abs(center.y-c.y)<h else { return center }
+        let options = [CGPoint(x:c.x-w,y:center.y), CGPoint(x:c.x+w,y:center.y),
+                       CGPoint(x:center.x,y:c.y-h), CGPoint(x:center.x,y:c.y+h)]
+        func distance(_ a: CGPoint) -> Double { hypot(a.x-center.x,a.y-center.y) }
+        return options.filter { $0.x >= floor.minX && $0.x <= floor.maxX && $0.y >= top && $0.y <= bottom }
+            .min { distance($0) < distance($1) } ?? center
+    }
+    private func layout(_ bounds: CGRect, _ s:Double) {
+        area = bounds
+        size = s
+        for (i,b) in bowls.enumerated() {
+            let x = bounds.midX + (i == 0 ? -1 : 1) * min(bounds.width * 0.29, max(0, bounds.width / 2 - 36*s))
+            let y = isPreview ? bounds.maxY - max(22*s, 0.14*bounds.height) : bounds.minY + min(bounds.height - 18*s, max(min(88*s, bounds.height * 0.47),bounds.height * 0.42))
+            let p = b.location.map { CGPoint(x:bounds.minX+$0.x*bounds.width,y:bounds.minY+$0.y*bounds.height) }
+            position(i,p ?? CGPoint(x:x,y:y))
+            b.dirty = true
+        }
+        for (i,b) in bowls.enumerated() where b.location != nil {
+            position(i,placed(b.point, i, bounds, s))
+        }
+    }
+    // The preview has its own supplies. A second demo can finish a half serving.
+    var levels: [Double] { bowls.map { $0.dish.level } }
     func preview(_ clip: Int) {
         preparePreview()
         index = clip == 4 ? 0 : 1
@@ -45,7 +128,10 @@ final class Meals {
             b.dish.pouring = nil
             b.dish.level = 0
         } else if clip == 4 || clip == 5 {
-            if b.dish.pouring != nil || b.dish.level <= 0 { b.dish.level = 1 }
+            if b.dish.pouring != nil || b.dish.level <= 0 {
+                if index == 1 && b.dish.pouring == nil { b.dish.fillMix() }
+                b.dish.level = 1
+            }
             b.dish.pouring = nil
         }
         original = b.dish.level
@@ -66,11 +152,13 @@ final class Meals {
             serve(i,key)
         }
     }
-    private func serve(_ i:Int, _ key:Int) {
+    private func serve(_ i:Int, _ key:Int, refill:Bool = false) {
+        if press?.index == i { cancelPress() }
         let b = bowls[i]
         b.token = key
         b.dish.level = 0
-        b.dish.pouring = key > 1 ? 0 : nil
+        b.dish.pouring = key > 1 || refill ? 0 : nil
+        if i == 1 && b.dish.pouring != nil { b.dish.fillMix() }
         b.wave = -1
         b.dirty = true
         b.patch.layer.isHidden = key == 0
@@ -82,13 +170,12 @@ final class Meals {
         } else if preferred == i { preferred = nil }
     }
     func step(_ dt: Double, _ bounds: CGRect, _ s: Double, playing: Bool) {
-        for (i, b) in bowls.enumerated() {
+        if bounds != area || s != size { layout(bounds,s) }
+        for (i,b) in bowls.enumerated() {
             guard b.token != 0 else { continue }
-            let x = bounds.midX + (i == 0 ? -1 : 1) * min(bounds.width * 0.29, max(0, bounds.width / 2 - 36*s))
-            let y = isPreview ? bounds.maxY - max(22*s, 0.14*bounds.height) : bounds.minY + min(bounds.height - 18*s, max(min(88*s, bounds.height * 0.47),bounds.height * 0.42))
-            if x != b.dish.x || y != b.dish.y || size != s {
-                b.dish.x = x; b.dish.y = y; b.dirty = true
-            }
+            let raised = press?.index == i && dragging
+            let lift = raised ? min(1,b.lift+dt*10) : max(0,b.lift-dt*9)
+            if lift != b.lift { b.lift = lift; b.dirty = true }
             if let t = b.dish.pouring {
                 let u = t + dt / 0.86
                 b.dish.level = ss(0.22, 0.98, u)
@@ -97,7 +184,6 @@ final class Meals {
             }
             b.urge = min(1,b.urge + dt * (playing ? (i == 0 ? 0.019 : 0.008) : 0.0014))
         }
-        size = s
     }
     func waiting(_ dt: Double, still: Bool) -> Bool {
         wait = still ? wait + dt : 0
@@ -160,8 +246,11 @@ final class Meals {
     func paint(_ density: Double, _ height: Double, dog: Bool, refresh: Bool) {
         for (i,b) in bowls.enumerated() where b.token != 0 {
             guard b.dirty || refresh else { continue }
-            let box = CGRect(x: b.dish.x-32*size,y: b.dish.y-54*size,width: 64*size,height: 70*size).integral
+            let shift = 6 * size * ss(0,1,b.lift)
+            b.patch.layer.zPosition = b.lift > 0 ? 4 : 1
+            let box = CGRect(x: b.dish.x-32*size,y: b.dish.y-shift-54*size,width: 64*size,height: 70*size).integral
             b.patch.paint(box,density,height,anchor:.zero) {
+                $0.translateBy(x:0,y:-shift)
                 b.dish.paint($0,self.size,i == 0,b.wave,dog)
                 b.dish.paint($0,self.size,i == 0,b.wave,dog,true)
             }
@@ -170,6 +259,7 @@ final class Meals {
     }
     func foreground(_ c: CGContext, _ out: Brain.Out, _ rig: Rig, _ dog: Bool) {
         for (i,b) in bowls.enumerated() where b.token != 0 {
+            if b.lift > 0 { continue }
             let tongue = i == index && valid ? motion?.tongue ?? 0 : 0
             b.dish.overlap(c, rig, out.pose, out.x, out.y, out.scale, size,
                            water: i == 0, wave: b.wave, dog: dog, tongue: tongue)
