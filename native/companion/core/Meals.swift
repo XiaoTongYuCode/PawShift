@@ -31,7 +31,10 @@ final class Meals {
             b.dirty = true
             b.patch.layer.isHidden = key == 0
             if key > 0 {
-                preferred = i; delay = Double.random(in: 6...14); wait = 0
+                // Give a fresh bowl a chance before the shortest seated pause ends.
+                preferred = i
+                delay = Double.random(in: 6...RestTiming.seated.lowerBound)
+                wait = 0
             } else if preferred == i { preferred = nil }
         }
     }

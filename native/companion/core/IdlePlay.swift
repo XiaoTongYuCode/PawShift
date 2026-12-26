@@ -2,7 +2,7 @@ import Foundation
 
 // Seconds of visible animation. Both playgrounds share the desktop cadence.
 enum RestTiming {
-    static let seated = 20.0...60.0
+    static let seated = 8.0...16.0
     static let asleep = 90.0...240.0
 }
 

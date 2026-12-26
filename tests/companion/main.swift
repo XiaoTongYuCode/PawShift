@@ -24,8 +24,8 @@ for hz in [60,120] {
             events.append(b.state)
             print(String(format:"%d Hz  %+7.3f   %@",hz,t-0.5,b.state.rawValue))
         }
-        if t>5 && t<20 {precondition(b.state == .sit)}
-        if t>66 && t<85 {precondition(b.state == .sleep)}
+        if t>5 && t<8 {precondition(b.state == .sit)}
+        if t>22 && t<85 {precondition(b.state == .sleep)}
         if t>78 && t<85 {
             breath.append(out.pose.chest.y)
             tail.append(out.pose.tail.curlSide)
@@ -323,7 +323,7 @@ func checkOutings() {
                 if s.state == .sit { sitStart = frame }
                 if s.state == .lieDown {
                     let seconds = Double(frame - sitStart) / Double(hz)
-                    precondition(old == .sit && sitStart >= 0 && seconds >= 20 && seconds <= 60 + 1.0/Double(hz))
+                    precondition(old == .sit && sitStart >= 0 && seconds >= 8 && seconds <= 16 + 1.0/Double(hz))
                     seated.append(seconds)
                 }
                 if s.state == .sleep { sleepStart = frame }
@@ -445,12 +445,12 @@ for hz in [60,120] {
     let v = quietStage(12,0,1,true)
     let p = v.pointer
     let t = ProcessInfo.processInfo.systemUptime
-    for _ in 0..<(19*hz) { v.frame(dt) }
+    for _ in 0..<(7*hz) { v.frame(dt) }
     precondition(v.state == .sit)
     v.move(CGPoint(x:p.x+85,y:p.y+25),t)
     v.frame(dt)
     precondition(v.state != .sit)
-    for _ in 0..<(19*hz) { v.frame(dt) }
+    for _ in 0..<(7*hz) { v.frame(dt) }
     precondition(v.state == .sit)
     v.perform("rest")
     for _ in 0..<(4*hz) where v.state != .sleep { v.frame(dt) }
@@ -465,7 +465,7 @@ for hz in [60,120] {
     v.move(p,t+1)
     v.frame(dt)
     precondition(v.state == .wake && !v.idlePlay.active)
-    for _ in 0..<(66*hz) where v.state != .sleep { v.frame(dt) }
+    for _ in 0..<(22*hz) where v.state != .sleep { v.frame(dt) }
     precondition(v.state == .sleep)
     v.idlePlay.sample = { draws += 1; return 1 }
     for _ in 1..<(240*hz) {
@@ -477,6 +477,37 @@ for hz in [60,120] {
     precondition(v.idlePlay.phase == .wake)
     print("PASS",hz,"Hz fresh sit after movement, immediate Rest, stationary reports, single draw per nap, 90s interruption and 240s wake")
 }
+
+// Check actual limb positions across the lie-down / breathing / wake seams.
+// In a side nap both floor-side paws used to jump at the first breathing frame.
+func checkSideNap() {
+    let rig = Rig()
+    for hz in [60, 120] {
+        let dt = 1.0 / Double(hz)
+        var peak = 0.0
+        for direction in -4..<4 {
+            let yaw = Double(direction) * Double.pi / 4
+            for seam in [2.1, 5.7] {
+                func joints(_ time: Double) -> [V] {
+                    let k = rig.solve(Study.sample(2, time, yaw, false).pose)
+                    return k.legs.flatMap { [$0.knee, $0.paw, $0.foot] }
+                }
+                let atSeam = joints(seam)
+                for offset in [-dt, dt] {
+                    let step = zip(atSeam, joints(seam + offset)).map { len($0 - $1) }.max()!
+                    peak = max(peak, step)
+                    precondition(step < 0.1, "Discontinuous side nap at \(seam)s, yaw \(yaw)")
+                }
+            }
+        }
+        for frame in 0...Int(8.5 * Double(hz)) {
+            let legs = rig.solve(Study.rest(2, Double(frame) * dt)).legs
+            precondition(legs.allSatisfy { $0.foot.y > 0 })
+        }
+        print("PASS side nap, eight directions", hz, "Hz, max joint step across seams", peak)
+    }
+}
+checkSideNap()
 
 // Exercise the live grid and contrast edges at workbench zoom, including
 // fractional pixel scales. Hold the eyes open so a blink is not a coat change.

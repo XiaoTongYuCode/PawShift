@@ -8,6 +8,7 @@ struct Study {
     static let highlights = [3.5,3.6,3.3,3.8,1.625,1.7,2.65,5.04]
     static let reach = 46.0
     static let base = Clips.idle0
+    static let sideRoll = 77 * DEG
     static func nap(_ style:Int, _ u:Double) -> Pose {
         if style == 0 { return Clips.sleep(u) }
         let br = 0.5 - 0.5*cos(TAU*u)
@@ -27,7 +28,7 @@ struct Study {
         if style >= 2 {
             let belly = style==3
             p.root.pivotY = 15
-            p.root.roll = (belly ? 152 : 77)*DEG + 0.02*lag
+            p.root.roll = (belly ? 152 * DEG : sideRoll) + 0.02*lag
             p.chest = Torso(x:0.5*br,y:15-0.95*br,z:12)
             p.pelvis = Torso(y:15-0.55*br,z:-15)
             p.head = Head(x:1,y:18,z:33,yaw:belly ? -0.32 : -0.08,
@@ -42,10 +43,13 @@ struct Study {
         }
         return p
     }
-    static func tuckLowerPaws(_ p:inout Pose) {
+    static func tuckLowerPaws(_ p:inout Pose, style: Int) {
         // Fold the floor-side limbs before the shoulder takes the body weight.
         let r=p.root.roll
-        let amount=ss(0,0.22,r)*(1-ss(0.93,1.67,r))
+        // Release the tuck at the resting angle in both directions. The side
+        // pose stops short of the belly roll and must already match nap() there.
+        let release = ss(0.93, style == 2 ? sideRoll : 1.67, r)
+        let amount = ss(0, 0.22, r) * (1 - release)
         for i in [1,3] {
             p[leg:i].x=mix(p[leg:i].x,-6.7,amount)
             p[leg:i].y=mix(p[leg:i].y,4.5,amount)
@@ -65,7 +69,7 @@ struct Study {
                 p.root.roll = b.root.roll*ss(0.60,0.97,u)
                 p.root.pivotY = 15
                 p.head.roll -= 0.12*Clips.bump(u,0.78,0.18)
-                tuckLowerPaws(&p)
+                tuckLowerPaws(&p, style: i)
                 let fold = 2.5*Clips.win(u,0.51,0.795,0.092)
                 p.legBR.y += fold; p.legFR.y += fold
             }
@@ -81,7 +85,7 @@ struct Study {
             p.root.pivotY = 15*(1-ss(0.3,0.34,u))
             p.root.roll = nap(i,0).root.roll*(1-ss(0.025,0.275,u))
             p.eyes.open = up.eyes.open*ss(0.065,0.22,u)
-            tuckLowerPaws(&p)
+            tuckLowerPaws(&p, style: i)
         }
         return p
     }
