@@ -1,8 +1,8 @@
 const { spawn } = require('node:child_process')
 
-// AppKit observes mouse events directly. Only preferences and explicit previews cross the pipe.
+// AppKit observes mouse events directly. Only configuration and window geometry cross the pipe.
 function createNativeCursor(executable, launch=spawn) {
-  let child=null, profile=null, direction=-1, feedback=true, yarn=false
+  let child=null, profile=null, feedback=true, yarn=false
   let retry, failures=0, studioBox='off'
   function studio(box) {
     const next=box ? [box.x,box.y,box.width,box.height].join(' ') : 'off'
@@ -24,7 +24,7 @@ function createNativeCursor(executable, launch=spawn) {
     if(child && child.stdin.writable)child.stdin.write(line+'\n')
   }
   function setProfile(){
-    if(profile)send(['config',profile.cat,profile.calm,+feedback,profile.spaces,+(yarn && feedback),direction].join(' '))
+    if(profile)send(['config',profile.cat,profile.calm,+feedback,profile.spaces,+(yarn && feedback),-1].join(' '))
   }
   function start(){
     if(!profile || child || retry)return
@@ -71,23 +71,6 @@ function createNativeCursor(executable, launch=spawn) {
       if(switchAvoid)send('avoid '+Number(avoid))
     }
   }
-  function controls(tr,refresh,setPref){
-    const actions=[
-      ['移动','Move'],['左键','Left click'],['右键','Right click'],['中键','Middle click'],
-      ['推球','Push ball'],['加载','Load'],['滚动','Scroll'],['音量 · 叫声','Volume · Voice'],
-      ['轻摇','Shake gently'],['快摇','Shake hard'],['休息','Rest']
-    ]
-    return [
-      {label:tr('按键、滚轮和音量反馈','Mouse buttons, scrolling & volume'),type:'checkbox',checked:feedback,
-       click(){if(setPref)return setPref('cursorFeedback',!feedback);feedback=!feedback;setProfile();refresh()}},
-      {label:tr('桌面玩具','Desktop toy'),type:'checkbox',checked:yarn && feedback,enabled:feedback,
-       click(){if(setPref)return setPref('cursorYarn',!yarn);yarn=!yarn;setProfile();refresh()}},
-      {label:tr('互动演示','Try an interaction'),submenu:actions.map(([zh,en],i)=>({
-         label:tr(zh,en),enabled:i!==4 || feedback,
-         click(){if(i===4 && !yarn){if(setPref)setPref('cursorYarn',true);else{yarn=true;setProfile();refresh()}}send('play '+i)}
-      }))}
-    ]
-  }
-  return {update,stop,studio,input(){},controls,preview:index=>send('demo '+index),setDirection:d=>{direction=d;setProfile()}}
+  return {update,stop,studio,input(){}}
 }
 module.exports={createNativeCursor}

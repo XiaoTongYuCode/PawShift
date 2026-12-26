@@ -486,58 +486,24 @@ function run() {
     const customItems = allCompanions
       .filter(([id]) => id.startsWith('skin-'))
       .map(menuItem)
+    // Keep the same shortcuts on the pet and the tray, even while a cursor
+    // companion is active. The studio owns its switches and gesture previews.
     const submenu = [
       ...catItems,
       ...(aiItems.length ? [{ type: 'separator' }, ...aiItems] : []),
-      ...(customItems.length ? [{ type: 'separator' }, ...customItems] : [])
-    ]
-    menu = Menu.buildFromTemplate([
-      { label: tr('打开工作台', 'Open studio'), click: showSettings },
-      {
-        label: tr('打字猫换班', 'Change typing cat'),
-        submenu
-      },
+      ...(customItems.length ? [{ type: 'separator' }, ...customItems] : []),
+      { type: 'separator' },
       {
         label: tr('随 AI 工具自动换班', 'Auto-switch for AI apps'),
         type: 'checkbox',
         checked: config.autoShift,
         click: () => setPref('autoShift', !config.autoShift)
-      },
+      }
+    ]
+    menu = Menu.buildFromTemplate([
+      { label: tr('打开工作台', 'Open studio'), click: showSettings },
+      { label: tr('换班', 'Change cat'), submenu },
       { type: 'separator' },
-      ...(studio ? [{
-        label: tr('鼠标伙伴', 'Cursor companion'),
-        type: 'checkbox',
-        checked: config.cursorEffect,
-        click: () => setPref('cursorEffect', !config.cursorEffect)
-      }] : []),
-      {
-        label: tr('打字猫', 'Typing cat'),
-        type: 'checkbox',
-        checked: config.typingCat,
-        click: () => setPref('typingCat', !config.typingCat)
-      },
-      ...(studio ? [{
-        label: tr('鼠标伙伴外观', 'Cursor appearance'),
-        submenu: CursorSkins.items(config.cursorSkins).map(it=>[it.id,tr(it.zh,it.en)])
-          .map(([coat, label]) => ({
-            label, type: 'radio', checked: config.cursorCoat === coat,
-            click: () => setPref('cursorCoat', coat)
-          }))
-      },
-      {
-        label: tr('鼠标伙伴大小','Cursor companion size'),
-        submenu:[50,75,100,125,150,160].map(value=>({
-          label:value+'%',type:'radio',checked:config.cursorSize===value,
-          click:()=>setPref('cursorSize',value)
-        }))
-      },
-      {
-        label: tr('自动避让文本、链接和菜单', 'Hide over text, links and menus'),
-        type: 'checkbox',
-        checked: config.cursorAvoid,
-        click: () => setPref('cursorAvoid', !config.cursorAvoid)
-      }] : []),
-      ...(studio && config.cursorEffect && !config.privacy && !config.paused ? cursor.menu(tr,buildMenu,setPref) : []),
       {
         label: tr('隐私模式', 'Privacy mode'),
         type: 'checkbox',
@@ -557,7 +523,7 @@ function run() {
         click: () => setPref('passThrough', !config.passThrough)
       },
       {
-        label: hidden ? tr('显示已开启的猫', 'Show enabled cats') : tr('暂时隐藏全部', 'Temporarily hide all'),
+        label: hidden ? tr('显示桌宠', 'Show pets') : tr('隐藏桌宠', 'Hide pets'),
         click: () => setHidden(!hidden)
       },
       { type: 'separator' },

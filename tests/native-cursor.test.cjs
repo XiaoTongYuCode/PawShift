@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const {EventEmitter} = require('node:events')
 const {createNativeCursor} = require('../desktop/native-cursor.cjs')
-test('native IPC, effects gating and menu',()=>{
+test('native IPC and effect settings from the studio',()=>{
   const lines=[]
   let stopped=0
   const c=createNativeCursor('/test',()=>Object.assign(new EventEmitter(),{
@@ -25,17 +25,13 @@ test('native IPC, effects gating and menu',()=>{
   c.update({...p,reducedMotion:true,cursorCoat:'black',cursorAvoid:true},false)
   assert.deepEqual(lines.slice(2),['avoid 0','avoid 1'])
   assert.equal(stopped,0)
-  for(let i=0;i<8;i++){c.setDirection(i);assert.equal(lines.at(-1),'config black 1 1 1 0 '+i)}
-  for(let i=0;i<16;i++){c.preview(i);assert.equal(lines.at(-1),'demo '+i)}
-  const ui=()=>c.controls((v)=>v,()=>{})
-  ui()[0].click()
-  assert.equal(lines.at(-1),'config black 1 0 1 0 7')
-  assert.equal(ui()[1].enabled,false)
-  ui()[0].click()
-  for(let i=0;i<11;i++){ui()[2].submenu[i].click();assert.equal(lines.at(-1),'play '+i)}
-  assert.equal(ui()[1].checked,true)
-  ui()[1].click()
-  assert.equal(lines.at(-1),'config black 1 1 1 0 7')
+  const active={...p,reducedMotion:true,cursorCoat:'black',cursorYarn:true}
+  c.update({...active,cursorFeedback:false},false)
+  assert.equal(lines.at(-1),'config black 1 0 1 0 -1')
+  c.update(active,false)
+  assert.equal(lines.at(-1),'config black 1 1 1 1 -1')
+  c.update({...active,cursorYarn:false},false)
+  assert.equal(lines.at(-1),'config black 1 1 1 0 -1')
   for(const k of ['paused','privacy','blocked','cursorEffect']){
     c.update(p,false);c.update({...p,[k]:k!=='cursorEffect'},k==='blocked')
   }

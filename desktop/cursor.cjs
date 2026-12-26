@@ -15,7 +15,7 @@ function position(p,b) {
 function createCursor({BrowserWindow,screen,guard}) {
   const binary=process.platform==='darwin' && process.resourcesPath && path.join(process.resourcesPath,'PawMotion')
   const native=binary && require('node:fs').existsSync(binary) && require('./native-cursor.cjs').createNativeCursor(binary)
-  let win, timer, prev, profile, loaded=false, lastMotion=0, direction=-1
+  let win, timer, prev, profile, loaded=false, lastMotion=0
   const send=data=>{ if(loaded && win && !win.isDestroyed())win.webContents.send('cursor-frame',data) }
   function stop() {
     clearTimeout(timer)
@@ -49,7 +49,7 @@ function createCursor({BrowserWindow,screen,guard}) {
   }
   function setProfile(){
     if(!loaded)return
-    send({skin:profile.skin,reduced:profile.reduced,direction,sync:profile.sync})
+    send({skin:profile.skin,reduced:profile.reduced,direction:-1,sync:profile.sync})
     if(process.platform==='darwin')win.setVisibleOnAllWorkspaces(profile.spaces,
       {visibleOnFullScreen:profile.spaces,skipTransformProcessType:true})
   }
@@ -82,27 +82,7 @@ function createCursor({BrowserWindow,screen,guard}) {
     if(e.type==='button'&&[1,2,3,6,7].includes(e.button))send({button:e.button})
     if(e.type==='buttonUp'&&e.button===1)send({release:true})
   }
-  function menu(tr,refresh,setPref) {
-    const arrows=['↓','↘','→','↗','↑','↖','←','↙']
-    const motions=[
-      ['idle','站立','Idle'],['walk','散步','Walk'],['run','小跑','Run'],['sit','坐下','Sit'],
-      ['wait','加载','Loading'],['lie','趴下','Lie down'],['sleep','睡觉','Sleep'],['wake','醒来','Wake up'],
-      ['left','左爪','Left paw'],['right','右爪','Right paw'],['both','双爪','Both paws'],
-      ['dizzy','转圈摔倒','Spin and fall'],['happy','蹭蹭转身','Purr and turn'],
-      ['stretch','伸懒腰','Stretch'],['meow','喵一声','Meow'],['roll','打滚','Roll']
-    ]
-    return [
-      ...(native?native.controls(tr,refresh,setPref):[]),
-      {label:tr('鼠标伙伴朝向','Cursor direction'),submenu:[tr('自动','Auto'),...arrows].map((label,i)=>({
-        label,type:'radio',checked:direction===i-1,
-        click:()=>{direction=i-1;if(native)native.setDirection(direction);else setProfile();refresh()}
-      }))},
-      {label:tr('试播动作','Preview gesture'),submenu:motions.map(([id,zh,en],index)=>({
-        label:tr(zh,en), click:()=>native?native.preview(index):send({clip:id})
-      }))}
-    ]
-  }
-  if(native)return {update:native.update,input:native.input,stop:native.stop,studio:native.studio,menu}
-  return {update,input,stop,studio(){},menu}
+  if(native)return native
+  return {update,input,stop,studio(){}}
 }
 module.exports={createCursor,position}
