@@ -39,7 +39,7 @@ extension Brain {
     // Begin a real dash from the current root, with the normal acceleration.
     // Interpolating the first substep through the reach circle cancels the dash.
     func beginPreviewDash() {
-        guard dash?.v == 0 else { return }
+        guard dash == 0 else { return }
         Hp = V2(x: fx(px0), z: fz(py0))
     }
     // On first entry (or after a pause), even a short vertical cursor jump

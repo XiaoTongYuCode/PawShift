@@ -1,6 +1,6 @@
 import Foundation
 
-/// Turns raw pointer input into a living cat. Ported from the Cat cursor page's controller; same names, same numbers.
+/// Turns raw pointer input into a living cat. Adapted from the Cat cursor controller.
 let ELEV = 22 * Double.pi / 180, SE = sin(ELEV), CE = cos(ELEV)
 private let DEPTH = pow(SE, 0.62), HERO = -Double.pi / 4
 
@@ -31,7 +31,8 @@ final class Shake {
     func read(_ t: Double) -> Info {
         var C: [Stroke] = []
         for s in S.reversed() {
-            if s.len < 7 || s.dur > 0.6 || s.path / s.len > 1.27 + (s.len < 32 ? 4.5 : 1.5) / s.len { break }
+            // Broad sweeps across the desktop are travel, even on repeated reversals.
+            if s.len < 7 || s.len > 480 || s.dur > 0.6 || s.path / s.len > 1.27 + (s.len < 32 ? 4.5 : 1.5) / s.len { break }
             if let q = C.last, s.ux * q.ux + s.uy * q.uy > -0.78 || q.t0 - s.t > 60 { break }
             C.append(s)
         }
@@ -88,7 +89,7 @@ final class Brain {
     private var px0: Double, py0: Double, pt: Double?, hist: [(x: Double, y: Double, t: Double)] = [], seen = false
     private let shake = Shake()
     private var now = 0.0, hold = 0.0, holdX = 0.0, holdZ = 0.0, info = Shake.Info(), armed = true, lastShakeT = -1e9, coolUntil = -1e9, coolSoft = -1e9, fired: Clip?, blockSoft = false
-    private var R = V2(), V = V2(), yaw = -1.12, yawV = 0.0, turnSign = 0.0, want = -1.12, Hp = V2(), dash: (v: Double, max: Double)?, pushed = 0.0, about = false, pushSide = 0.0, stroll: (to: Double, w: Double)?
+    private var R = V2(), V = V2(), yaw = -1.12, yawV = 0.0, turnSign = 0.0, want = -1.12, Hp = V2(), dash: Double?, pushed = 0.0, about = false, pushSide = 0.0, stroll: (to: Double, w: Double)?
     private var auto: (t: Double, dur: Double, r: Double, s: Double, yaw: Double, x: Double, z: Double, px: Double, py: Double)?, restNext: (clip: Clip, style: Int?)?
     private var rapidStop = false
     private var speed = 0.0, gait = Clip.idle, phase = 0.0, idleT = 0.0, slowT = 0.0, fastT = 0.0, satur = 0.0, hop = 0.0, leap = 0.0, still = 0.0, ax0 = 0.0, ay0 = 0.0, grace = 0.0
@@ -130,7 +131,7 @@ final class Brain {
         guard x0.isFinite, y0.isFinite else { return }
         var t = t0; let x = clamp(x0, 0, W), y = clamp(y0, 0, Hh), d = hypot(x - px0, y - py0), gap = pt.map { t - $0 } ?? 1e9; if gap < 0 { t = pt! }
         let jump = d > 150 && (gap > 70 || !seen); px0 = x; py0 = y; pt = t; seen = true
-        if jump { startDash(); shake.reset(); hist.removeAll(keepingCapacity: true) }
+        if jump { startDash(); shake.reset(); info = .init(); hist.removeAll(keepingCapacity: true) }
         hist.append((x, y, t)); if hist.count > 400 { hist.removeFirst(200) }
         if let a = auto, hypot(x - a.px, y - a.py) > 18 { auto = nil }
         if jump || auto != nil { return }
@@ -143,7 +144,12 @@ final class Brain {
         if r.soft && (blockSoft || t < coolSoft || main.name == .purr360) { return }
         fired = r.hard ? .spinFall : .purr360; armed = false
     }
-    private func startDash() { let d = hypot(fx(px0) - R.x, fz(py0) - R.z) - D; dash = (0, clamp(d / 0.3, 500, 9000)) }
+    // Ground speed at the current scale. Keep large skins readable and let
+    // small ones cross a desktop without taking several seconds per screen.
+    private var sprint: Double { clamp(970 * sqrt(scale), 760, 1380) / scale }
+    private func startDash() {
+        if dash == nil { dash = 0 }
+    }
     func scroll(_ dx: Double, _ dy: Double, _ t: Double) {
         let d = abs(dy) >= abs(dx) ? dy : dx; if d == 0 || !d.isFinite { return }
         wheel.d += clamp(d, -600, 600); wheel.dir = sgn(d); wheel.until = max(wheel.until, (now == 0 ? t : min(t, now + 100)) + 160)
@@ -152,6 +158,8 @@ final class Brain {
         pointerMove(x, y, t); auto = nil; restNext = nil; still = 0; anchorHere(); grace = 0
         if main.name == .spinFall || grip?.on == true { return }
         if waiting != nil { waiting!.append(side); if waiting!.count > 3 { waiting!.removeFirst() }; return }
+        // A click can arrive before the first frame of a long sweep.
+        if hypot(fx(px0) - R.x, fz(py0) - R.z) > D + 24 { startDash() }
         if dash != nil { rouse(true); waiting = [side]; return }
         strike(side)
     }
@@ -316,9 +324,26 @@ final class Brain {
         }
         if stroll != nil { let gx = H.x - D * sin(yaw) - R.x, gz = H.z - D * cos(yaw) - R.z, l = hypot(gx, gz), k = min(1, 700 * h / (l == 0 ? 1 : l)); R.x += gx * k; R.z += gz * k }
         else if d > D {
-            let ex = d - D; var nx: Double
-            if var q = dash { q.max = max(q.max, ex / 0.35); q.v = min(q.v + q.max / 0.07 * h, q.max, ex / 0.055 + 40); nx = max(0, ex - q.v * h); dash = nx < 5 ? nil : q } else { nx = min(ex * exp(-h / 0.026), 34) }
-            R.x += dx / d * (ex - nx); R.z += dz / d * (ex - nx)
+            // A stream of fast events can outrun the cat just like a single
+            // jump. Limit travel per second, never the remaining separation.
+            let gap = d - D
+            let ux = dx / d, uz = dz / d
+            let limit = sprint / hypot(ux, uz * DEPTH)
+            let step: Double
+            if dash != nil || gap > 24 {
+                // Carry forward momentum through retargets. On a reversal,
+                // turn into the new heading before accelerating again.
+                let along = max(0, V.x * ux + V.z * uz)
+                let facing = ux * sin(yaw) + uz * cos(yaw)
+                let throttle = mix(0.18, 1, ss(-0.4, 0.92, facing))
+                let speed = min(along + limit * h / 0.095, limit * throttle, gap / 0.060 + 35)
+                step = min(gap, speed * h)
+                dash = gap - step > 5 ? speed : nil
+            } else {
+                step = min(limit * h, gap * (1 - exp(-h / 0.026)))
+            }
+            R.x += ux * step
+            R.z += uz * step
         } else { dash = nil }
         if stroll == nil && dash == nil {
             dx = H.x - R.x; dz = H.z - R.z; d = hypot(dx, dz); if d == 0 { d = 1e-6 }
@@ -435,7 +460,7 @@ final class Brain {
         } else { V = V2(); yawV *= exp(-dt / 0.05) }
         Hp = T; let cy = cos(yaw), syw = sin(yaw), deep = hypot(syw, cy * 0.72), fwd = V.x * syw + V.z * cy, vNow = hypot(V.x, V.z)
         speed += (hypot(fwd, 0.45 * (V.x * cy - V.z * syw)) - speed) * (1 - exp(-dt / 0.045))
-        if let q = waiting { let ex = hypot(px - R.x, pz - R.z) - D, eta = dash.map { ex / max($0.v, 1) } ?? 0; if dash == nil || eta < 0.07 { waiting = nil; for s in q { strike(s) } } }
+        if let q = waiting { let ex = hypot(px - R.x, pz - R.z) - D, eta = dash.map { ex / max($0, 1) } ?? 0; if dash == nil || eta < 0.07 { waiting = nil; for s in q { strike(s) } } }
 
         // gait
         let pace = speed * deep

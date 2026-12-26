@@ -4,6 +4,50 @@ func fresh(_ f:Double=1)->Brain{
     let b=Brain(x:685,y:390,scale:f,calm:false)
     b.setBounds(1380,910);return b
 }
+// Use the same path with sparse events, coalesced events and fast sweeps.
+// Position stays continuous even when the last event was less than 70 ms ago.
+for hz in [30, 60, 120] {
+    for scale in [0.6, 1.16, 2.03] {
+        let dt = 1 / Double(hz)
+        for jump in [false, true] {
+            let b = Brain(x: 150, y: 380, scale: scale, calm: false)
+            b.setBounds(1500, 950)
+            b.pointerMove(150, 380, 0)
+            var last = b.update(dt, 0)
+            var running = 0, caught = false
+            for i in 1...hz*4 {
+                let ms = Double(i) * dt * 1000
+                if i == 1 { b.pointerMove(152, 380, ms) }
+                let start = jump ? hz/3 : 2
+                if i == start { b.pointerMove(1380, 380, ms) }
+                if i == start + hz/3 { b.pointerMove(110, 790, ms) }
+                let pos = b.update(dt, ms)
+                let travel = hypot(pos.x - last.x, pos.y - last.y)
+                precondition(travel <= 1400 * dt, "jump at \(hz) Hz: \(travel)")
+                if i == start + hz/5 { precondition(pos.x > 190 && pos.x < 650) }
+                if b.state == .run { running += 1 }
+                if i > start + hz/3 && pos.away < 3 { caught = true }
+                last = pos
+            }
+            precondition(caught && running >= hz/8)
+        }
+        let b = Brain(x: 100, y: 500, scale: scale, calm: false)
+        var landed = false
+        b.onHit = { _, _, _ in
+            precondition((b.out?.away ?? .infinity) < 20)
+            landed = true
+        }
+        b.pointerMove(100, 500, 0)
+        for i in 0..<hz*4 {
+            let ms = Double(i) * dt * 1000
+            if i == 1 { b.press(.left, 1330, 500, ms) }
+            _ = b.update(dt, ms)
+            if i < hz/2 { precondition(!landed) }
+        }
+        precondition(landed)
+    }
+    print("PASS bounded pursuit, reversal, catch-up and deferred click at", hz, "Hz")
+}
 for hz in [60,120] {
     let dt=1.0/Double(hz)
     let b=fresh()
