@@ -11,9 +11,11 @@ jobs:
           - os: windows-latest
             target: win32
             arch: x64
-          - os: macos-latest
+          # Exercise the release on a native Intel Mac alongside the local
+          # Apple silicon signing build. Branch pushes keep arm64 coverage.
+          - os: ${{ github.ref_type == 'tag' && 'macos-15-intel' || 'macos-latest' }}
             target: darwin
-            arch: arm64
+            arch: ${{ github.ref_type == 'tag' && 'x64' || 'arm64' }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +42,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           python -m pip install dmgbuild==2.0.0
-          sh scripts/dmg.sh dist/PawShift-darwin-arm64/PawShift.app dist/PawShift-macOS-arm64-local.dmg
+          sh scripts/dmg.sh dist/PawShift-darwin-${{ matrix.arch }}/PawShift.app dist/PawShift-macOS-${{ matrix.arch }}-local.dmg
       - name: Build Windows installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -48,5 +50,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: PawShift-${{ matrix.target }}-${{ matrix.arch }}
-          path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || 'dist/PawShift-macOS-arm64-local.dmg' }}
+          path: ${{ matrix.target == 'win32' && 'dist/*-Windows-x64-setup.exe' || format('dist/PawShift-macOS-{0}-local.dmg', matrix.arch) }}
           retention-days: 1
