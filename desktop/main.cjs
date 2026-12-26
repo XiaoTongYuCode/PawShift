@@ -191,7 +191,7 @@ function run() {
       syncStudio()
       return
     }
-    if (!studio || !/^(?:off|up|bowls(?: [0-9]{1,5}){2}|frame(?: -?\d+){5} v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}(?::(?:[1-3]|[0-3]:[0-9A-F]{12}))? [01]|demo (?:move|left|right|both|drag|load|scroll|meow|gentle|hard|rest)|(?:frame|move|left|right|both|scroll)(?: -?\d+(?:\.\d+)?){2,7})$/.test(cmd)) return
+    if (!studio || !/^(?:off|up|roam|frame(?: -?\d+){5} v1[0-6][0-6][0-3][0-4][0-9][0-9A-F]{54}(?::(?:[1-3]|[0-3]:[0-9A-F]{12}))? [01]|demo (?:move|left|right|both|drag|load|scroll|meow|gentle|hard|rest|curl|loaf|side|belly|drink|eat|sniff|beg)|(?:frame|move|left|right|both|scroll)(?: -?\d+(?:\.\d+)?){2,7})$/.test(cmd)) return
     studio.play(panel.getNativeWindowHandle(),cmd)
   })
   function queueGesture(event) {
@@ -338,6 +338,10 @@ function run() {
       input?.clearMotion()
     }
     config[key] = value
+    if (key === 'cursorMeals' && value) {
+      config.cursorWater ||= 2
+      config.cursorFood ||= 2
+    }
     if (key === 'cat') {
       if (!autoShiftPending && !autoshift.AI_CEO_SET.has(value))
         normalCat = value

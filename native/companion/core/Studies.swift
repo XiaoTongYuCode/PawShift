@@ -4,6 +4,8 @@ import Foundation
 struct Study {
     var pose: Pose
     var tongue = 0.0, ripple = -1.0
+    // Stable names shared by the workbench controls and the icon renderer.
+    static let names = ["curl","loaf","side","belly","drink","eat","sniff","beg"]
     static let durations = [8.5,8.5,8.5,8.5,6.0,6.4,4.2,6.1]
     static let highlights = [3.5,3.6,3.3,3.8,1.625,1.7,2.65,5.04]
     // Ground distance to the bowl centre. Leave space for its outer radius
@@ -178,7 +180,10 @@ struct Study {
         switch i {
         case 0...3: s = Study(pose:rest(i,t))
         case 4...6: s = visit(i,t,dog)
-        case 7: s = Study(pose:ask(t,dog))
+        case 7:
+            s = Study(pose:ask(t,dog))
+            // Look back towards the viewer when begging at the right bowl.
+            if yaw>0 { s.pose.head.yaw -= 0.53 * Clips.win(t,4.3,6.1,0.37) }
         case 8: s = Study(pose:Clips.walk(frac(t/0.72)))
         case 9: s = Study(pose:Clips.sit(frac(t/4)))
         case 10: s = Study(pose:Clip.stretch.pose(frac(t/2.8)))

@@ -15,6 +15,29 @@ final class Meals {
     private(set) var action = 6
     private var motion: Study?
     private var remaining = 0.0, previous: Brain.Out?
+    private(set) var isPreview = false
+    func preparePreview() {
+        guard !isPreview else { return }
+        isPreview = true
+        for b in bowls {
+            b.token = 2
+            b.dish.level = 1
+            b.dirty = true
+        }
+    }
+    // Preview servings belong to the small stage. Replaying an action never
+    // consumes a serving or places a bowl on the desktop.
+    func preview(_ clip: Int) {
+        preparePreview()
+        index = clip == 4 ? 0 : 1
+        let b = bowls[index]
+        action = clip
+        original = clip == 7 ? 0 : 1
+        token = b.token
+        b.dish.level = original
+        b.wave = -1
+        b.dirty = true
+    }
     var pending: Bool { preferred != nil }
     var target: CGPoint { bowls[index].point }
     var valid: Bool { token > 0 && token == bowls[index].token }
@@ -42,7 +65,7 @@ final class Meals {
         for (i, b) in bowls.enumerated() {
             guard b.token != 0 else { continue }
             let x = bounds.midX + (i == 0 ? -1 : 1) * min(bounds.width * 0.29, max(0, bounds.width / 2 - 36*s))
-            let y = bounds.minY + min(bounds.height - 18*s, max(min(88*s, bounds.height * 0.47),bounds.height * 0.42))
+            let y = isPreview ? bounds.maxY - max(22*s, 0.14*bounds.height) : bounds.minY + min(bounds.height - 18*s, max(min(88*s, bounds.height * 0.47),bounds.height * 0.42))
             if x != b.dish.x || y != b.dish.y || size != s {
                 b.dish.x = x; b.dish.y = y; b.dirty = true
             }

@@ -45,6 +45,11 @@ final class Yarn {
         } } }
         return out
     }()
+    func placeInPreview(_ w: Double, _ h: Double) {
+        x = w*0.76
+        z = h*0.245/SE
+        seedThread()
+    }
     func bounds(_ w: Double, _ top: Double, _ bottom: Double, _ scale: Double, again: Bool) {
         r = 17 * scale; if again { placed = false; tail = []; vx = 0; vz = 0; vy = 0; y = 0 }; let e = r + 8; x0 = e; x1 = w - e - r * 0.4; z0 = (top + e * 1.2) / SE; z1 = (bottom - r * 0.6) / SE
         if !placed { placed = true; x = w * 0.74; z = (top + (bottom - top) * 0.662) / SE; seedThread() }

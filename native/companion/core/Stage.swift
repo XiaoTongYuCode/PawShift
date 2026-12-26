@@ -221,7 +221,7 @@ final class Stage {
         meals.step(dt, bounds, scale, playing: idlePlay.pushing)
         if alive {
             if idlePlay.active || sleepingUndisturbed || meals.pending {
-                if held == nil && demo == nil && load == 0 && !calm && fixedDirection < 0 && there == 1 {
+                if held == nil && demo == nil && load == 0 && (!calm || meals.isPreview && idlePlay.active) && fixedDirection < 0 && (there == 1 || meals.isPreview) {
                     idlePlay.step(dt, cat: cat, ball: yarn, toys: set.yarn,
                                   bounds: CGRect(x: 0, y: set.top, width: W, height: H - set.top),
                                   pointer: pointer)
@@ -273,5 +273,5 @@ final class Stage {
         if gone && ripples.isEmpty && !(set.yarn && yarn.moving) { return .infinity }
         return 1.0 / 60
     }
-    var info: String { "state=\(state) frames=\(frames) here=\(here) there=\(there) away=\(Int(last?.away ?? 0)) at=\(Int(last?.x ?? 0)),\(Int(last?.y ?? 0)) pointer=\(Int(pointer.x)),\(Int(pointer.y)) over=\(isOver) held=\(held.map { $0.on ? "on" : "wait" } ?? "-") yarn=\(Int(yarn.x)),\(Int(yarn.z * SE)) sounds=\(sound.plays) toy=\(yarn.kind) idle=\(idlePlay.phase.rawValue)" }
+    var info: String { "state=\(state) frames=\(frames) here=\(here) there=\(there) away=\(Int(last?.away ?? 0)) at=\(Int(last?.x ?? 0)),\(Int(last?.y ?? 0)) pointer=\(Int(pointer.x)),\(Int(pointer.y)) over=\(isOver) held=\(held.map { $0.on ? "on" : "wait" } ?? "-") yarn=\(Int(yarn.x)),\(Int(yarn.z * SE)) sounds=\(sound.plays) toy=\(yarn.kind) idle=\(idlePlay.phase.rawValue) rest=\(cat.restStyle) meal=\(idlePlay.meals.action)" }
 }

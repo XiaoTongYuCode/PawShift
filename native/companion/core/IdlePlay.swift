@@ -31,6 +31,7 @@ final class IdlePlay {
     }
     func interrupt(_ cat: Brain, _ ball: Yarn, at pointer: CGPoint) {
         deadline = 0
+        requestedNap = nil
         meals.resetWait()
         if phase == .meal { meals.stop() }
         if active {
@@ -71,6 +72,43 @@ final class IdlePlay {
         enter(.home)
     }
 
+    private func begin(_ cat: Brain, _ toys: Bool, _ bounds: CGRect, _ pointer: CGPoint, _ s: Double, invited: Bool) {
+        // Larger screens and smaller skins may need a longer run to the toy.
+        speedScale = clamp(max(bounds.width, bounds.height / SE) / (1800 * s), 1, 3.5)
+        let margin = min(bounds.width * 0.16, 42 * s)
+        let ceiling = min(bounds.height * 0.53, 105 * s)
+        let bottom = min(bounds.height * 0.18, 28 * s)
+        playArea = CGRect(x: bounds.minX + margin, y: bounds.minY + ceiling,
+                          width: bounds.width - 2 * margin, height: bounds.height - ceiling - bottom)
+        home = pointer
+        visits = toys ? (sample() < 0.5 ? 1 : 0) : 2 + Int(pick(0, 3))
+        touches = toys ? 2 + Int(pick(0, 3)) : 0
+        pushed = false
+        budget = invited ? 0 : pick(10, 17)
+        cat.wakeForPlay()
+        enter(.wake)
+    }
+    // On pointer exit, take a short outing or settle down. Later outings
+    // follow the desktop sleep timer. A demo goes directly to its chosen bowl.
+    private var requestedNap: Int?
+    func explore(_ cat: Brain, _ bounds: CGRect, home: CGPoint, scale: Double, clip: Int? = nil) {
+        begin(cat, true, bounds, home, scale, invited: false)
+        if let clip, clip < 4 {
+            requestedNap = clip
+            returnHome()
+        } else if let clip {
+            meals.preview(clip)
+            pace = 212
+            enter(.approach, 7)
+        } else {
+            let choice = sample()
+            visits = choice < 0.35 ? 1 : 0
+            touches = choice >= 0.35 && choice < 0.65 ? 1 : 0
+            budget = pick(4, 7)
+            if choice > 0.83 { returnHome() }
+        }
+    }
+
     func step(_ dt: Double, cat: Brain, ball: Yarn, toys: Bool, bounds: CGRect, pointer: CGPoint) {
         guard let c = cat.out else { return }
         let s = c.scale
@@ -83,20 +121,7 @@ final class IdlePlay {
             elapsed += dt
             if !invited && elapsed < deadline { return }
             deadline = 0
-            // Larger screens and smaller skins may need a longer run to the toy.
-            speedScale = clamp(max(bounds.width, bounds.height / SE) / (1800 * s), 1, 3.5)
-            let margin = min(bounds.width * 0.16, 42 * s)
-            let ceiling = min(bounds.height * 0.53, 105 * s)
-            let bottom = min(bounds.height * 0.18, 28 * s)
-            playArea = CGRect(x: bounds.minX + margin, y: bounds.minY + ceiling,
-                              width: bounds.width - 2 * margin, height: bounds.height - ceiling - bottom)
-            home = pointer
-            visits = toys ? (sample() < 0.5 ? 1 : 0) : 2 + Int(pick(0, 3))
-            touches = toys ? 2 + Int(pick(0, 3)) : 0
-            pushed = false
-            budget = invited ? 0 : pick(10, 17)
-            cat.wakeForPlay()
-            enter(.wake)
+            begin(cat, toys, bounds, pointer, s, invited: invited)
             return
         }
         elapsed += dt
@@ -194,12 +219,19 @@ final class IdlePlay {
         case .approach:
             guard meals.valid && elapsed < duration else { returnHome(); return }
             let dish = meals.target
-            let angle = atan2(dish.x-origin.x,(dish.y-origin.y)/SE)
+            // Keep the face visible from the workbench camera. On the
+            // desktop approach from the current position in any direction.
+            let angle = meals.isPreview ? (dish.x < bounds.midX ? -0.80 : 0.68)
+                : atan2(dish.x-origin.x,(dish.y-origin.y)/SE)
             let contact = offset(dish, angle, -(Study.reach - Clips.reachZ - 1.8) * s)
-            cat.guide(to: contact, pace: pace)
-            if distance(reach,contact) < 4*s {
+            let arrived = distance(reach,contact) < 4*s
+            if arrived && meals.isPreview && abs(wrap(yaw-angle)) > 0.05 {
+                cat.faceDish(angle)
+            } else if arrived {
                 cat.settleHere()
                 enter(.meal, Study.durations[meals.action])
+            } else {
+                cat.guide(to: contact, pace: pace)
             }
         case .meal:
             cat.settleHere()
@@ -218,6 +250,10 @@ final class IdlePlay {
                 enter(.nap)
             } else if d < 2 {
                 cat.settleHere()
+                if let style = requestedNap {
+                    requestedNap = nil
+                    cat.trigger(.lieDown, rest:style)
+                }
                 enter(.nap)
             }
         }

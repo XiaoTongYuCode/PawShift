@@ -8,7 +8,7 @@ private final class Playground: NSView {
     private var display: CADisplayLink?
     private var previous=0.0, size=1.0
     private var lastPointer: CGPoint?
-    private var lastInput=0.0
+    private var lastInput=0.0, roamDelay:Double?
     private var lastRate=0
     private func pace(_ link: CADisplayLink, _ time: Double) {
         let hz=window?.screen?.maximumFramesPerSecond ?? 60
@@ -48,13 +48,13 @@ private final class Playground: NSView {
         let scale=window?.backingScaleFactor ?? 2
         // A larger workbench preview, independent of the desktop scale.
         let zoom=min(1.50,w/350,h/255)
-        size=min(max(0.5,v[4]/100),1.6)*zoom
+        size=min(min(max(0.5,v[4]/100),1.6)*zoom, w/215, h/178)
         stage.reduce(v[6] != 0)
         stage.config(.init(size:size,coat:skin ?? (v[5]==1 ? "orange":"black"),yarn:true,sound:false,smooth:true,spot:false))
         stage.layout(w,h,scale)
         if changed || !stage.here {
             lastPointer=nil
-            stage.resetTarget(CGPoint(x:max(32*size,w*0.385),y:h*0.60))
+            stage.setUpPreview()
         }
         if display == nil {
             previous=ProcessInfo.processInfo.systemUptime
@@ -71,12 +71,17 @@ private final class Playground: NSView {
         guard win.isVisible && win.occlusionState.contains(.visible) else {return}
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        if let delay = roamDelay {
+            if delay > dt { roamDelay = delay-dt }
+            else { roamDelay = nil; stage.leavePreview() }
+        }
         stage.previewFrame(dt)
         pace(link,now)
         CATransaction.commit()
     }
     func play(_ id:String){
         lastPointer=nil
+        roamDelay=nil
         stage.previewAction(id)
     }
     func handle(_ id:Substring, _ v:[Double]) {
@@ -84,7 +89,12 @@ private final class Playground: NSView {
         lastInput=t
         if let link=display {pace(link,t)}
         if id=="up" {stage.up(t);return}
+        if id=="roam" {
+            if lastPointer != nil { lastPointer=nil; roamDelay=0.65 }
+            return
+        }
         guard v.count==2 else {return}
+        roamDelay=nil
         if id=="scroll" {stage.scroll(v[0],v[1],t);return}
         let raw=CGPoint(x:v[0],y:v[1])
         let p = stage.touchesYarn(raw) || stage.carriesBall ? raw :
@@ -116,8 +126,6 @@ public func pawStudio(_ pointer:UnsafeMutableRawPointer, _ command:UnsafePointer
         let view=current ?? Playground(frame:.zero)
         view.layoutIn(parent,values,skin:custom)
         current=view
-    } else if id=="bowls", values.count == 2 {
-        current?.stage.idlePlay.meals.configure(Int(values[0]), Int(values[1]))
     } else if id=="info" {
         return strdup(current.map{$0.stage.info + " skin=" + $0.stage.skinTag} ?? "off")
     } else if id=="off" {

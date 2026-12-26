@@ -101,3 +101,20 @@ test('independent serving tokens survive settings changes without accidental ref
   assert.deepEqual(lines.filter(l=>l.startsWith('bowls ')),['bowls 2 1','bowls 2 2','bowls 2 3','bowls 0 0'])
   native.stop()
 })
+
+test('desktop meal switch controls both servings and restores older profiles',()=>{
+  const {preferences}=require('../desktop/model.cjs')
+  assert.equal(preferences({}).cursorMeals,false)
+  const legacy=preferences({cursorWater:1,cursorFood:9})
+  assert.equal(legacy.cursorMeals,true)
+  const lines=[]
+  const native=createNativeCursor('/test',()=>Object.assign(new EventEmitter(),{
+    stdin:Object.assign(new EventEmitter(),{writable:true,write(v){lines.push(v.trim())}})
+  }))
+  const update=cursorMeals=>native.update(preferences({cursorEffect:true,cursorMeals}),false)
+  update(false)
+  update(true)
+  update(false)
+  native.update({...legacy,cursorEffect:true},false)
+  assert.deepEqual(lines.filter(x=>x.startsWith('bowls ')),['bowls 2 2','bowls 0 0','bowls 1 9'])
+})

@@ -54,7 +54,7 @@ const field=k=>panel.locator('[data-focus="'+k+'"]')
     const progress=frames(await info())-startFrame,ms=performance.now()-startTime
     console.log('Changing direction, '+progress+' native updates in '+Math.round(ms)+' ms, '+(progress*1000/ms).toFixed(1)+'/s')
     await wait(450)
-    const clips={move:'walk',left:'pawLeft',right:'pawRight',both:'pawBoth',drag:'stretch',load:'loading',scroll:'roll',meow:'meow',gentle:'purr360',hard:'spinFall',rest:'lieDown'}
+    const clips={move:'walk',left:'pawLeft',right:'pawRight',both:'pawBoth',drag:'stretch',load:'loading',scroll:'roll',meow:'meow',gentle:'purr360',hard:'spinFall',curl:'lieDown'}
     const failures=[]
     for(const [id,expected] of Object.entries(clips)){
       const item=rail.locator('[data-play="'+id+'"]')
@@ -73,7 +73,7 @@ const field=k=>panel.locator('[data-focus="'+k+'"]')
         await wait(id==='hard'?1640:410)
         await capture('clip-'+id)
       }
-      await wait(({move:520,left:470,right:470,both:560,drag:1680,load:600,scroll:1680,meow:1160,gentle:2160,hard:2020,rest:2450})[id])
+      await wait(({move:520,left:470,right:470,both:560,drag:1680,load:600,scroll:1680,meow:1160,gentle:2160,hard:2020,curl:2450})[id])
     }
     assert.equal((await prefs()).cursorEffect,false)
     assert.deepEqual(errors,[])

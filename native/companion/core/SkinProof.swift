@@ -70,6 +70,25 @@ enum SkinProof {
             rig.draw(c,p,x:x,y:y,scale:zoom,density:1,view:bounds)
             result[name]="data:image/png;base64,"+png(c).base64EncodedString()
         }
+        rig.portraitOnly = false
+        let dog = (1...3).contains(rig.coat.muzzle)
+        let yaw = -Double.pi/4
+        for (i,name) in Study.names.enumerated() {
+            let c = canvas(168,168)
+            let m = Study.sample(i,Study.highlights[i],yaw,dog)
+            let s = [1.22,1.22,1.18,1.18,1.14,1.14,1.10,0.89][i]
+            let x = 84.0, y = i<4 ? 120.0 : (i==7 ? 117.0:109.0)
+            let bowl = Dish(x:x+s*Study.reach*sin(yaw),y:y+s*Study.reach*SE*cos(yaw),level:i==7 ? 0:0.9)
+            if i>=4 {
+                bowl.paint(c,s,i==4,m.ripple,dog)
+                bowl.paint(c,s,i==4,-1,dog,true)
+            }
+            rig.draw(c,m.pose,x:x,y:y,scale:s,density:1,view:CGRect(x:2,y:3,width:164,height:162))
+            if i>=4 {
+                bowl.overlap(c,rig,m.pose,x,y,s,s,water:i==4,wave:m.ripple,dog:dog,tongue:m.tongue)
+            }
+            result[name]="data:image/png;base64,"+png(c).base64EncodedString()
+        }
         return result
     }
     static func run(_ args:[String]) {

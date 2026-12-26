@@ -668,3 +668,45 @@ func checkPreviewActions() {
     }
 }
 checkPreviewActions()
+
+func checkStudioLife() {
+    for hz in [60,120] {
+        let dt = 1.0 / Double(hz)
+        let v = Stage()
+        v.layout(520,415,0.0001)
+        v.config(.init(size:1.45,yarn:true,spot:false))
+        v.setUpPreview()
+        func advance(_ seconds: Double) {
+            for _ in 0..<Int(seconds * Double(hz)) { v.previewFrame(dt) }
+        }
+        advance(1)
+        for (i,name) in Study.names.enumerated() {
+            v.previewAction(name)
+            if i<4 {
+                advance(5.2)
+                precondition(abs(v.last!.x-260)<70 && v.last!.y<280, "Nap must clear both bowls")
+                precondition(v.state == .sleep && v.info.contains("rest=\(i) "), name + " " + v.info)
+            } else {
+                for _ in 0..<(6*hz) where v.idlePlay.phase != .meal {v.previewFrame(dt)}
+                precondition(v.idlePlay.phase == .meal && v.idlePlay.meals.action == i, name + " " + v.info)
+                advance(Study.highlights[i])
+                let pose = v.last!
+                precondition((i == 7 || cos(pose.pose.root.yaw)>0.58) && v.idlePlay.phase == .meal, name + " " + v.info)
+                advance(Study.durations[i] - Study.highlights[i] + 3.5)
+                precondition(!v.idlePlay.active, name + " " + v.info)
+            }
+        }
+        v.idlePlay.sample = {0.1}
+        v.leavePreview()
+        advance(0.45)
+        precondition(v.idlePlay.active)
+        v.previewMove(CGPoint(x:120,y:240),ProcessInfo.processInfo.systemUptime)
+        advance(0.3)
+        precondition(!v.idlePlay.active)
+        v.leavePreview()
+        advance(42)
+        precondition(v.state == .sleep, v.info)
+        print("PASS", hz, "Hz individual naps, bowl contact, pointer return, unattended play and sleep")
+    }
+}
+checkStudioLife()

@@ -54,6 +54,11 @@ async function main() {
     app.on('window', (w) => w.on('pageerror', (e) => errors.push(String(e))))
     const studio = await windowBy(app, 'settings'),
       pet = await windowBy(app, 'pet')
+    // Allow a translated Intel renderer to finish layout and the first draw.
+    if (process.platform === 'darwin' && process.env.PAWSHIFT_TEST_ARCH === 'x64') {
+      studio.setDefaultTimeout(90000)
+      pet.setDefaultTimeout(90000)
+    }
     await studio.locator('#tab-cat').click()
     await studio.locator('.cat[data-focus="sesame-milk"]').waitFor()
     await studio.waitForFunction(
@@ -76,6 +81,8 @@ async function main() {
       }
     }
     await studio.evaluate(() => desk.set('language', 'zh'))
+    // Language changes replace the whole settings panel.
+    await studio.waitForFunction(() => state?.prefs.language === 'zh' && tab === 'cat')
     await studio.getByRole('button', { name: '制作皮肤', exact: true }).click()
     assert.equal(await studio.locator('#skin-name').inputValue(), '花生')
     assert.equal(await studio.locator('#skin-pattern').inputValue(), 'calico')

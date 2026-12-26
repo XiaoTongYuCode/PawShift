@@ -18,7 +18,7 @@ func rgb(_ hex: UInt32, _ a: Double = 1) -> CGColor { CGColor(srgbRed: Double(he
 struct Coat {
     let fur, rim, eye, lid, mouth: CGColor, pupil: CGColor?, stripe: CGColor?, spin: (V, V)
     var ears=0, tail=0, body=0, muzzle=0, pattern=0
-    var coloredTips=false
+    var darkChin=false, coloredTips=false
     var earColor=rgb(0),inner=rgb(0),snout=rgb(0),nose=rgb(0),accent=rgb(0)
     static let black = Coat(fur: rgb(0x050505), rim: rgb(0x414141), eye: rgb(0xEAB73C), lid: rgb(0xEAB73C), mouth: rgb(0xA32A38), pupil: nil, stripe: nil, spin: (V(255, 255, 255), V(62, 62, 62)))
     static let orange = Coat(fur: rgb(0xEE8E35), rim: rgb(0xB4520F), eye: rgb(0xFFF3D6), lid: rgb(0x4A1F06), mouth: rgb(0x6B1420), pupil: rgb(0x1D0D04), stripe: rgb(0xC55F14), spin: (V(255, 255, 255), V(190, 92, 20)))
@@ -680,6 +680,9 @@ extension Coat {
         return Coat(fur:colors[0],rim:colors[1],eye:colors[2],lid:ring || code[4]==8 ? colors[2]:colors[3],mouth:rgb(0x872539),
           pupil:ring ? nil:colors[3],stripe:striped ? colors[8]:nil,spin:(V(255,255,255),V(72,58,58)),
           ears:code[0],tail:code[1],body:code[2],muzzle:code[3],pattern:code[4],
+          // Keep existing imported tuxedos intact. Only the new Sesame Milk
+          // preset has a dark chin above its white bib.
+          darkChin:text=="v10100829293015151DF0C44F15141A2929307E747EFFF9F1A57D7EF8F5EF",
           coloredTips:code[0]==0 && colors[4] != colors[0],earColor:colors[4],inner:colors[5],snout:colors[6],nose:colors[7],accent:colors[8])
     }
 }
@@ -900,7 +903,7 @@ extension Rig {
                         if edge>=ink {continue}
                         let gap=z-(cw[j]+gu[j]*a+gv[j]*b+sqrt(max(0,s)*sg[j]))
                         // Let the bib meet the chin under the edge of the mask.
-                        let join=pt==0 && coat.pattern==8 && j==skullIndex ? 1.4:0
+                        let join=pt==0 && coat.pattern==8 && !coat.darkChin && j==skullIndex ? 1.4:0
                         ink=min(ink,max(edge,gap*0.5)+join)
                         if ink <= -band {break}
                     }
@@ -971,7 +974,7 @@ extension Rig {
                 case 4:mask=0.033-(r-0.45)*(r-0.45)-1.95*(b-0.57)*(b-0.57)-(c-0.69)*(c-0.69)
                 case 5:mask=0.38-(r-0.57)*(r-0.57)-1.34*(b+0.43)*(b+0.43)-(c-0.68)*(c-0.68)
                 case 6:mask=0.338-(r-0.30)*(r-0.30)-1.17*(b+0.55)*(b+0.55)-0.88*(c-0.73)*(c-0.73)
-                case 8:
+                case 8 where !coat.darkChin:
                     let lower=Float(-b-0.345-0.12*r-0.11*r*r)
                     mask=Double(smin(lower,Float(c-0.205-chinInset),0.26))
                 case 9:mask=0.57-a*a-1.09*(b+0.13)*(b+0.13)-0.42*(c-0.82)*(c-0.82)

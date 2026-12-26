@@ -18,6 +18,7 @@ const defaults = Object.freeze({
   cursorSize: 100,
   cursorApps: [],
   // 0 removed, 1 placed empty, 2..100 new serving sequence number.
+  cursorMeals: false,
   cursorWater: 0,
   cursorFood: 0,
   sync: false,
@@ -87,6 +88,13 @@ function preferences(input) {
   for (const [k, v] of Object.entries(input || {})) {
     const value = normalize(k, v)
     if (value !== undefined) out[k] = value
+  }
+  // Keep bowls already placed by an earlier version.
+  if (!Object.hasOwn(input || {}, 'cursorMeals'))
+    out.cursorMeals = !!(out.cursorWater || out.cursorFood)
+  if (out.cursorMeals) {
+    out.cursorWater ||= 2
+    out.cursorFood ||= 2
   }
   // Older profiles derived the cursor's coat from the cat on duty.
   if (input && !Object.hasOwn(input, 'cursorCoat') && Object.hasOwn(input,'cat'))

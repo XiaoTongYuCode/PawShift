@@ -89,7 +89,7 @@ final class Brain {
     private let shake = Shake()
     private var now = 0.0, hold = 0.0, holdX = 0.0, holdZ = 0.0, info = Shake.Info(), armed = true, lastShakeT = -1e9, coolUntil = -1e9, coolSoft = -1e9, fired: Clip?, blockSoft = false
     private var R = V2(), V = V2(), yaw = -1.12, yawV = 0.0, turnSign = 0.0, want = -1.12, Hp = V2(), dash: (v: Double, max: Double)?, pushed = 0.0, about = false, pushSide = 0.0, stroll: (to: Double, w: Double)?
-    private var auto: (t: Double, dur: Double, r: Double, s: Double, yaw: Double, x: Double, z: Double, px: Double, py: Double)?, restNext: Clip?
+    private var auto: (t: Double, dur: Double, r: Double, s: Double, yaw: Double, x: Double, z: Double, px: Double, py: Double)?, restNext: (clip: Clip, style: Int?)?
     private var rapidStop = false
     private var speed = 0.0, gait = Clip.idle, phase = 0.0, idleT = 0.0, slowT = 0.0, fastT = 0.0, satur = 0.0, hop = 0.0, leap = 0.0, still = 0.0, ax0 = 0.0, ay0 = 0.0, grace = 0.0
     private var sitDuration = 0.0
@@ -112,7 +112,7 @@ final class Brain {
     private func isRest(_ n: Clip) -> Bool { n == .sit || n == .lieDown || n == .sleep }
     private func anchorHere() { ax0 = px0; ay0 = py0 }
     private func blend(_ d: Double) { bl = (d, 0, true) }
-    private var restStyle = Int.random(in: 0..<4)
+    private(set) var restStyle = Int.random(in: 0..<4)
     private func go(_ n: Clip, _ d: Double, _ t0: Double = 0) {
         if n == .lieDown { restStyle = (restStyle + Int.random(in: 1...3)) % 4 }
         if stationary(n) || stationary(main.name) || n == .wake { rapidStop = false }
@@ -184,7 +184,7 @@ final class Brain {
         grip = Grip(g: grip?.g ?? 0, h: height, dy: dy, off: grip?.off ?? 0, t: grip?.t ?? 0, until: until); return true
     }
     func drop() { grip?.on = false }
-    func trigger(_ name: Clip) {
+    func trigger(_ name: Clip, rest style: Int? = nil) {
         if let g = grip, g.until < .infinity { drop() }
         auto = nil; dash = nil; stroll = nil; restNext = nil
         func rest() { still = 0; anchorHere(); grace = 24 }
@@ -202,11 +202,17 @@ final class Brain {
         }
         rest()
         if isRest(name) {
-            if abs(wrap(restYaw() - yaw)) > 0.05 || main.name == .spinFall { if main.name != .idle { go(.idle, 0.16); idleT = 0 }; gait = .idle; restNext = name; return }
-            settleInto(name)
+            if abs(wrap(restYaw() - yaw)) > 0.05 || main.name == .spinFall { if main.name != .idle { go(.idle, 0.16); idleT = 0 }; gait = .idle; restNext = (name, style); return }
+            settleInto(name, style)
         } else if name == .idle { go(.idle, 0.16); idleT = 0; gait = .idle } else { go(name, 0.32); main.full = true }
     }
-    private func settleInto(_ n: Clip) { restNext = nil; still = 0; go(n, n == .lieDown ? 0.16 : 0.32) }
+    private func settleInto(_ n: Clip, _ style: Int?) {
+        restNext = nil
+        still = 0
+        go(n, n == .lieDown ? 0.16 : 0.32)
+        // Only an explicit preview can pin a pose, for this single nap.
+        if n == .lieDown, let style, (0...3).contains(style) { restStyle = style }
+    }
     private func pointerVel() -> (x: Double, y: Double) {
         guard hist.count >= 2, let l = hist.last else { return (0, 0) }
         let t0 = max(now, l.t) - 50; var i = hist.count - 1; while i > 0 && hist[i].t > t0 { i -= 1 }
@@ -250,6 +256,11 @@ final class Brain {
         guidedPace = pace
         still = 0
         anchorHere()
+    }
+    // Turn about the forepaws, using the same stepping turn as a seated rest.
+    func faceDish(_ angle: Double) {
+        settleHere()
+        if stroll == nil { stroll = (angle, 138 / D) }
     }
     func settleHere() {
         attention = nil
@@ -411,7 +422,7 @@ final class Brain {
             let q = V2(x: cx + A.r * sin(a), z: cz + A.r * cos(a)); vp = V2(x: (q.x - Hp.x) / dt, z: (q.z - Hp.z) / dt); T = q; auto = u >= 1 ? nil : A
         }
         if restNext != nil && (stirred || main.name != .idle) { restNext = nil }
-        if let r = restNext, stroll == nil, hypot(px - R.x - D * sin(yaw), pz - R.z - D * cos(yaw)) < 6 { let y = restYaw(); if abs(wrap(y - yaw)) > 0.05 { stroll = (y, 150 / D) } else { settleInto(r) } }
+        if let r = restNext, stroll == nil, hypot(px - R.x - D * sin(yaw), pz - R.z - D * cos(yaw)) < 6 { let y = restYaw(); if abs(wrap(y - yaw)) > 0.05 { stroll = (y, 150 / D) } else { settleInto(r.clip, r.style) } }
         let resting = main.name == .idle && grip == nil && paw == nil && dash == nil && hold == 0 && gait == .idle && restNext == nil
         if resting && stroll == nil && (isLoad ? still > 0.2 : rapidStop ? still >= 0.5 - 1e-6 : still > 0.5 + 1e-6) { let y = restYaw(); if abs(wrap(y - yaw)) > 0.25 { stroll = (y, 95 / D) } }
         if resting && stroll == nil, let c = cry, c.t < 0.5, cos(yaw) < 0.45 { stroll = (restYaw(), 330 / D) }
@@ -455,10 +466,10 @@ final class Brain {
         if n == .idle {
             if gait == .idle { P = Clips.idle(calm ? 0 : frac(idleT)) } else if calm && satur > 0 { P = Clips.idle0 }
             else { P = gait.pose(phase); if stretchK > 1 { let mid = (gait == .run ? Brain.runG : Brain.walkG).mid; for l in 0..<4 { P[leg: l].z = mid[l] + (P[leg: l].z - mid[l]) * stretchK } } }
-        } else if !calm && (n == .lieDown || n == .sleep || n == .wake) {
+        } else if n == .sleep || (!calm && (n == .lieDown || n == .wake)) {
             let time = n == .sleep ? 2.1 + 3.6 * frac(main.t)
                 : n == .wake ? 5.7 + 2.8 * clamp(main.t) : 2.1 * clamp(main.t)
-            P = Study.rest(restStyle, time)
+            P = Study.rest(restStyle, calm ? 2.1 : time)
         } else if calm && n == .roll { P = Clips.roll(0.86) } else if calm && stationary(n) { P = n.pose(n == .spinFall ? 0.74 : 0.5); if n == .purr360 { P.root.yaw = 0 } } else { P = n.pose(n.loop ? frac(main.t) : min(1, main.t), yaw) }
         if paw != nil { pawLayer(&P, dt) }
         if var g = grip {

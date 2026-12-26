@@ -226,7 +226,7 @@ new ResizeObserver(() => placeIndicator(false)).observe($('tabs'))
 // receives the window bounds and never needs the pointer stream from this page.
 const stageNode = document.querySelector('.stage')
 const yard = $('playground')
-let playing = false, lastLayout = '', lastBowls = '', liveSize
+let playing = false, lastLayout = '', liveSize
 function syncYard() {
   if (!state?.hasPlayground) return
   let message = 'off'
@@ -240,12 +240,6 @@ function syncYard() {
   if (message!==lastLayout) {
     desk.playground(message)
     lastLayout=message
-    if (message === 'off') lastBowls=''
-  }
-  const bowls = ['bowls',state.prefs.cursorWater,state.prefs.cursorFood].join(' ')
-  if (message !== 'off' && bowls !== lastBowls) {
-    desk.playground(bowls)
-    lastBowls=bowls
   }
 }
 const gestures=PawGestures.mount(document.querySelector('.gesture-strip'),
@@ -281,6 +275,9 @@ function playPoint(type,e) {
   desk.playground([type,x,y].join(' '))
 }
 yard.onpointermove=e=>playPoint('move',e)
+yard.onpointerleave=e=>{
+  if (playing && !yard.hasPointerCapture(e.pointerId)) desk.playground('roam')
+}
 yard.onpointerdown=e=>{
   if (e.button>2) return
   e.preventDefault()
@@ -293,7 +290,9 @@ yard.onwheel=e=>{
   e.preventDefault()
   desk.playground('scroll '+Math.round(e.deltaX)+' '+Math.round(e.deltaY))
 }
-window.addEventListener('blur',()=>{if (playing) desk.playground('up')})
+window.addEventListener('blur',()=>{
+  if (playing) { desk.playground('up'); desk.playground('roam') }
+})
 function companionTitle(zh,en,key) {
   const wrap=row(zh,en,key)
   wrap.classList.add('companion-title')
@@ -315,8 +314,7 @@ function serving(key, title, refill) {
     buttons.append(b)
   }
   option(refill,value===100?2:Math.max(2,value+1))
-  if (value !== 1) option(value ? tx('清空','Empty') : tx('放空碗','Place empty bowl'),1)
-  if (value) option(tx('收起','Remove'),0)
+  if (value > 1) option(tx('清空','Empty'),1)
   line.append(node('span',{textContent:title}),buttons)
   $('panel').append(line)
 }
@@ -467,8 +465,12 @@ function render(s) {
       yarn.lastChild.disabled=true
       yarn.firstChild.append(node('small',{textContent:tx('在通用设置中开启鼠标反馈','Enable feedback in Settings')}))
     }
-    serving('cursorWater',tx('水碗','Water bowl'),tx('加水','Add water'))
-    serving('cursorFood',tx('饭碗','Food bowl'),tx('添粮','Add food'))
+    const meals=row('吃饭与喝水','Food & water','cursorMeals')
+    meals.firstChild.append(node('small',{textContent:tx('在桌面放置水碗和饭碗','Place both bowls on the desktop')}))
+    if (s.prefs.cursorMeals) {
+      serving('cursorWater',tx('水碗','Water bowl'),tx('加水','Add water'))
+      serving('cursorFood',tx('饭碗','Food bowl'),tx('添粮','Add food'))
+    }
     cursorApps()
   } else if (tab === 'cat') {
     companionTitle('打字猫','Typing cat','typingCat')

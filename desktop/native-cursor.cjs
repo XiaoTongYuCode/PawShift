@@ -59,7 +59,7 @@ function createNativeCursor(executable, launch=spawn) {
     const avoid=config.cursorAvoid!==false, switchAvoid=profile?.avoid!==avoid
     const size=config.cursorSize??100, apps=JSON.stringify(config.cursorApps||[])
     const sizeChanged=profile?.size!==size, appsChanged=profile?.apps!==apps
-    const bowls=[config.cursorWater||0,config.cursorFood||0].join(' ')
+    const bowls=config.cursorMeals===false ? '0 0' : [config.cursorWater||0,config.cursorFood||0].join(' ')
     const servingChanged=profile?.bowls!==bowls
     profile={cat,calm,spaces,avoid,size,apps,bowls}
     if(!child)start()
