@@ -61,6 +61,32 @@ async function main() {
     }
     await studio.waitForFunction(() => typeof desk !== 'undefined' && state?.prefs)
     const first = await studio.evaluate(() => desk.state())
+    if (packaged) {
+      const helper = process.platform === 'win32' ? 'PawUpdate.exe' : 'PawUpdate'
+      const resources = await app.evaluate(() => process.resourcesPath)
+      assert.ok(fs.existsSync(path.join(resources, helper)))
+    }
+    // Test profiles never fetch or install real releases. Exercise the main-to-
+    // renderer event on the actual title bar, including its non-draggable hit area.
+    const update = studio.locator('#update')
+    const reportUpdate = (phase, percent = 0) => app.evaluate(({ BrowserWindow }, value) => {
+      BrowserWindow.getAllWindows().find(w => w.webContents.getURL().endsWith('settings.html'))
+        .webContents.send('update', value)
+    }, { phase, percent, version: '9.0.0' })
+    assert.equal(await update.isVisible(), false)
+    const tabs = await studio.locator('#tabs').boundingBox()
+    await reportUpdate('available')
+    await update.waitFor()
+    assert.deepEqual(await studio.locator('#tabs').boundingBox(), tabs)
+    assert.equal(await update.evaluate(b => getComputedStyle(b).webkitAppRegion), 'no-drag')
+    await update.click()
+    await reportUpdate('downloading', 63)
+    await studio.waitForSelector('#update:disabled #updateProgress[stroke-dashoffset="37"]')
+    assert.match(await update.getAttribute('aria-label'), /63%/)
+    await reportUpdate('failed')
+    await studio.waitForSelector('#update:enabled .download-symbol')
+    await reportUpdate('hidden')
+    await update.waitFor({ state: 'hidden' })
     const cursorAvailable = packaged && process.platform === 'darwin' &&
       parseInt(os.release(), 10) >= 23
     assert.equal(first.hasPlayground, cursorAvailable)

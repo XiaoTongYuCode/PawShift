@@ -350,6 +350,31 @@ function cursorApps() {
   }
 }
 
+function renderUpdate(update) {
+  const button = $('update')
+  button.hidden = !update || update.phase === 'hidden'
+  if (button.hidden) return
+  const { phase, percent, version } = update
+  button.classList.toggle('retry', phase === 'failed')
+  button.disabled = phase === 'downloading' || phase === 'installing'
+  const title = phase === 'installing'
+    ? tx('正在验证并重启 PawShift', 'Verifying and restarting PawShift')
+    : phase === 'downloading'
+      ? tx('正在下载', 'Downloading') + ' ' + version + ' · ' + percent + '%'
+      : phase === 'failed'
+        ? tx('更新失败，点击重试', 'Update failed. Click to retry')
+        : tx(`下载 ${version} 并自动重启 PawShift`, `Download ${version} and restart PawShift`)
+  button.title = title
+  button.setAttribute('aria-label', title)
+  button.setAttribute('aria-busy', String(button.disabled))
+  $('updateProgress').setAttribute('stroke-dashoffset', String(100 - percent))
+}
+$('update').onclick = () => desk.downloadUpdate()
+desk.on('update', update => {
+  if (state) state = { ...state, update }
+  renderUpdate(update)
+})
+
 function render(s) {
   if(!state && !s.hasPlayground) {
     activeCat=tab='cat'
@@ -358,6 +383,7 @@ function render(s) {
   Object.assign(PawArt.cats, s.skins)
   state = s
   lang = s.lang
+  renderUpdate(s.update)
   PawSkinMaker.setLanguage(lang)
   root.lang = lang
   if (!scene)

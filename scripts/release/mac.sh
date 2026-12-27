@@ -35,7 +35,7 @@ test "$(defaults read "$app/Contents/Info" CFBundleIdentifier)" = studio.pawshif
 cpu=$arch
 if [[ "$cpu" == x64 ]]; then cpu=x86_64; fi
 test "$(lipo -archs "$app/Contents/MacOS/PawShift")" = "$cpu"
-for helper in PawMotion PawStudio.node; do
+for helper in PawMotion PawStudio.node PawUpdate; do
   test "$(lipo -archs "$app/Contents/Resources/$helper")" = "$cpu"
   codesign --verify --strict "$app/Contents/Resources/$helper"
 done

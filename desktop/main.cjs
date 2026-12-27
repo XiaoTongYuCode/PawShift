@@ -41,6 +41,7 @@ if (!app.requestSingleInstanceLock()) {
 }
 function run() {
   let pet,
+    updater,
     panel,
     permission,
     tray,
@@ -123,6 +124,7 @@ function run() {
   const tr = (zh, en) => (language() === 'zh' ? zh : en)
   const state = () => ({
     prefs: config,
+    update: updater?.state(),
     lang: language(),
     active: !!input?.active,
     caps: Boolean(input?.active && !config.privacy && input.caps),
@@ -759,6 +761,9 @@ function run() {
     return true
   })
   ipcMain.handle('state', (e) => (authorize(e) ? state() : null))
+  ipcMain.handle('download-update', e => {
+    if (!closing && authorize(e) && e.sender === panel?.webContents) void updater?.start()
+  })
   ipcMain.handle('set', (e, key, v) => {
     if (authorize(e) && e.sender === panel?.webContents) setPref(key, v)
   })
@@ -886,6 +891,7 @@ function run() {
   app.on('window-all-closed', () => {})
   app.on('before-quit', () => {
     closing = true
+    updater?.stop()
     stopPetImports()
     cursor.stop()
     permission?.close()
@@ -1061,6 +1067,22 @@ function run() {
     tray = new Tray(icon)
     tray.setToolTip('PawShift')
     if (!isMac) tray.on('click', showSettings)
+    if (app.isPackaged && !process.env.PAWSHIFT_TEST_PROFILE &&
+        (isMac || process.platform === 'win32')) {
+      const { net } = require('electron')
+      const { install, clean } = require('./update-install.cjs')
+      const directory = path.join(app.getPath('userData'), 'updates')
+      updater = require('./updater.cjs').createUpdater({
+        client: {
+          version: app.getVersion(), platform: process.platform, arch: process.arch,
+          osMajor: parseInt(process.getSystemVersion(), 10)
+        },
+        directory, install, online: () => net.isOnline(),
+        notify: value => send(panel, 'update', value),
+        quit: () => app.quit()
+      })
+      void clean(directory).finally(() => updater.watch())
+    }
     ready = true
     if(studio){
       try{stopPetImports=require('./pet-inbox.cjs').watch(app.getPath('userData'),importCompanion)}

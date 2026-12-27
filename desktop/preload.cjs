@@ -10,12 +10,13 @@ contextBridge.exposeInMainWorld('desk', {
   cursorSkin: (action,v) => ipcRenderer.invoke('cursor-skin',action,v),
   playground: value => ipcRenderer.send('playground', value),
   state: () => ipcRenderer.invoke('state'),
+  downloadUpdate: () => ipcRenderer.invoke('download-update'),
   set: (key, value) => ipcRenderer.invoke('set', key, value),
   act: (action) => ipcRenderer.invoke('act', action),
   on: (channel, fn) => {
     if (channel === 'gesture') {
       ipcRenderer.on('gestures', (_, events) => events.forEach(event => fn(event)))
-    } else if (['state', 'gestures', 'visible', 'demo', 'geometry', 'pointer-location'].includes(channel))
+    } else if (['state', 'update', 'gestures', 'visible', 'demo', 'geometry', 'pointer-location'].includes(channel))
       ipcRenderer.on(channel, (_, value) => fn(value))
   }
 })

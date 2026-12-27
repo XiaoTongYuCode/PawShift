@@ -43,6 +43,9 @@ async function main() {
   fs.copyFileSync(path.resolve('LICENSE'), path.join(resources, 'PawShift-LICENSE.txt'))
   if (platform === 'darwin') {
     const bundle = path.join(dir, 'PawShift.app')
+    execFileSync('xcrun', ['clang', '-O2', '-arch', arch === 'arm64' ? 'arm64' : 'x86_64',
+      '-mmacosx-version-min=13.0', '-fobjc-arc', '-framework', 'Foundation',
+      'native/update.m', '-o', path.join(resources, 'PawUpdate')], { stdio: 'inherit' })
     fs.copyFileSync(path.resolve('desktop/import-pet.sh'),path.join(resources,'import-pet.sh'))
     execFileSync('/bin/bash', ['scripts/companion.sh', arch, resources], { stdio: 'inherit' })
     for (const [locale, usage] of [
@@ -66,6 +69,11 @@ async function main() {
     execFileSync('codesign', ['--verify', '--deep', '--strict', bundle])
   }
   if (platform === 'win32') {
+    execFileSync('go', ['build', '-trimpath', '-ldflags', '-s -w -H windowsgui',
+      '-o', path.join(resources, 'PawUpdate.exe'), 'native/update_windows.go'], {
+      env: { ...process.env, GOOS: 'windows', GOARCH: 'amd64', CGO_ENABLED: '0' },
+      stdio: 'inherit'
+    })
     const version = require('../package.json').version
     fs.writeFileSync(path.join(dir, '..', 'version.iss'), '#define PawVersion "' + version + '"\n')
   }

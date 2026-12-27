@@ -3,6 +3,19 @@
 :scope,:scope.native-titlebar {background:#fff;--blue:#2869ed;--line:#20243118;--ink:#202226;--field:#f4f5f7;--off:#d7d9de;color:var(--ink);user-select:none}
 .toolbar {padding:0 22px 0 30px}
 .mark{font-size:16px;letter-spacing:-.45px}
+#update:not([hidden]) {
+  display:grid;place-items:center;width:30px;height:30px;margin-left:-4px;
+  border:0;padding:0;border-radius:50%;background:transparent;color:#1677f2;
+}
+#update svg {width:22px;height:22px}
+#update:enabled:hover {background:#1677f216}
+#update:disabled {cursor:progress;opacity:1}
+#update:disabled .download-symbol,#update:enabled .download-ring {display:none}
+#update.retry path:not(.retry),#update:not(.retry) path.retry {display:none}
+#updateProgress {transition:stroke-dashoffset 150ms linear}
+@media (prefers-color-scheme:dark) {#update:not([hidden]) {color:#439aff}}
+@media (prefers-reduced-motion:reduce) {#updateProgress {transition:none}}
+:scope.reduce-motion #updateProgress {transition:none}
 .toolbar-end{justify-self:end;display:flex;align-items:center;gap:8px}
 .toolbar button#status[hidden]{display:none}
 #general {display:grid;place-content:center;width:34px;height:34px;background:transparent;color:var(--sub);border:0}
