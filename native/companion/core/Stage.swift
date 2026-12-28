@@ -212,14 +212,32 @@ final class Stage {
         if held != nil { letGo(t) }
         return true
     }
-    func move(_ p: CGPoint, _ t: Double) {
+    func move(_ p: CGPoint, _ t: Double, raw: CGPoint? = nil, motionMS: Double? = nil) {
         if holdingDish { idlePlay.meals.drag(p,at:t); return }
-        if pointer == p && (idlePlay.active || state == .sleep) { return }
+        if pointer == p && raw == nil && (idlePlay.active || state == .sleep) { return }
         interruptPlay(at: p)
-        pointer = p; guard here || there > 0, demo == nil else { return }; cat.pointerMove(p.x, p.y, t * 1000); if let h = held, !h.on, hypot(p.x - h.x, p.y - h.y) > (h.yarn ? 4 : 14) { hold() } }
+        pointer = p
+        guard here || there > 0 else { return }
+        // Preview clamping protects the paws at the edge of the window,
+        // but gestures need the original pointer trajectory.
+        let input = raw ?? p
+        if cat.observeMotion(input.x, input.y, motionMS ?? t * 1000) {
+            releaseForShake()
+        }
+        guard demo == nil else { return }
+        cat.pointerMove(p.x, p.y, t * 1000, physical: false)
+        if let h = held, !h.on, hypot(p.x - h.x, p.y - h.y) > (h.yarn ? 4 : 14) { hold() }
+    }
+    private func releaseForShake() {
+        endDemo()
+        if let h = held, h.yarn && h.on { yarn.release() }
+        held = nil
+        load = 0
+        cat.setLoading(false)
+    }
     func down(_ p: CGPoint, _ side: Side, _ t: Double) {
         pointer = p; guard here else { return }; interruptPlay(); endDemo(); if held != nil { letGo(t) }
-        if side == .left && onYarn(p) { held = Held(yarn: true, x: p.x, y: p.y, due: now + 0.22); cat.pointerMove(p.x, p.y, t * 1000) } else { cat.press(side, p.x, p.y, t * 1000); if side == .left { held = Held(yarn: false, x: p.x, y: p.y) } }
+        if side == .left && onYarn(p) { held = Held(yarn: true, x: p.x, y: p.y, due: now + 0.22); cat.pointerMove(p.x, p.y, t * 1000, physical: false) } else { cat.press(side, p.x, p.y, t * 1000); if side == .left { held = Held(yarn: false, x: p.x, y: p.y) } }
     }
     func up(_ t: Double) {
         if holdingDish { idlePlay.meals.release(t) }
@@ -232,15 +250,15 @@ final class Stage {
     func perform(_ id: String) {
         interruptPlay()
         if id == "load" { endDemo(); load = load > 0 ? 0 : 4; cat.setLoading(load > 0); return }; if load > 0 { load = 0; cat.setLoading(false) }; endDemo()
-        if id == "drag" { if !set.yarn { cat.trigger(.stretch); return }; let o = yarn.center; demo = Demo(x: o.x, y: o.y, dir: o.x > W / 2 ? -1 : 1, w: min(300, W * 0.5), h: min(110, o.y * 0.4)); cat.pointerMove(o.x, o.y, now * 1000); return }
+        if id == "drag" { if !set.yarn { cat.trigger(.stretch); return }; let o = yarn.center; demo = Demo(x: o.x, y: o.y, dir: o.x > W / 2 ? -1 : 1, w: min(300, W * 0.5), h: min(110, o.y * 0.4)); cat.pointerMove(o.x, o.y, now * 1000, physical: false); return }
         let c: [String: Clip] = ["move": .walk, "left": .pawLeft, "right": .pawRight, "both": .pawBoth, "gentle": .purr360, "hard": .spinFall, "scroll": .roll, "meow": .meow, "rest": .lieDown]; if let k = c[id] { cat.trigger(k) }
     }
     private func stepDemo(_ c: Brain.Out, _ dt: Double) {
         guard var d = demo else { return }; let o = yarn.center
-        if held == nil { d.wait += dt; d.x = o.x; d.y = o.y; demo = d; cat.pointerMove(o.x, o.y, now * 1000); if c.away > 40 && d.wait < 2.5 { return }; if !cat.grab(height: yarn.r * 1.45 / scale, dy: yarn.r * CE) { endDemo(); return }; held = Held(yarn: true, on: true, demo: true) }
-        d.t += dt; demo = d; let u = clamp((d.t - 0.35) / 2.9), a = u * u * (3 - 2 * u) * TAU; cat.pointerMove(d.x + d.dir * d.w * (1 - cos(a)) / 2, d.y - d.h * (1 - cos(a)) / 2 - d.h * 0.35 * sin(a), now * 1000); if d.t > 3.6 { endDemo() }
+        if held == nil { d.wait += dt; d.x = o.x; d.y = o.y; demo = d; cat.pointerMove(o.x, o.y, now * 1000, physical: false); if c.away > 40 && d.wait < 2.5 { return }; if !cat.grab(height: yarn.r * 1.45 / scale, dy: yarn.r * CE) { endDemo(); return }; held = Held(yarn: true, on: true, demo: true) }
+        d.t += dt; demo = d; let u = clamp((d.t - 0.35) / 2.9), a = u * u * (3 - 2 * u) * TAU; cat.pointerMove(d.x + d.dir * d.w * (1 - cos(a)) / 2, d.y - d.h * (1 - cos(a)) / 2 - d.h * 0.35 * sin(a), now * 1000, physical: false); if d.t > 3.6 { endDemo() }
     }
-    private func endDemo() { guard demo != nil else { return }; demo = nil; if held?.demo == true { held = nil; cat.drop(); yarn.vx = 0; yarn.vz = 0 }; cat.pointerMove(pointer.x, pointer.y, now * 1000) }
+    private func endDemo() { guard demo != nil else { return }; demo = nil; if held?.demo == true { held = nil; cat.drop(); yarn.vx = 0; yarn.vz = 0 }; cat.pointerMove(pointer.x, pointer.y, now * 1000, physical: false) }
 
     // MARK: one frame
     func frame(_ dt: Double) {
@@ -260,6 +278,7 @@ final class Stage {
                 } else { interruptPlay() }
             }
             let n = Int((dt / 0.05).rounded(.up)), t = now * 1000; var c = Brain.Out(); for i in 1...max(1, n) { c = cat.update(dt / Double(max(1, n)), t - Double(n - i) * dt / Double(max(1, n)) * 1000) }
+            if state == .spinFall && (held != nil || load > 0 || demo != nil) { releaseForShake() }
             meals.animate(&c, dt, idlePlay.phase == .meal ? idlePlay.elapsed : nil, dog)
             last = c; sound.frame(state, dt); if set.yarn { ball(c, dt) }
             sleepingUndisturbed = state == .sleep

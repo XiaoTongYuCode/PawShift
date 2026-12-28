@@ -268,7 +268,11 @@ final class Director: NSObject, NSApplicationDelegate {
             dragOrigin=nil
             view.previous=localPoint(p)
         } else {
+            let wasHeld = view.stage.hasManualPress
             view.receive(e,at:localPoint(p))
+            // A shake has released the grip. The same drag must not pick it up
+            // again on the following event, even before the next display tick.
+            if dragging && wasHeld && !view.stage.hasManualPress { dragOrigin = nil }
         }
         if e.type == .leftMouseUp {inspect(p,now,force:true)}
         wake(now)

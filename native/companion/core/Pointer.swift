@@ -5,7 +5,7 @@ import AppKit
 struct PointerGate {
     private(set) var allowed = false
     private(set) var arrowSince: Double?
-    static let reentryDelay=5.0
+    static let reentryDelay=3.0
     private(set) var recovering=false
     var fastCheck:Bool { arrowSince != nil && !recovering }
     mutating func suspend() {

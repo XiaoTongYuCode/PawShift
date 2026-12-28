@@ -9,13 +9,13 @@ extension Stage {
     }
     func leavePreview() {
         guard here, !calm, !idlePlay.active, held == nil, demo == nil, load == 0,
-              state != .sleep, state != .lieDown else { return }
+              state != .sleep, state != .lieDown, state != .purr360, state != .spinFall else { return }
         pointer = previewHome
         idlePlay.explore(cat, CGRect(x:0,y:0,width:W,height:H), home:pointer, scale:scale)
     }
-    func previewMove(_ p: CGPoint, _ t: Double) {
+    func previewMove(_ p: CGPoint, _ t: Double, raw: CGPoint? = nil, motionMS: Double? = nil) {
         let entering = demo == nil && held == nil && cat.needsEntryDash(p, t)
-        move(p,t)
+        move(p,t,raw:raw,motionMS:motionMS)
         if entering {cat.easePreviewTravel()}
     }
     func previewAction(_ id:String) {

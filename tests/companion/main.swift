@@ -95,7 +95,7 @@ for hz in [60,120] {
         }
         precondition(landed)
     }
-    for (radius,frames,expected) in [(23,5,Clip.purr360),(36,4,.purr360),(55,7,.purr360),(54,4,.spinFall),(195,4,.spinFall)] {
+    for (radius,frames,expected) in [(23,5,Clip.purr360),(36,4,.idle),(55,7,.idle),(54,4,.idle),(195,4,.idle)] {
         let cat=fresh()
         var actual=Clip.idle
         let samples=frames*hz/60
@@ -130,6 +130,130 @@ for hz in [60,120] {
     precondition(grip>0.90 && loud)
     print("PASS \(hz) Hz sleep, wake, L/R/M, click from sleep, both wheel directions, grip, release, meow")
 }
+
+// Gesture timings are event times, independent of the drawing rate. Synthetic
+// targets, posture changes and tiny pointer jitter must never count as turns.
+func checkPhysicalShakes() {
+    // Same-direction yaw across the ±π seam. The time threshold applies
+    // to the cat's turn, not to the duration or diameter of a pointer loop.
+    for hz in [15, 30, 60, 120, 240] {
+        for sign in [-1.0, 1.0] {
+            for (degrees, ms, expected) in [(360.0,800.0,false),(720,1000,false),(1079,1850,false),(1080,2000,true),(1080,2001,false),(1350,2400,true)] {
+                var d = HeadingTurn(), hit = false
+                for i in 0...hz {
+                    let u = Double(i) / Double(hz)
+                    if d.add(wrap(2.9 + sign*u*degrees*DEG),at:u*ms) { hit = true }
+                }
+                precondition(hit == expected)
+            }
+            var d = HeadingTurn()
+            for i in 0...60 {
+                let a = Double(i < 30 ? i : 60-i)*24
+                precondition(!d.add(wrap(sign*a*DEG),at:Double(i)*20))
+            }
+            let cat = fresh()
+            for i in 0...(hz*3) {
+                let t = Double(i)/Double(hz)
+                let a = sign*t*TAU*1.8
+                cat.pointerMove(685+180*cos(a),390+100*sin(a),1000*t)
+                _ = cat.update(1/Double(hz),1000*t)
+            }
+            precondition(cat.state == .spinFall, "steering turn at \(hz) \(sign)")
+        }
+    }
+    // A complete mouse trajectory between frames leaves the cat facing
+    // the same way, and cannot supply a turn.
+    let still = fresh()
+    for i in 0...60 {
+        let a = Double(i)*TAU/60
+        still.pointerMove(685+110*cos(a),390+110*sin(a),Double(i)*15)
+    }
+    for i in 0...30 {
+        _ = still.update(1/60,900+Double(i)*1000/60)
+        precondition(still.state != .spinFall)
+    }
+    for angle in [0.0, .pi/4, .pi/2, -.pi/3] {
+        for (positions, interval, shouldPurr) in [
+            ([0.0, 18, -17, 20, -1], 140.0, true),
+            ([0, 3, -2, 3, -3, 1], 70, false), ([0, 16, -16, 12], 90, false),
+            ([0, 70, -20], 90, false), ([0, 66, 82, 150, 320], 90, false),
+            ([0, 20, -18, 20, 0], 280, false), ([0, 10, -10, 10, 0], 100, false),
+            ([0, 48, -48, 48, -48, 48], 50, false), ([0, 190, -190, 190, -190], 80, false),
+            ([0, 610, -500, 550, -500], 90, false)
+        ] {
+            let b = fresh(0.6)
+            for (i,r) in positions.enumerated() {
+                let t = interval * Double(i)
+                b.pointerMove(685 + r*cos(angle), 390 + r*sin(angle), t)
+                _ = b.update(1/60, t)
+                precondition(b.state != .spinFall)
+                precondition((b.state == .purr360) == (shouldPurr && i == positions.count-1))
+            }
+        }
+    }
+    let auto = fresh()
+    auto.trigger(.run)
+    for i in 0...260 {
+        _ = auto.update(1/60, Double(i)*1000/60)
+        precondition(auto.state != .spinFall && auto.state != .purr360)
+    }
+    print("PASS physical loops, small reversals, travel, jitter and scripted turns")
+}
+checkPhysicalShakes()
+
+func checkShakeInterrupts() {
+    for id in ["move","left","right","both","drag","load","scroll","meow","gentle","hard","side","eat","drink"] {
+        let v = Stage()
+        v.layout(650,460,0.0001)
+        v.config(.init(size:1.35,yarn:true,spot:false))
+        v.setUpPreview()
+        v.previewAction(id)
+        if id == "eat" || id == "drink" {
+            for _ in 0..<360 where v.idlePlay.phase != .meal { v.previewFrame(1/60) }
+            precondition(v.idlePlay.phase == .meal)
+        } else {
+            for _ in 0..<(id == "side" ? 320 : id == "drag" ? 89 : 7) { v.previewFrame(1/60) }
+            if id == "side" { precondition(v.state == .sleep) }
+            if id == "drag" { precondition(v.pushing) }
+        }
+        let t = ProcessInfo.processInfo.systemUptime
+        let mild = ["hard","load","drag","scroll","meow","left","eat"].contains(id)
+        let samples = mild ? 4 : 175
+        for i in 0...samples {
+            let a = TAU * Double(i)/32
+            let p = mild ? CGPoint(x: 315 + [0.0,18,-18,18,0][i], y: 252) :
+                CGPoint(x:315 + 155*cos(a), y:252 + 78*sin(a))
+            v.previewMove(p, t + Double(i)*(mild ? 0.12 : 1/60))
+            v.previewFrame(1/60)
+        }
+        for _ in 0..<12 {v.previewFrame(1/60)}
+        precondition(v.state == (mild ? .purr360 : .spinFall), id + " failed to hand off: " + v.info)
+        precondition(!v.hasPress && !v.idlePlay.active && v.last?.grip == nil)
+    }
+    // Keep the pointer edge case separate from toolbar demos. Here the user
+    // is still holding the primary button and the floor clamps the y target.
+    let held = Stage()
+    held.layout(650,460,0.0001)
+    held.config(.init(size:1.35,yarn:true,spot:false))
+    held.setUpPreview()
+    let t = ProcessInfo.processInfo.systemUptime
+    let center = held.ballCenter
+    held.down(center, .left, t)
+    held.move(CGPoint(x:center.x+20, y:center.y),t+0.02)
+    held.previewFrame(1/60)
+    precondition(held.pushing)
+    let floor = CGPoint(x:300,y:154)
+    for (i,y) in [32.0,50,14,50,32].enumerated() {
+        held.previewMove(floor,t+0.75+0.1*Double(i),raw:CGPoint(x:300,y:y))
+        held.previewFrame(1/60)
+    }
+    held.up(t+1.2)
+    held.leavePreview()
+    for _ in 0..<48 { held.previewFrame(1/60) }
+    precondition(!held.hasPress && !held.idlePlay.active && held.state == .purr360)
+    print("PASS physical shake takes over running, paws, toy, rolling, sound, sleep, meals and other shakes")
+}
+checkShakeInterrupts()
 
 // Check pickup and release through the shared desktop and workbench stage.
 for (style,name) in ["yarn","bounce","tennis","beach"].enumerated() {
@@ -233,16 +357,16 @@ do {
     for i in 0..<6 {
         let t=3+Double(i)*5
         gate.sample(true,blocked:false,now:t)
-        gate.sample(true,blocked:false,now:t+4.95)
+        gate.sample(true,blocked:false,now:t+2.95)
         precondition(!gate.allowed && !gate.fastCheck)
-        gate.sample(i%2==0,blocked:i%2==0,now:t+4.96)
+        gate.sample(i%2==0,blocked:i%2==0,now:t+2.96)
     }
     gate.sample(true,blocked:false,now:34)
-    gate.sample(nil,blocked:false,now:38.9)
+    gate.sample(nil,blocked:false,now:36.9)
     gate.sample(true,blocked:false,now:39)
-    gate.sample(true,blocked:false,now:43.999)
+    gate.sample(true,blocked:false,now:41.999)
     precondition(!gate.allowed)
-    gate.sample(true,blocked:false,now:44)
+    gate.sample(true,blocked:false,now:42)
     precondition(gate.allowed)
     gate.sample(true,blocked:true,now:44.1)
     precondition(!gate.allowed)
@@ -250,11 +374,11 @@ do {
     precondition(gate.allowed)
     gate.suspend()
     gate.sample(true,blocked:false,now:45)
-    gate.sample(true,blocked:false,now:49.999)
+    gate.sample(true,blocked:false,now:47.999)
     precondition(!gate.allowed)
-    gate.sample(true,blocked:false,now:50)
+    gate.sample(true,blocked:false,now:48)
     precondition(gate.allowed)
-    print("PASS 5s continuous safe time, repeated interruptions, missing cursor, suppression and explicit bypass")
+    print("PASS 3s continuous safe time, repeated interruptions, missing cursor, suppression and explicit bypass")
     print("PASS AppKit cursor shapes, switching, 12 transient arrows, menu and bypass")
 }
 for hz in [60,120] {

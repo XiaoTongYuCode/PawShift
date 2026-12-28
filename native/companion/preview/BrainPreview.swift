@@ -15,8 +15,6 @@ extension Brain {
         waiting=nil
         wheel=(0,1,0,-1e9,-1e9)
         shake.reset()
-        info = .init()
-        hold=0
         fired=nil
         loadUntil=0
         still=0

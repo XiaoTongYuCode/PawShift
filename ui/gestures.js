@@ -47,6 +47,8 @@ const PawGestures = (() => {
       for (const [n,b] of items.entries()) {
         const [id,zh,en]=choices[n]
         b.lastElementChild.textContent=lang==='zh'?zh:en
+        if(id==='gentle')b.title=lang==='zh'?'沿同一方向小幅来回晃动两下':'Wiggle twice in short strokes along the same line'
+        if(id==='hard')b.title=lang==='zh'?'带伙伴在 2 秒内朝同一方向转满三圈（1080°）':'Lead your companion through three full turns (1080°) in one direction within 2 seconds'
         if(color!==coat)SkinPicker.image(b.firstElementChild,coat,id)
       }
       color=coat

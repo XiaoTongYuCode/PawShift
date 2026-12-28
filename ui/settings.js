@@ -489,7 +489,7 @@ function render(s) {
     row('大小','Size','cursorSize')
     $('panel').append(PetCreator.row(lang,()=>desk.copyPetPrompt()))
     const avoid=row('自动避让','Auto-hide','cursorAvoid')
-    avoid.firstChild.append(node('small',{textContent:tx('遇到文本、链接或菜单时收起，离开 5 秒后出现','Returns 5s after leaving text, links or menus')}))
+    avoid.firstChild.append(node('small',{textContent:tx('遇到文本、链接或菜单时收起，离开 3 秒后出现','Returns 3s after leaving text, links or menus')}))
     const yarn=node('div',{className:'row'}),toys=node('div',{id:'toyPicker'})
     const title=node('label',{textContent:tx('桌面玩具','Desktop toy'),htmlFor:'cursorYarn'})
     const enabled=node('input',{id:'cursorYarn',type:'checkbox',checked:s.prefs.cursorYarn})

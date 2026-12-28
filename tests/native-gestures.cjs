@@ -45,6 +45,33 @@ const field=k=>panel.locator('[data-focus="'+k+'"]')
     await start()
     const rail=panel.locator('.gesture-strip')
     const b=await panel.locator('#playground').boundingBox()
+    assert.match(await rail.locator('[data-play="gentle"]').getAttribute('title'), /两下/)
+    assert.match(await rail.locator('[data-play="hard"]').getAttribute('title'), /2 秒.*1080°/)
+    const cx=b.x+b.width/2,cy=b.y+b.height/2
+    // Cross the play area repeatedly before starting the small, timed strokes.
+    // The first entry can incur window-activation latency.
+    await panel.mouse.move(cx,cy)
+    for(const dx of [90,-90,90,-90,90]){
+      await panel.mouse.move(cx+dx,cy,{steps:8})
+      await wait(30)
+      assert.doesNotMatch(await info(),/state=(purr360|spinFall)/)
+    }
+    await wait(420)
+    for(const dx of [0,18,-18,18,0]){
+      await panel.mouse.move(cx+dx,cy)
+      await wait(75)
+    }
+    assert.match(await info(),/state=purr360/)
+    // Drive a steady turn even when event delivery is delayed.
+    const turnStart=performance.now()
+    while(performance.now()-turnStart<3200){
+      const angle=(performance.now()-turnStart)*Math.PI/273
+      await panel.mouse.move(cx+158*Math.cos(angle),cy+85*Math.sin(angle))
+      await wait(15)
+    }
+    await wait(90)
+    assert.match(await info(),/state=spinFall/)
+    console.log('PASS broad swipes ignored, small wiggle and circle via playground pointer events')
     const frames=s=>Number(s.match(/frames=(\d+)/)[1])
     const startFrame=frames(await info()),startTime=performance.now()
     for(let n=0;n<125;n++){
@@ -60,20 +87,23 @@ const field=k=>panel.locator('[data-focus="'+k+'"]')
       const item=rail.locator('[data-play="'+id+'"]')
       await item.click()
       let seen=new Set()
-      const deadline=performance.now()+1900
+      // A nap first walks home from wherever the pointer left the partner.
+      const started=performance.now()
+      const deadline=started+(id==='curl'?5200:1900)
       while(performance.now()<deadline) {
         await wait(50)
         const state=(await info()).match(/state=(\w+)/)?.[1]
         seen.add(state)
-        if(state===expected) break
+        if(id==='curl' ? state==='sleep' : state===expected) break
       }
-      console.log(id,Array.from(seen))
+      console.log(id,Array.from(seen),Math.round(performance.now()-started)+' ms')
+      if(id==='curl')assert.ok(seen.has('sleep'),'the partner should fall asleep after walking home')
       if(!seen.has(expected))failures.push(id)
       if(id==='drag'||id==='hard'||id==='gentle'){
         await wait(id==='hard'?1640:410)
         await capture('clip-'+id)
       }
-      await wait(({move:520,left:470,right:470,both:560,drag:1680,load:600,scroll:1680,meow:1160,gentle:2160,hard:2020,curl:2450})[id])
+      await wait(({move:520,left:470,right:470,both:560,drag:1680,load:600,scroll:1680,meow:1160,gentle:2160,hard:2020,curl:0})[id])
     }
     assert.equal((await prefs()).cursorEffect,false)
     assert.deepEqual(errors,[])

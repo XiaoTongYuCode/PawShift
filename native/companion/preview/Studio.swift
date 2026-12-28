@@ -86,7 +86,7 @@ private final class Playground: NSView {
         roamDelay=nil
         stage.previewAction(id)
     }
-    func handle(_ id:Substring, _ v:[Double]) {
+    func handle(_ id:Substring, _ v:[Double], motionMS:Double? = nil) {
         let t=ProcessInfo.processInfo.systemUptime
         lastInput=t
         if let link=display {pace(link,t)}
@@ -113,11 +113,11 @@ private final class Playground: NSView {
             return
         }
         if id=="move" {
-            if p != lastPointer {stage.previewMove(p,t)}
+            if raw != lastPointer {stage.previewMove(p,t,raw:raw,motionMS:motionMS)}
         } else {
             stage.down(p,id=="left" ? .left:id=="right" ? .right:.both,t)
         }
-        lastPointer=p
+        lastPointer=raw
     }
 }
 private weak var current: Playground?

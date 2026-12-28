@@ -9,57 +9,126 @@ enum Side { case left, right, both
     var legs: [Int] { switch self { case .left: [0]; case .right: [1]; case .both: [0, 1] } }
 }
 
-/// Recognises the pointer being shaken, from straight strokes back and forth.
-final class Shake {
-    struct Stroke { var len, dur, path, ux, uy, t0, t, mx, my: Double }
-    struct Info { var hard = false, soft = false, n = 0, x = 0.0, y = 0.0, len = 0.0 }
-    private struct K { var px, py, pt, ex, ey, et, path, pathE: Double }
-    private var S: [Stroke] = [], L: (x: Double, y: Double, t: Double)?, k: K?
-    func reset() { S = []; L = nil; k = nil }
-    func add(_ x: Double, _ y: Double, _ t: Double) -> Bool {
-        guard let L, var k else { self.L = (x, y, t); self.k = K(px: x, py: y, pt: t, ex: x, ey: y, et: t, path: 0, pathE: 0); return false }
-        defer { self.k = k }
-        let d = hypot(x - L.x, y - L.y); if d < 2.5 { if hypot(k.ex - k.px, k.ey - k.py) < 4 { k.pt = t }; return false }
-        self.L = (x, y, t); k.path += d; let cx = k.ex - k.px, cy = k.ey - k.py, len = hypot(cx, cy)
-        if len < 4 { k.ex = x; k.ey = y; k.et = t; k.pathE = k.path; return false }
-        let pr = ((x - k.ex) * cx + (y - k.ey) * cy) / len; if pr >= 0 { k.ex = x; k.ey = y; k.et = t; k.pathE = k.path; return false }
-        if -pr < max(5, 0.1 * len) { return false }
-        S.append(Stroke(len: len, dur: max(0.004, (k.et - k.pt) / 1000), path: k.pathE, ux: cx / len, uy: cy / len, t0: k.pt, t: k.et, mx: (k.ex + k.px) / 2, my: (k.ey + k.py) / 2)); if S.count > 24 { S.removeFirst() }
-        let r = hypot(x - k.ex, y - k.ey); k = K(px: k.ex, py: k.ey, pt: k.et, ex: x, ey: y, et: t, path: r, pathE: r)
-        return true
+/// Track steering yaw, excluding the rotations authored into the clips.
+struct HeadingTurn {
+    private var samples: [(ms: Double, angle: Double)] = []
+    var isEmpty: Bool { samples.isEmpty }
+    private var previous = 0.0
+    private var direction = 0.0
+
+    mutating func reset() {
+        samples.removeAll(keepingCapacity: true)
+        direction = 0
     }
-    func read(_ t: Double) -> Info {
-        var C: [Stroke] = []
-        for s in S.reversed() {
-            // Broad sweeps across the desktop are travel, even on repeated reversals.
-            if s.len < 7 || s.len > 480 || s.dur > 0.6 || s.path / s.len > 1.27 + (s.len < 32 ? 4.5 : 1.5) / s.len { break }
-            if let q = C.last, s.ux * q.ux + s.uy * q.uy > -0.78 || q.t0 - s.t > 60 { break }
-            C.append(s)
+
+    mutating func add(_ yaw: Double, at ms: Double) -> Bool {
+        defer { previous = yaw }
+        guard let last = samples.last, ms >= last.ms, ms - last.ms <= 380 else {
+            reset()
+            samples.append((ms, 0))
+            return false
         }
-        let live = !C.isEmpty && t - C[0].t < 420 ? C : []; var r = Info(); r.n = live.count; guard !live.isEmpty, let k else { return r }
-        let two = live.prefix(2); for s in two { r.x += s.mx / Double(two.count); r.y += s.my / Double(two.count); r.len = max(r.len, s.len) }
-        func sum(_ a: ArraySlice<Stroke>, _ f: (Stroke) -> Double) -> Double { a.reduce(0) { $0 + f($1) } }
-        func even(_ a: ArraySlice<Stroke>) -> Double { a.map(\.len).min()! / a.map(\.len).max()! }
-        if live.count >= 4 {
-            let a = live.prefix(4), len = sum(a) { $0.len }, dur = sum(a) { $0.dur }
-            if dur <= 1, len / 4 >= 55, len / dur >= 1100, a.allSatisfy({ $0.len / $0.dur >= 420 }), even(a) >= 0.25 { r.hard = true; return r }
+        // Unwrap each frame across ±π. A reversal starts a fresh sweep at
+        // the previous heading, never adding two opposing half turns.
+        let delta = wrap(yaw - previous)
+        if abs(delta) < 1e-10 { return false }
+        if direction * delta < 0 {
+            reset()
+            samples.append(last)
         }
-        let a = live.filter { t - $0.t0 < 2600 && $0.len <= 200 && $0.dur >= 0.06 }[...]
-        if a.count >= 3, a.last!.t0 == live[a.count - 1].t0 {
-            func sp(_ b: ArraySlice<Stroke>) -> Double { sum(b) { $0.len } / sum(b) { $0.dur } }
-            let len = sum(a) { $0.len }, dur = sum(a) { $0.dur }, n = Double(a.count), three = a.prefix(3), drift = hypot(three[0].mx - three[2].mx, three[0].my - three[2].my)
-            let now = max(0.03, (k.et - k.pt) / 1000), cur = hypot(k.ex - k.px, k.ey - k.py)
-            let growing = sp(a.prefix(2)) > 1.5 * sp(a.dropFirst(2)) || cur > 0.6 * a[0].len && cur / now > 1.5 * 1.25 * len / dur
-            if (t - a.last!.t0) / 1000 >= 0.45, dur / n <= 0.36, len / dur >= 40, len / dur < 1100, sp(a.prefix(2)) < 1100, even(three) >= 0.3, drift < 1.1 * len / n, !growing { r.soft = true }
+        direction = sgn(delta)
+        let angle = last.angle + delta
+        samples.append((ms, angle))
+        let cutoff = ms - 2000
+        while samples.count > 1 && samples[1].ms <= cutoff { samples.removeFirst() }
+        let first = samples[0]
+        var start = first.angle
+        if first.ms < cutoff {
+            let next = samples[1]
+            start = mix(start, next.angle, (cutoff - first.ms) / (next.ms - first.ms))
         }
-        return r
+        return abs(angle - start) >= 3 * TAU - 1e-9
+    }
+}
+
+final class Shake {
+    private struct Point {
+        let x, y, t: Double
+        func distance(_ p: Point) -> Double { hypot(x - p.x, y - p.y) }
+    }
+    private var first: Point?, second: Point?, start: Point?, peak: Point?
+    private var last: Point?, previousStroke: Point?
+    private var turn = HeadingTurn()
+    private var inputFrame = -Double.infinity
+    private var offset: Double?
+
+    func reset() {
+        first = nil; second = nil; start = nil; peak = nil
+        last = nil; previousStroke = nil; offset = nil
+        inputFrame = -.infinity
+        turn.reset()
+    }
+
+    func add(_ x: Double, _ y: Double, _ t: Double, frame: Double) -> Clip? {
+        let p = Point(x: x, y: y, t: t)
+        if let a = last, t < a.t || t - a.t > 380 { reset() }
+        inputFrame = frame
+        if offset == nil { offset = t - frame }
+        guard let a = last else {
+            last = p; start = p; peak = p
+            return nil
+        }
+        // A straight retrace can cause two same-handed U-turns when
+        // steering picks a side at π. It cancels a sweep but never earns yaw.
+        if a.distance(p) >= 2 {
+            if let b = previousStroke,
+               (a.x-b.x)*(p.x-a.x) + (a.y-b.y)*(p.y-a.y) < -0.85 * b.distance(a) * a.distance(p) {
+                turn.reset()
+            }
+            previousStroke = a
+            last = p
+        }
+        return reversal(p)
+    }
+
+    func turned(from old: Double, to yaw: Double, at ms: Double, dt: Double, following: Bool) -> Bool {
+        guard following, ms - inputFrame < 380, let last, let offset else {
+            turn.reset()
+            return false
+        }
+        let time = max(ms, last.t - offset)
+        if turn.isEmpty { _ = turn.add(old, at: time - dt) }
+        return turn.add(yaw, at: time)
+    }
+
+    private func reversal(_ p: Point) -> Clip? {
+        guard let a = start, let b = peak else { return nil }
+        let span = a.distance(b)
+        if span < 12 { peak = p; return nil }
+        let back = ((b.x-p.x)*(b.x-a.x) + (b.y-p.y)*(b.y-a.y)) / span
+        if back <= 0 { peak = p; return nil }
+        guard back >= max(12, span * 0.36) else { return nil }
+        defer { first = second; second = a; start = b; peak = p }
+        // Three distinct reversals, with a definite return stroke. This lets
+        // one correction and even a single back-and-forth pass unnoticed.
+        guard let origin = first, let turn = second,
+              (140...880).contains(p.t - origin.t),
+              turn.t - origin.t <= 340, a.t - turn.t <= 340, b.t - a.t <= 340 else { return nil }
+        let lead = origin.distance(turn), mid = turn.distance(a), tail = b.distance(p)
+        guard (14...64).contains(lead), (18...64).contains(mid), (18...64).contains(span),
+              tail <= 64, back >= 0.86 * tail, turn.distance(b) <= max(9, span * 0.36),
+              min(lead, mid, span) >= 0.4 * max(lead, mid, span) else { return nil }
+        let dot1 = (origin.x-turn.x)*(a.x-turn.x) + (origin.y-turn.y)*(a.y-turn.y)
+        let dot2 = (turn.x-a.x)*(b.x-a.x) + (turn.y-a.y)*(b.y-a.y)
+        guard dot1 >= 0.86 * lead * mid, dot2 >= 0.86 * mid * span else { return nil }
+        return .purr360
     }
 }
 
 final class Brain {
     struct V2 { var x = 0.0, z = 0.0 }
     struct Out { var pose = Pose(), x = 0.0, y = 0.0, scale = 1.0, hx = 0.0, hy = 0.0, grip: (x: Double, y: Double, g: Double)?, away = 0.0 }
-    private final class Main { let name: Clip; var t: Double, full = false, v = 0.0, sum = 0.0, hx = 0.0, hz = 0.0, far = 0.0, len = 40.0; init(_ n: Clip, _ t: Double) { name = n; self.t = t } }
+    private final class Main { let name: Clip; var t: Double, full = false, v = 0.0, sum = 0.0, hx = 0.0, hz = 0.0, far = 0.0; init(_ n: Clip, _ t: Double) { name = n; self.t = t } }
     private final class Paw { let side: Side; var t: Double, hit = false, now = false, hx = 0.0, hz = 0.0, mv: Double?, chained: Bool; init(_ s: Side, _ t: Double = 0, _ c: Bool = false) { side = s; self.t = t; chained = c } }
     private struct Step { var u, dur, x, z, h: Double, tx: Double? = nil, tz = 0.0 }
     private struct Foot { var x, z, y: Double, rx = 0.0, rz = 0.0, h = 0.0, step: Step? = nil, down = true, bx = 0.0, bz = 0.0, by = 0.0, curl = 0.0 }
@@ -88,7 +157,7 @@ final class Brain {
     private var scale: Double, calm: Bool, W = Double.infinity, Hh = Double.infinity
     private var px0: Double, py0: Double, pt: Double?, hist: [(x: Double, y: Double, t: Double)] = [], seen = false
     private let shake = Shake()
-    private var now = 0.0, hold = 0.0, holdX = 0.0, holdZ = 0.0, info = Shake.Info(), armed = true, lastShakeT = -1e9, coolUntil = -1e9, coolSoft = -1e9, fired: Clip?, blockSoft = false
+    private var now = 0.0, fired: Clip?, lastShake = -1e9
     private var R = V2(), V = V2(), yaw = -1.12, yawV = 0.0, turnSign = 0.0, want = -1.12, Hp = V2(), dash: Double?, pushed = 0.0, about = false, pushSide = 0.0, stroll: (to: Double, w: Double)?
     private var auto: (t: Double, dur: Double, r: Double, s: Double, yaw: Double, x: Double, z: Double, px: Double, py: Double)?, restNext: (clip: Clip, style: Int?)?
     private var rapidStop = false
@@ -127,22 +196,26 @@ final class Brain {
     }
 
     // MARK: input
-    func pointerMove(_ x0: Double, _ y0: Double, _ t0: Double) {
+    func pointerMove(_ x0: Double, _ y0: Double, _ t0: Double, physical: Bool = true) {
         guard x0.isFinite, y0.isFinite else { return }
         var t = t0; let x = clamp(x0, 0, W), y = clamp(y0, 0, Hh), d = hypot(x - px0, y - py0), gap = pt.map { t - $0 } ?? 1e9; if gap < 0 { t = pt! }
         let jump = d > 150 && (gap > 70 || !seen); px0 = x; py0 = y; pt = t; seen = true
-        if jump { startDash(); shake.reset(); info = .init(); hist.removeAll(keepingCapacity: true) }
+        if jump { startDash(); hist.removeAll(keepingCapacity: true) }
         hist.append((x, y, t)); if hist.count > 400 { hist.removeFirst(200) }
         if let a = auto, hypot(x - a.px, y - a.py) > 18 { auto = nil }
-        if jump || auto != nil { return }
-        if shake.add(x, y, t) { judge(t) }
+        if physical { observeMotion(x, y, t) }
     }
-    private func judge(_ t: Double) {
-        let r = shake.read(t); info = r; if r.n >= 2 { lastShakeT = t }
-        if !r.hard && !r.soft { return }
-        if main.name == .spinFall || grip != nil || !armed || t < coolUntil { return }
-        if r.soft && (blockSoft || t < coolSoft || main.name == .purr360) { return }
-        fired = r.hard ? .spinFall : .purr360; armed = false
+
+    @discardableResult
+    func observeMotion(_ x: Double, _ y: Double, _ t: Double) -> Bool {
+        guard x.isFinite, y.isFinite, t.isFinite, let clip = shake.add(x, y, t, frame: now) else { return false }
+        shake.reset()
+        // The gentle shake remains a physical pointer gesture.
+        guard clip != main.name, fired != .spinFall,
+              now - lastShake > 950 else { return false }
+        fired = clip
+        lastShake = now
+        return true
     }
     // Ground speed at the current scale. Keep large skins readable and let
     // small ones cross a desktop without taking several seconds per screen.
@@ -155,7 +228,7 @@ final class Brain {
         wheel.d += clamp(d, -600, 600); wheel.dir = sgn(d); wheel.until = max(wheel.until, (now == 0 ? t : min(t, now + 100)) + 160)
     }
     func press(_ side: Side, _ x: Double, _ y: Double, _ t: Double) {
-        pointerMove(x, y, t); auto = nil; restNext = nil; still = 0; anchorHere(); grace = 0
+        pointerMove(x, y, t, physical: false); auto = nil; restNext = nil; still = 0; anchorHere(); grace = 0
         if main.name == .spinFall || grip?.on == true { return }
         if waiting != nil { waiting!.append(side); if waiting!.count > 3 { waiting!.removeFirst() }; return }
         // A click can arrive before the first frame of a long sweep.
@@ -198,7 +271,7 @@ final class Brain {
         func rest() { still = 0; anchorHere(); grace = 24 }
         if let side: Side = name == .pawLeft ? .left : name == .pawRight ? .right : name == .pawBoth ? .both : nil { if main.name != .spinFall { strike(side); still = 0 }; return }
         paw = nil; pawQ = []; waiting = nil
-        if stationary(name) { fired = name; armed = false; rest(); return }
+        if stationary(name) { fired = name; shake.reset(); rest(); return }
         if name == .meow { meow(1); return }
         if name == .stretch { rest(); grab(height: 0, dy: 0, until: now + 2400); return }
         if name == .roll { wheel.dir = 1; wheel.rate = 1800; wheel.demo = now + 1600; wheel.until = wheel.demo; rest(); return }
@@ -248,8 +321,6 @@ final class Brain {
     func wakeForPlay() {
         hist.removeAll(keepingCapacity: true)
         shake.reset()
-        info = .init()
-        hold = 0
         pt = nil
         seen = false
         still = 0
@@ -299,11 +370,11 @@ final class Brain {
             dx = sin(yaw) * 0.01; dz = cos(yaw) * 0.01; d = 0.01
         }
         let ps = hypot(vp.x, vp.z * DEPTH)
-        if !about && pushed > 7 && ps > 110 && hold == 0 && stroll == nil { about = true }
-        if about && (ps < 70 || hold != 0 || dx * vp.x + dz * vp.z > 0.3 * D * hypot(vp.x, vp.z)) { about = false }
-        let lead = mix(0.045, 0.115, ss(150, 420, ps)) * (1 - hold); var lx = vp.x * lead, lz = vp.z * lead; let ll = hypot(lx, lz), lm = 1.6 * D; if ll > lm { lx *= lm / ll; lz *= lm / ll }
+        if !about && pushed > 7 && ps > 110 && stroll == nil { about = true }
+        if about && (ps < 70 || dx * vp.x + dz * vp.z > 0.3 * D * hypot(vp.x, vp.z)) { about = false }
+        let lead = mix(0.045, 0.115, ss(150, 420, ps)); var lx = vp.x * lead, lz = vp.z * lead; let ll = hypot(lx, lz), lm = 1.6 * D; if ll > lm { lx *= lm / ll; lz *= lm / ll }
         let ax = dx + lx, az = dz + lz
-        if let s = stroll { want = wrap(want + clamp(wrap(s.to - want), -s.w * h, s.w * h)) } else if guidedPace != nil && d > 1 { want = atan2(dx, dz) } else if about { want = atan2(vp.x, vp.z) } else if hold < 0.3 && hypot(ax, az) > mix(0.45, 0.2, ss(150, 420, ps)) * D { want = atan2(ax, az) }
+        if let s = stroll { want = wrap(want + clamp(wrap(s.to - want), -s.w * h, s.w * h)) } else if guidedPace != nil && d > 1 { want = atan2(dx, dz) } else if about { want = atan2(vp.x, vp.z) } else if hypot(ax, az) > mix(0.45, 0.2, ss(150, 420, ps)) * D { want = atan2(ax, az) }
         var e = wrap(want - yaw); if abs(e) > 2.6 && turnSign == 0 { turnSign = sin(yaw) > 0 ? -1 : 1 }
         if abs(e) > 2.4 && turnSign != 0 && sgn(e) != turnSign { e += TAU * turnSign } else { turnSign = abs(e) > 0.6 ? sgn(e) : 0 }
         let a = 21 * 21 * e - 2 * 21 * yawV; yawV = clamp(yawV + a * h, -17, 17); yaw = wrap(yaw + yawV * h)
@@ -383,27 +454,29 @@ final class Brain {
         }
         let pv = pointerVel(), ps = hypot(pv.x, pv.y), moved = hypot(px0 - ax0, py0 - ay0); still += dt
         let need = max(grace, main.name == .sleep || main.name == .lieDown ? 5 : isRest(main.name) ? 3.5 : 2.5), stirred = moved > need
-        if info.n != 0 && now - lastShakeT >= 349 { info = .init() }
-        if now - lastShakeT >= 349 && now > coolUntil && !stationary(main.name) { armed = true; blockSoft = false }
         if guidedPace != nil { still = 0 }
         if let g = grip { still = 0; if now > g.until { drop() } }
         if let n = fired {
             fired = nil
-            if !(n == .purr360 && main.name == .spinFall) {
-                paw = nil; pawQ = []; waiting = nil; stroll = nil; auto = nil; dash = nil; go(n, 0.1); main.hx = hold > 0 ? holdX : Hp.x; main.hz = hold > 0 ? holdZ : Hp.z; main.len = fx(info.len == 0 ? 40 : info.len)
-                if n == .purr360 { armed = true; main.far = 0 }; blockSoft = true
-            }
+            // Release overlays together and blend from the last visible pose.
+            // Otherwise a held paw, scroll momentum or a meow masks the shake.
+            paw = nil; pawQ = []; waiting = nil; grip = nil; cry = nil
+            wheel = (0, 1, 0, -1e9, -1e9)
+            stroll = nil; auto = nil; restNext = nil; dash = nil; hop = 0
+            go(n, 0.16)
+            main.hx = fx(px0); main.hz = fz(py0)
+            Hp = V2(x: R.x + D * sin(yaw), z: R.z + D * cos(yaw))
         }
         wheel.rate += ((now < wheel.demo ? 1800 : abs(wheel.d) / dt) - wheel.rate) * (1 - exp(-dt / 0.14)); wheel.d = 0; let rolling = now < wheel.until
-        if rolling && main.name != .roll && main.name != .spinFall && paw == nil && waiting == nil && grip == nil {
+        if rolling && main.name != .roll && !stationary(main.name) && paw == nil && waiting == nil && grip == nil {
             auto = nil; stroll = nil; restNext = nil; go(.roll, 0.15); if dash == nil && speed < 20 { stroll = (65 * DEG * (sin(yaw) > 0 ? 1 : -1), 260 / D) }
         }
         let m = main, dur = m.name.duration, alt = calm && stationary(m.name) ? 1.5 : dur
         if m.name == .spinFall {
-            m.t += dt / alt; still = 0; anchorHere(); if m.t >= 1 { go(.idle, 0.12); gait = .idle; idleT = 0; coolUntil = now + 1200; armed = false; if hypot(fx(px0) - R.x, fz(py0) - R.z) > D + 30 { startDash() } }
+            m.t += dt / alt; still = 0; anchorHere(); if m.t >= 1 { go(.idle, 0.12); gait = .idle; idleT = 0; if hypot(fx(px0) - R.x, fz(py0) - R.z) > D + 30 { startDash() } }
         } else if m.name == .purr360 {
-            m.t += dt / alt; still = 0; anchorHere(); m.far = hypot(fx(px0) - m.hx, fz(py0) - m.hz) > max(80, m.len * 1.2) ? m.far + dt : 0; let gone = m.far > 0.14
-            if m.t >= 1 || gone { go(.idle, gone ? 0.14 : 0.1); gait = .idle; idleT = 0; coolSoft = now + 1200 }
+            m.t += dt / alt; still = 0; anchorHere(); m.far = hypot(px0 - sx(m.hx), py0 - sy(m.hz)) > 115 ? m.far + dt : 0; let gone = m.far > 0.14
+            if m.t >= 1 || gone { go(.idle, gone ? 0.14 : 0.1); gait = .idle; idleT = 0 }
         } else if m.name == .wake {
             let fast = !m.full; m.t += dt / (fast ? 0.26 / Brain.riseAt : dur); if m.full && (moved > max(26, grace) || ps > 260 && moved > grace + 8) { rouse(true) }
             if fast ? m.t >= Brain.riseAt : m.t >= 1 { go(.idle, fast ? 0.18 : 0.05); gait = .idle; idleT = 0; still = 0; anchorHere(); grace = 0 }
@@ -432,32 +505,33 @@ final class Brain {
             still = 0; anchorHere(); grace = 0; if stroll != nil && moved > 0 { stroll = nil } }
         if paw != nil || dash != nil || auto != nil { still = min(still, 0.05) }
 
-        let isLoad = loading || now < loadUntil, shaking = grip == nil && info.n >= 2 && !stationary(main.name) && auto == nil
+        let isLoad = (loading || now < loadUntil) && !stationary(main.name)
         if var g = grip { g.off += ((g.on ? g.dy : 0) - g.off) * (1 - exp(-dt / 0.06)); grip = g }
         let px = fx(px0), pz = fz(py0 + (grip?.off ?? 0)); var vp = V2(x: pv.x / scale, z: pv.y / (scale * SE)), T = V2(x: px, z: pz)
-        if shaking {
-            let hx = fx(info.x), hz = fz(info.y); if hold < 0.02 { holdX = hx; holdZ = hz }; holdX += (hx - holdX) * (1 - exp(-dt / 0.1)); holdZ += (hz - holdZ) * (1 - exp(-dt / 0.1))
-            if hypot(px - holdX, pz - holdZ) > fx(info.len) * 1.25 + 40 { info = .init() }
-        }
-        hold += ((shaking ? 1 : 0) - hold) * (1 - exp(-dt / 0.05)); if hold < 0.003 { hold = 0 }
-        if hold != 0 { T.x = mix(T.x, holdX, hold); T.z = mix(T.z, holdZ, hold); vp.x *= 1 - hold; vp.z *= 1 - hold }
-        if main.name == .purr360 { T = V2(x: main.hx, z: main.hz); vp = V2() }
+        if main.name == .purr360 { T = Hp; vp = V2() }
         if var A = auto {
             A.t += dt; let u = min(1, A.t / A.dur), k = (u - sin(TAU * u) / TAU * 0.35) * TAU, cx = A.x + A.s * A.r * cos(A.yaw), cz = A.z - A.s * A.r * sin(A.yaw), a = A.yaw - A.s * .pi / 2 + A.s * k
             let q = V2(x: cx + A.r * sin(a), z: cz + A.r * cos(a)); vp = V2(x: (q.x - Hp.x) / dt, z: (q.z - Hp.z) / dt); T = q; auto = u >= 1 ? nil : A
         }
         if restNext != nil && (stirred || main.name != .idle) { restNext = nil }
         if let r = restNext, stroll == nil, hypot(px - R.x - D * sin(yaw), pz - R.z - D * cos(yaw)) < 6 { let y = restYaw(); if abs(wrap(y - yaw)) > 0.05 { stroll = (y, 150 / D) } else { settleInto(r.clip, r.style) } }
-        let resting = main.name == .idle && grip == nil && paw == nil && dash == nil && hold == 0 && gait == .idle && restNext == nil
+        let resting = main.name == .idle && grip == nil && paw == nil && dash == nil && gait == .idle && restNext == nil
         if resting && stroll == nil && (isLoad ? still > 0.2 : rapidStop ? still >= 0.5 - 1e-6 : still > 0.5 + 1e-6) { let y = restYaw(); if abs(wrap(y - yaw)) > 0.25 { stroll = (y, 95 / D) } }
         if resting && stroll == nil, let c = cry, c.t < 0.5, cos(yaw) < 0.45 { stroll = (restYaw(), 330 / D) }
         if let s = stroll, abs(wrap(s.to - yaw)) < 0.03 || paw != nil { stroll = nil }
         if main.name == .spinFall && main.t > 0.05 && main.t < 0.4 { yaw = wrap(yaw + wrap(HERO - yaw) * min(1, dt / (0.4 - main.t) / 3.6)); want = yaw }
+        let oldYaw = yaw
         if main.name != .spinFall && !isRest(main.name) && !(main.name == .wake && main.full) {
             let n = max(1, Int((dt / 0.006).rounded(.up))), h = dt / Double(n); var vx = 0.0, vz = 0.0
             for i in 1...n { let u = Double(i) / Double(n); moveRoot(h, V2(x: mix(Hp.x, T.x, u), z: mix(Hp.z, T.z, u)), vp); vx += V.x / Double(n); vz += V.z / Double(n) }
             V = V2(x: vx, z: vz)
         } else { V = V2(); yawV *= exp(-dt / 0.05) }
+        if shake.turned(from: oldYaw, to: yaw, at: now, dt: dt * 1000,
+                        following: !stationary(main.name) && auto == nil && guidedPace == nil && stroll == nil) {
+            shake.reset()
+            fired = .spinFall
+            lastShake = now
+        }
         Hp = T; let cy = cos(yaw), syw = sin(yaw), deep = hypot(syw, cy * 0.72), fwd = V.x * syw + V.z * cy, vNow = hypot(V.x, V.z)
         speed += (hypot(fwd, 0.45 * (V.x * cy - V.z * syw)) - speed) * (1 - exp(-dt / 0.045))
         if let q = waiting { let ex = hypot(px - R.x, pz - R.z) - D, eta = dash.map { ex / max($0, 1) } ?? 0; if dash == nil || eta < 0.07 { waiting = nil; for s in q { strike(s) } } }
@@ -483,7 +557,7 @@ final class Brain {
             if run && abs(rate) < 1.6 { rate = rate < -0.3 ? rate : 1.6 }; phase = frac(phase + rate * dt)
         }
         leap += (lp - leap) * (1 - exp(-dt / 0.03))
-        if main.name == .idle && paw == nil && waiting == nil && dash == nil && auto == nil && stroll == nil && hold == 0 && gait == .idle && restNext == nil && (resting || calm) { if isLoad { if still > 0.22 { go(.loading, 0.3) } } else if (rapidStop ? still >= 1 - 1e-6 : still > 1.000001) { go(.sit, 0.34) } }
+        if main.name == .idle && paw == nil && waiting == nil && dash == nil && auto == nil && stroll == nil && gait == .idle && restNext == nil && (resting || calm) { if isLoad { if still > 0.22 { go(.loading, 0.3) } } else if (rapidStop ? still >= 1 - 1e-6 : still > 1.000001) { go(.sit, 0.34) } }
         if main.name == .loading { if stirred { go(.idle, 0.16); gait = .idle; idleT = 0 } else if !isLoad { go(.sit, 0.2, main.t.truncatingRemainder(dividingBy: 1)) } }
 
         // pose
@@ -628,7 +702,7 @@ final class Brain {
         shiftPose(kx,kz)
     }
     private func shiftPose(_ kx: Double, _ kz: Double) {
-        R.x += kx; R.z += kz; Hp.x += kx; Hp.z += kz; holdX += kx; holdZ += kz; main.hx += kx; main.hz += kz; grip?.x += kx; grip?.z += kz; auto?.x += kx; auto?.z += kz; paw?.hx += kx; paw?.hz += kz
+        R.x += kx; R.z += kz; Hp.x += kx; Hp.z += kz; main.hx += kx; main.hz += kz; grip?.x += kx; grip?.z += kz; auto?.x += kx; auto?.z += kz; paw?.hx += kx; paw?.hz += kz
         if feet != nil { for l in 0..<4 { feet![l].x += kx; feet![l].z += kz; feet![l].step?.x += kx; feet![l].step?.z += kz; if feet![l].step?.tx != nil { feet![l].step!.tx! += kx; feet![l].step!.tz += kz } } }
     }
 }

@@ -490,7 +490,7 @@ function run() {
       .map(menuItem)
     // Keep the same shortcuts on the pet and the tray, even while a cursor
     // companion is active. The studio owns its switches and gesture previews.
-    const submenu = [
+    const typingMenu = [
       ...catItems,
       ...(aiItems.length ? [{ type: 'separator' }, ...aiItems] : []),
       ...(customItems.length ? [{ type: 'separator' }, ...customItems] : []),
@@ -504,7 +504,16 @@ function run() {
     ]
     menu = Menu.buildFromTemplate([
       { label: tr('打开工作台', 'Open studio'), click: showSettings },
-      { label: tr('换班', 'Change cat'), submenu },
+      { label: tr('打字猫换班', 'Change typing cat'), submenu: typingMenu },
+      {
+        label: tr('鼠标猫换班', 'Change cursor companion'),
+        submenu: CursorSkins.items(config.cursorSkins).map(skin => ({
+          label: skin[language()],
+          type: 'radio',
+          checked: config.cursorCoat === skin.id,
+          click: () => setPref('cursorCoat', skin.id)
+        }))
+      },
       { type: 'separator' },
       {
         label: tr('隐私模式', 'Privacy mode'),
