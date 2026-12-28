@@ -31,9 +31,9 @@ PawShift 是一款适用于 macOS 和 Windows 的桌面宠物应用。**鼠标�
 
 | 设备 | 安装包 |
 | --- | --- |
-| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.10/PawShift-1.1.10-macOS-arm64.dmg) |
-| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.10/PawShift-1.1.10-macOS-x64.dmg) |
-| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.10/PawShift-1.1.10-Windows-x64-setup.exe) |
+| Mac · Apple 芯片（M 系列） | [下载 arm64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.11/PawShift-1.1.11-macOS-arm64.dmg) |
+| Mac · Intel | [下载 x64 DMG](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.11/PawShift-1.1.11-macOS-x64.dmg) |
+| Windows 10 / 11 · x64 | [下载安装程序](https://github.com/XiaoTongYuCode/PawShift/releases/download/v1.1.11/PawShift-1.1.11-Windows-x64-setup.exe) |
 
 - **Mac**　先在苹果菜单的「关于本机」查看芯片类型。打开对应的 DMG，把 PawShift 拖进「应用程序」，再从那里启动。两个 Mac 安装包都已签名并通过 Apple 公证。升级前请先退出旧版。
 - **Windows**　运行安装程序，按提示完成安装。Windows 安装程序未签名，请从[正式发布页](https://github.com/XiaoTongYuCode/PawShift/releases/latest)下载并核对同一版本的 `SHA256SUMS.txt`。
